@@ -6,14 +6,33 @@ and the plan for the track you take up. Everything a new agent needs
 should be here or linked from here. If something isn't, the history is in
 `docs/OVERNIGHT-2026-12-07.md`.
 
-## 0. READ THIS FIRST: state at 15:15 on 2026-12-08 (usage nearly exhausted)
+## 0. READ THIS FIRST: state at 18:20 on 2026-12-08 (Claude's usage nearly exhausted)
 
 Claude's weekly usage was at 96 % when this was written, so these jobs may
 stop part way with no report. Everything below is what you need to finish
 them or tidy up after them. The stage-by-stage history is in section 3
 and in `docs/OVERNIGHT-2026-12-07.md`.
 
-### 0.1 The jobs that were running (Claude agents)
+**Summary at 18:20:**
+* **No jobs are running.** Every job below has finished and been checked.
+* **The last full check passed at 16:52.** Register allocation round 1 came after it and ran the same gates itself.
+* **Git:** everything is committed and pushed to the private repo `JavaPerformance/ferrite`, branch `main`. Commit only when the user asks.
+* **Your studio:** rebuild it after any change; see 0.2.
+* **The disk:** cleaned to 141 GB free at 18:10.
+
+**Next, in this order:**
+1. **The S8 false-alarm bug** (small; `docs/studio/S8.md`, "Known bug").
+2. **Register allocation rounds 2-4** (PROGRESS.md "Register allocation, round 1", "next rounds"):
+   * loop counters in registers with DJNZ;
+   * invariant and stride hoisting;
+   * memory-operand compares;
+   * Low Orbit's +12 B (30 min).
+3. **The 48K sprite time savings** (`docs/kit2/BEAMRACE-48K.md`, "Fourth attempt", "What's left"). This needs the user to lift the game-work pause again.
+4. **The C plan:** data sections, which need the user's go-ahead.
+5. **The rest of part B:** U6.2-U6.6, U4.1 D10, D11 and D13, and each stage's leftovers (section 0.3).
+6. **The ESP32 board as a target** (ROADMAP, "Future").
+
+### 0.1 The jobs of 2026-12-08 afternoon (all finished)
 
 Each was asked at 15:13 to keep an **"IN PROGRESS" note** in its records
 file: what's done, the files it changed, and the next steps. **Read that
@@ -29,52 +48,27 @@ The record is in `docs/kit2/BEAMRACE-48K.md`, "Fourth attempt (2026-12-08): cell
 * **Otherwise, the user's call:** accept occasional late frames (never split ones), or fewer sprites on the 48K.
 * **The demos don't turn the switch on yet;** that needs the user. `kit_contracts.rs` gained a `SPR_CELLS` build. docs/studio/EDITORS.md cites `spr_set` at sprites.asm:169, which is now line 174.
 
-**B. M12b step 1: cheaper calls in zxc** (heavy, started 14:34, due 17:05;
-target `target/agent-m8`; the user approved this step only)
-* **Work, in order:**
-  1. The C blit twin. `crates/zxc/bench/c/blit_step.c` uses the asm's
-     row-stepping; it's added to the benchmark (`tests/bench.rs`).
-  2. M12b item 3: keep a value across a call with `push`/`pop` instead of a
-     store and a reload.
-  3. M12b item 5: use stack arguments in place instead of the
-     `push`/`ldir`/`pop` copy.
-* **Measure** before and after each item: GW2 bytes, `step`,
-  `enemies_update` and whole-update T on the replay; Saltglass; the
-  scoreboard against SDCC (1.26x size and 0.83x T before).
-* **Switches:** opt-in (`ZXC_NEXT_EXTRA=...`) until every gate holds, then a
-  `--next` default.
-* **Gates:**
-  * compilers with `ZXC_NEXT=1` and `=0`;
-  * `fuzz_10000`;
-  * superopt proofs for new peephole forms;
-  * ferrite-games;
-  * goldens re-blessed only if timing-only (backed up and listed);
-  * the Glimmerwood tapes;
-  * `kit1_identity`;
-  * the studio tests.
-* **Files changed so far:** `crates/zxc-z80/src/{lib,isel}.rs`,
-  `crates/zxc/src/lib.rs`, `crates/zxc/tests/{m12b,bench}.rs`,
-  `crates/zxc/bench/c/blit_step.c`, `docs/compilers/{PROGRESS,DESIGN}.md`.
-* **If it stopped part way:**
-  1. Read the note in PROGRESS.md.
-  2. Check that no half-built pass is on by default.
-  3. Run `tools/verify-all.sh`.
-  4. If a gate fails, take the new pass out of `--next`.
-* **The C plan after this,** agreed with the user (from Codex's review):
-  1. data sections with lifetimes (a C `__section` attribute and 48K linker
-     regions; title and play storage sharing memory, checked by the linker),
-     the path to Glimmerwood 2 on the 48K. **Needs the user's go-ahead.**
-  2. bank placement that suits the target machine, on top of S6's move
-     analysis (data moves with code).
-  3. register allocation after 1.0.
+**B. M12b step 1, cheaper calls in zxc: DONE 16:27.** All gates held, so `call-save` and `stack-args` are `--next` defaults (switches: `ZXC_NEXT_EXTRA=no-call-save,no-stack-args`). See PROGRESS.md "M12b step 1" and DESIGN.md "M12b step 1 decisions".
+* **Gains:**
+  * Glimmerwood 2's C is 8,634 to 8,504 B; Saltglass is −30 B;
+  * on the scoreboard, C plus runtime goes from 1.256x to 1.230x SDCC's size, and T from 0.827 to 0.820x;
+  * speed on the games is about unchanged.
+* **The key finding is from the blit twin** (`crates/zxc/bench/c/blit_step.c`): C is 2.62x the asm's time. The algorithm accounts for 1.14x of that (13 %), **the compiler for 2.30x (87 %)**. So register allocation is where C speed is lost.
+* **`call-save` is off in IX frames** (recursion, interrupts, callbacks), so the debugger can see parameters. A variant for those frames is kept in `tmp/m12b/call-save-ix-frames.diff`; it failed a Skerry timing test.
+* **Left:** the callee-slot half of item 5, saves around more helpers, items 4, 6 and 6b.
+* **The C plan's next step** is data sections; it needs the user's go-ahead.
 
 **C. U6.1: the music studio's core: DONE 15:25** (checked: zx-music tests pass).
 See UPLAN "U6.1", with shots in `docs/studio/ux/u61/`. It added the piano roll, tuning per clock, the rebindable keyboard piano, playback through the real Z80 player on 5 targets with A/B, mute/solo and meters, the scopes, spectrum and spectrogram, a byte-exact PT3 round trip, WAV export, and MIDI import. Left: Specdrum/Covox drums, a 48K AY at clocks other than 1.75 MHz, saving the key map, MIDI export, TurboSound writing, scopes following the playhead, and AI tools.
 
+**D. Register allocation, round 1: DONE 18:02.** Every gate held, so `ptr-chain`, `fold-load` and `lazy-phi` are `--next` defaults (`ZXC_NEXT_EXTRA=no-ra1` removes them). See PROGRESS.md "Register allocation, round 1" (the diagnosis tables, the measurements, and the plan for rounds 2-7) and DESIGN.md.
+* **The C blit:** 2.07x faster (1,175,498 T to 568,241 T). The compiler's share of the gap to asm fell from 2.30x to 1.06x.
+* **GW2:** `step` −0.47 %, −45 B. Game loops lose mainly to loop counters and invariants kept in memory. Those are rounds 2-4: counters in registers with DJNZ (about 200 T a step), invariant and stride hoisting (about 100 T), and memory-operand compares (about 76 T).
+* **Low Orbit is +12 B** (next-round item 7, 30 min).
+
 ### 0.2 After the jobs (whoever is still working)
 
-1. **Run the full check:** `tools/verify-all.sh` (it now also tests the
-   studio libraries). It hasn't run since 11:53. Everything since has been
+1. **The full check passed at 16:52** on everything up to M12b step 1: compilers 494 + 494, fuzz_10000, emulator 193, games 287, studio libraries 324, studio 451, and the Glimmerwood tapes identical. The user's studio was rebuilt at 16:23 with the final compiler code. Run `tools/verify-all.sh` again after register allocation round 1. Everything since has been
    checked stage by stage only: U5.2, U5.3, S1 2-3, S8, U4.1, S7.
 2. **Rebuild the user's studio:**
    `cd crates/ferrite && CARGO_TARGET_DIR=../../target/agent-dock nice -n 10 cargo build --release -j 6`.
@@ -92,11 +86,13 @@ See UPLAN "U6.1", with shots in `docs/studio/ux/u61/`. It added the piano roll, 
   ready (`ports/web/tests/chrome.mjs`). Headless Chrome is
   `/usr/bin/google-chrome-beta --headless=new --no-sandbox`, with its own
   profile, offline.
+* **A known bug, to fix first (small):** S8's crash detector raises a false "Why did it crash?" when a tape starts. The ROM's `USR` entry (PUSH BC; RET at $34BA/$34BB) and the compressed tape's start-up code are taken for a crash. The diagnosis and the fix are in `docs/studio/S8.md`, "Known bug".
 * **Each stage's leftovers**, listed in its done note in
   `docs/PART-B-STAGES.md` and in S7.md, S8.md and MEMORY.md.
 * **The user to check on a real monitor:** U4.1's D9 (motion at 100-200 Hz)
   and D12 (bezels in full screen).
 * **Before 1.0:** section 7.3.
+* **Future, after part B:** the ESP32 board as a first-class Ferrite target (ROADMAP, "Future: the ESP32 board as a first-class Ferrite target"). `ports/esp32` builds with `../../../components` (`/root/thingy/components`), which is not in the repo yet.
 
 ## 1. The project in one paragraph
 

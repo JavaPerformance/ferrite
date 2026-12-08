@@ -42,7 +42,7 @@ pub fn run(f: &mut Function) -> bool {
 }
 
 /// Values live out of each block (used by a successor or later).
-fn live_out(f: &Function) -> Vec<Vec<bool>> {
+pub(crate) fn live_out(f: &Function) -> Vec<Vec<bool>> {
     let n = f.vtypes.len();
     let nb = f.blocks.len();
     // Per block: values used before being defined (params count as

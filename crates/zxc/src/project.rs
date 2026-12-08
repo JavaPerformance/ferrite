@@ -300,7 +300,9 @@ pub fn build_project_for_calls(
     build_project_adjusted(manifest, read, list, &|o| o.opt = o.opt.clone().without("dead-fns"))
 }
 
-fn build_project_adjusted(
+/// [`build_project_with`] with the compiler's options changed first
+/// (tests that need a switch off in one build).
+pub fn build_project_adjusted(
     manifest: &Manifest,
     read: &dyn Fn(&str) -> io::Result<Vec<u8>>,
     list: &dyn Fn(&str) -> io::Result<Vec<String>>,

@@ -305,6 +305,12 @@ pub(crate) struct Gen<'a> {
     /// parameter `c`, the latch going back while `c - 1 != 0`), with the
     /// latch block: the register search tries B for them first.
     pub(crate) djnz_ctr: Vec<(Value, BlockId)>,
+    /// Register allocation round 1 (`fold-load`): the pointer of a byte
+    /// load left to its one use, an ALU instruction that reads the byte as
+    /// `(hl)`, `(ix+d)` or `(iy+d)` (`plan_folds`), and whether it is
+    /// still unloaded.
+    fold: Vec<Option<Value>>,
+    fold_pending: Vec<bool>,
     /// M10a `contention`: this function's code runs from contended memory
     /// (`Options::contended`): the estimate adds what the ULA holds its
     /// code fetches for (`contention_t2`).
@@ -451,7 +457,14 @@ fn bytes_split(kb: &[[Option<u8>; 2]], x: Value, y: Value) -> Option<(Value, Val
 /// `zext t` (t a byte) and `zext t << 8`, used once, by such an
 /// operation in the same block. (`Remat::Byte`; the zext keeps `t` live
 /// until that use.)
-fn lazy_bytes(f: &Function, kb: &[[Option<u8>; 2]]) -> Vec<Option<Remat>> {
+///
+/// A block parameter or branch argument `t` (whose home its coalescing
+/// class shares) only with `lazy_phi` (register allocation round 1,
+/// opt-in), and then only when no value of such a class is defined
+/// between the zext and its use: `(hi << 8) | lo` of two loop-carried
+/// bytes is `ld h,b / ld l,c`, not `zext lo` built in HL, written home
+/// when `hi` needs H and its low byte read back.
+fn lazy_bytes(f: &Function, kb: &[[Option<u8>; 2]], lazy_phi: bool) -> Vec<Option<Remat>> {
     let n = f.vtypes.len();
     let mut out: Vec<Option<Remat>> = vec![None; n];
     let uses = f.use_counts(false);
@@ -498,10 +511,12 @@ fn lazy_bytes(f: &Function, kb: &[[Option<u8>; 2]]) -> Vec<Option<Remat>> {
             // `t` lives on to the use, longer than the IR says: it must not
             // share a home with another value (`coalesce` joins block
             // parameters and branch arguments only).
-            let _ = j;
             for (vs, t) in cand {
                 if phi[t.0 as usize] {
-                    continue;
+                    let from = here.get(&vs[0]).map_or(j, |x| x.0);
+                    if !lazy_phi || b.insts[from + 1..j].iter().any(|m| m.res.is_some_and(|r| phi[r.0 as usize])) {
+                        continue;
+                    }
                 }
                 for (n, v) in vs.iter().enumerate() {
                     let high = vs.len() == 2 && n == 1;
@@ -647,6 +662,8 @@ impl<'a> Gen<'a> {
             iy: Vec::new(),
             iy_home: None,
             djnz_ctr: Vec::new(),
+            fold: vec![None; nv],
+            fold_pending: vec![false; nv],
             contended: o.contended.contains(&f.name),
             pen: vec![[0; 7]; nv],
             avail: VSet::new(nv),
@@ -745,7 +762,7 @@ impl<'a> Gen<'a> {
         }
         self.depth = lp.depth;
         // Rematerialisable values and use counts.
-        let lazy = if self.o.debug || !self.o.known_bytes { Vec::new() } else { lazy_bytes(f, &self.kb) };
+        let lazy = if self.o.debug || !self.o.known_bytes { Vec::new() } else { lazy_bytes(f, &self.kb, self.o.next.lazy_phi) };
         for &b in &order {
             for i in &f.block(b).insts {
                 let Some(v) = i.res else { continue };
@@ -794,6 +811,9 @@ impl<'a> Gen<'a> {
                 }
                 self.remat[v.0 as usize] = rm;
             }
+        }
+        if self.o.next.fold_load && self.s2() {
+            self.plan_folds();
         }
         // Liveness, coalescing, loop depths, boundary locations and the
         // variable bindings at block entries.
@@ -1284,11 +1304,16 @@ impl<'a> Gen<'a> {
             self.touched = 0;
             self.doomed = 0;
             if !i.op.is_debug() {
-                for u in i.op.uses() {
+                // (`fold-load`: a folded load's pointer is used where the
+                // byte is, by the ALU instruction)
+                let mut uses = if i.res.is_some_and(|v| self.fold_pending[v.0 as usize]) { Vec::new() } else { i.op.uses() };
+                let ptrs: Vec<Value> = uses.iter().filter(|u| self.fold_pending[u.0 as usize]).filter_map(|u| self.fold[u.0 as usize]).collect();
+                uses.extend(ptrs);
+                for u in &uses {
                     self.remaining[u.0 as usize] -= 1;
                 }
-                self.pins = i.op.uses();
-                self.inst_uses = i.op.uses();
+                self.pins = uses.clone();
+                self.inst_uses = uses;
             }
             self.inst(i.res, &i.op);
             if let Some(r) = i.res {
@@ -2447,6 +2472,9 @@ impl<'a> Gen<'a> {
                     self.side_effect(op);
                     return;
                 };
+                if self.fold_pending[v.0 as usize] {
+                    return;
+                }
                 if let Some(y) = self.iy.iter().find(|y| y.next == v) {
                     let step = y.step;
                     self.iy_step(step);
@@ -2703,7 +2731,189 @@ impl<'a> Gen<'a> {
         }
     }
 
+    /// Register allocation round 1 (`fold-load`): byte loads left to their
+    /// one use, an 8-bit `add`/`sub`/`and`/`or`/`xor` later in the same
+    /// block, with only loads and instructions without code in between
+    /// (no store, call, arithmetic, inline assembler, volatile load or IY
+    /// step) and no variable bound to the byte. The ALU instruction reads it from
+    /// memory (`fold_alu`): `ld a,(de) / and (hl)` for `ld a,(hl) / ld b,a
+    /// / ld a,(de) / ld c,a / ld a,b / and c`.
+    fn plan_folds(&mut self) {
+        let f = self.f;
+        let mut uses = vec![0u32; f.vtypes.len()];
+        for b in &f.blocks {
+            for i in &b.insts {
+                for u in i.op.uses() {
+                    uses[u.0 as usize] += 1;
+                }
+            }
+            for u in b.term.uses() {
+                uses[u.0 as usize] += 1;
+            }
+        }
+        // Block parameters and branch arguments share their coalescing
+        // class's home and register: the pointer, read later than the IR
+        // says, must not outlive the IR across a definition of such a
+        // value (a class member: `p + 2` passed back as the next `p`).
+        let mut phi = vec![false; f.vtypes.len()];
+        for b in &f.blocks {
+            for p in &b.params {
+                phi[p.0 as usize] = true;
+            }
+            for t in b.term.targets() {
+                for a in &t.args {
+                    phi[a.0 as usize] = true;
+                }
+            }
+        }
+        for b in &f.blocks {
+            for (k, i) in b.insts.iter().enumerate() {
+                let (Some(v), IOp::Load(p, false)) = (i.res, &i.op) else { continue };
+                if f.ty(v) != Ty::I8 || uses[v.0 as usize] != 1 {
+                    continue;
+                }
+                let Some(j) = (k + 1..b.insts.len()).find(|&j| b.insts[j].op.uses().contains(&v)) else { continue };
+                let (Some(cv), IOp::Bin(o, x, y)) = (b.insts[j].res, &b.insts[j].op) else { continue };
+                if !matches!(o, BinOp::Add | BinOp::Sub | BinOp::And | BinOp::Or | BinOp::Xor) || x == y || f.ty(cv) != Ty::I8 || self.rm(cv).is_some() {
+                    continue;
+                }
+                let other = if *y == v {
+                    *x
+                } else if o.commutative() {
+                    *y
+                } else {
+                    continue;
+                };
+                if self.num(other).is_some() || matches!(self.addr_mode(*p), AddrMode::Abs(_)) {
+                    continue;
+                }
+                // (Only loads and code-free instructions between: other
+                // work there would need registers while the pointer is
+                // held for the ALU instruction, and spill it: Saltglass.)
+                let pure = b.insts[k + 1..j].iter().all(|m| match &m.op {
+                    IOp::Load(_, vol) => !vol,
+                    IOp::Const(_) | IOp::Addr(..) | IOp::SlotAddr(_) | IOp::DbgValue(..) | IOp::DbgDeclare(..) | IOp::Stmt => true,
+                    _ => false,
+                });
+                let crosses = phi[p.0 as usize] && b.insts[k + 1..j].iter().any(|m| m.res.is_some_and(|r| phi[r.0 as usize]));
+                if pure && !crosses {
+                    self.fold[v.0 as usize] = Some(*p);
+                    self.fold_pending[v.0 as usize] = true;
+                }
+            }
+        }
+    }
+
+    /// `fold-load`: load a folded byte now (into A), where its one use
+    /// cannot read it from memory.
+    fn materialise(&mut self, v: Value) {
+        if self.fold_pending[v.0 as usize]
+            && let Some(p) = self.fold[v.0 as usize]
+        {
+            self.fold_pending[v.0 as usize] = false;
+            // (`load` leaves its pointer's pair locked, or unlocks
+            // everything: the caller's locks stand)
+            let held = self.locked;
+            self.load(v, p);
+            self.locked = held;
+        }
+    }
+
+    /// `fold-load`: `v = x op y` with a folded byte as the memory operand
+    /// (`(hl)`, `(ix+d)`, `(iy+d)`) and the other in A; false (nothing
+    /// emitted) where that does not apply.
+    fn fold_alu(&mut self, v: Value, o: BinOp, x: Value, y: Value) -> bool {
+        let mn = match o {
+            BinOp::Add => Mn::Add,
+            BinOp::Sub => Mn::Sub,
+            BinOp::And => Mn::And,
+            BinOp::Or => Mn::Or,
+            BinOp::Xor => Mn::Xor,
+            _ => return false,
+        };
+        if x == y {
+            return false;
+        }
+        let pend = |g: &Self, u: Value| g.fold_pending[u.0 as usize];
+        let ready = |g: &Self, u: Value| {
+            let p = g.fold[u.0 as usize].unwrap();
+            matches!(g.addr_mode(p), AddrMode::Idx(..)) || g.find16(p) == Some(HL)
+        };
+        // (The pointer is in HL, or in DE (`ex de,hl`), or HL holds
+        // nothing needed: no copy, nothing written back)
+        let hl_free = |g: &Self, p: Value| {
+            let free = [H, L].iter().all(|x| {
+                !g.is_locked(*x)
+                    && match g.regs[x.idx()] {
+                        Reg::Byte(w, _) => !g.live(w),
+                        Reg::Empty => true,
+                    }
+            });
+            match g.find16(p) {
+                Some(HL) => true,
+                Some(DE) => [D, E, H, L].iter().all(|x| !g.is_locked(*x)),
+                _ => free,
+            }
+        };
+        // m: the byte read from memory; a: the operand loaded into A
+        let (a, m) = if pend(self, x) && pend(self, y) && o.commutative() {
+            if ready(self, x) && !ready(self, y) { (y, x) } else { (x, y) }
+        } else if pend(self, y) {
+            (x, y)
+        } else if o.commutative() {
+            (y, x)
+        } else {
+            return false;
+        };
+        if self.num(a).is_some() {
+            return false;
+        }
+        let pm = self.fold[m.0 as usize].unwrap();
+        let mode = self.addr_mode(pm);
+        // (through HL only when the pointer is there or HL is free and the
+        // pointer in no pair: no copy, nothing written back)
+        if matches!(mode, AddrMode::Abs(_)) || matches!(mode, AddrMode::Ptr) && !hl_free(self, pm) {
+            return false;
+        }
+        // (a byte through a pointer not in BC or DE may need HL: first)
+        if pend(self, a) {
+            let pa = self.fold[a.0 as usize].unwrap();
+            if matches!(self.addr_mode(pa), AddrMode::Ptr) && !matches!(self.find16(pa), Some(BC | DE)) {
+                self.materialise(a);
+            }
+        }
+        let op = match mode {
+            AddrMode::Idx(xr, d) => Op::Idx(xr, d),
+            _ => {
+                self.load16(HL, pm);
+                self.lock16(HL);
+                ind(HL)
+            }
+        };
+        if pend(self, a) {
+            self.materialise(a);
+        } else {
+            self.load8(A, a);
+        }
+        self.overwrite(A);
+        self.fold_pending[m.0 as usize] = false;
+        let ops = if mn == Mn::Add { vec![r(A), op] } else { vec![op] };
+        self.e(mn, ops);
+        if self.o.next.djnz {
+            self.zf = Some(v);
+        }
+        self.def8(v, A);
+        true
+    }
+
     fn bin8(&mut self, v: Value, o: BinOp, mut x: Value, mut y: Value) {
+        if self.fold_pending[x.0 as usize] || self.fold_pending[y.0 as usize] {
+            if self.fold_alu(v, o, x, y) {
+                return;
+            }
+            self.materialise(y);
+            self.materialise(x);
+        }
         if o.commutative() && self.num(x).is_some() && self.num(y).is_none() {
             std::mem::swap(&mut x, &mut y);
         }
@@ -2751,6 +2961,11 @@ impl<'a> Gen<'a> {
                     }
                     self.def8(v, A);
                     return;
+                }
+                // (`fold-load`: the operand already in A, when it dies here,
+                // stays there)
+                if self.o.next.fold_load && o.commutative() && x != y && self.holds(A, y, 0) && !self.holds(A, x, 0) && self.dies(y) {
+                    std::mem::swap(&mut x, &mut y);
                 }
                 let src = if x == y {
                     Src::Reg(A)

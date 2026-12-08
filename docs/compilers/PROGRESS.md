@@ -186,13 +186,13 @@ compared; neither compiler's source was read.
 | 1 | Link only the runtime routines a program reaches (per routine, not per module) | −10.5 KB (M, upper bound) | Saltglass about −119 B (E), GW2 about 0 | none | low | 2-3 | **M12a, done**: −10,265 B on the scoreboard, Saltglass −123 B |
 | 2 | Drop C functions nothing references (27 non-`static` functions that are inlined everywhere but still emitted) | −1,405 B (M) | 0 (the games use `static`) | none | low | 1-2 | **M12a, done**: −1,367 B on the scoreboard |
 | 9 | Scoreboard: report `-Os` next to release, and the C apart from the runtime | — | — | — | none | 0.5 | **M12a, done** |
-| 3 | Save a value across a call with `push`/`pop` (2 B, 21 T) instead of a store to its static home and a reload (6-8 B, 32-40 T) | ≥ −396 B (E) | ≥ −73 B (E) | faster | medium | 4-6 | **M12b step 1, built** (`call-save`, opt-in so far): with `stack-args`, scoreboard C −618 B, GW2 −130 B, Saltglass −227 B |
+| 3 | Save a value across a call with `push`/`pop` (2 B, 21 T) instead of a store to its static home and a reload (6-8 B, 32-40 T) | ≥ −396 B (E) | ≥ −73 B (E) | faster | medium | 4-6 | **M12b step 1, done** (`call-save`, in `--next`): with `stack-args`, scoreboard C −562 B, GW2 −130 B, Saltglass −30 B (not in IX frames, where Saltglass's code is: −227 B there needs a stack location for pushed variables) |
 | 4 | Register arguments for the 32-bit helpers (no trip through `__zxc_l`/`__zxc_r`) | −300 to −400 B (E) | about 0 | faster | medium | 3-4 | M12b, proposed |
-| 5 | Use stack arguments where they are, or have callers store into the callee's static slots, instead of the 24-byte `push`/`ldir`/`pop` copy | −150 to −250 B (E) | −40 to −60 B (E) | faster | low-medium | 2-3 | **M12b step 1, half built** (`stack-args`, opt-in so far): the copy keeps the register arguments with `exx` (−6 B, −76 T a function; scoreboard −18 B, GW2 −6 B, Saltglass −6 B); callers storing into the slots left (DESIGN.md "M12b step 1 decisions") |
+| 5 | Use stack arguments where they are, or have callers store into the callee's static slots, instead of the 24-byte `push`/`ldir`/`pop` copy | −150 to −250 B (E) | −40 to −60 B (E) | faster | low-medium | 2-3 | **M12b step 1, half done** (`stack-args`, in `--next`): the copy keeps the register arguments with `exx` (−6 B, −76 T a function; scoreboard −18 B, GW2 −6 B, Saltglass −6 B); callers storing into the slots left (DESIGN.md "M12b step 1 decisions") |
 | 6 | Zeroing loops and runs of stores into `memset` | small | GW2 −52 to −56 B (M) | cold code only | low | 1-2 | M12b, proposed |
 | 6b | Move loads and pure computations into the one successor block that uses them | `qs` −79 B, −12 % T (M) | −10 to −30 B (E) | faster | low-medium | 2-3 | M12b, proposed |
 | 7 | Remove constant or unused arguments | about 0 | −7 B (M) | — | low | 1-2 | not planned |
-| 8 | Register allocation: a bounded optimal search for hot or small functions (as SDCC does, after Krause's published method), PBQP for the cross-block choice in `ra.rs`, and no write-back-then-reload in the register cache | −5 to −10 % of C (E) | −400 to −850 B (E) | faster | high | 20-40 | **after 1.0** |
+| 8 | Register allocation: a bounded optimal search for hot or small functions (as SDCC does, after Krause's published method), PBQP for the cross-block choice in `ra.rs`, and no write-back-then-reload in the register cache | −5 to −10 % of C (E) | −400 to −850 B (E) | faster | high | 20-40 | **round 1 done 2026-12-08** (2.5 h, user's choice): diagnosis, and `ptr-chain`, `fold-load`, `lazy-phi` (`--next` defaults; `ZXC_NEXT_EXTRA=no-ra1` takes them out): c/blit_step −54 % T (the compiler's share of the blit gap 2.30x -> 1.06x), GW2 C −45 B, step −0.5 %; next rounds planned in "Register allocation, round 1" |
 
 ### Decisions
 
@@ -343,55 +343,327 @@ is named in an `IF __ZXC_CHECKS` branch; evaluating the driver's
 symbols would drop it, about 10 B); `-Os` should count the runtime
 routines its helper calls bring in (M12b); unreferenced globals.
 
-## M12b step 1: cheaper function calls (IN PROGRESS, 2026-12-08)
+## Register allocation, round 1 (2026-12-08, 16:36-19:05)
+
+**Done (18:05; not committed).** `ptr-chain`, `fold-load` and `lazy-phi`
+are **`--next` defaults** since 17:30: every gate held (below). Files
+changed: crates/zxc-ir/src/passes/{chain.rs (new), mod.rs, sink.rs
+(`live_out` crate-visible)}, crates/zxc-z80/src/{lib.rs (`Next::fold_load`,
+`Next::lazy_phi`), isel.rs (`plan_folds`, `materialise`, `fold_alu`, the
+`fold`/`fold_pending` fields, `bin8`, `block`, `inst`, `lazy_bytes`)},
+crates/zxc/src/lib.rs (the switches, `Opt::names`), crates/zxc/tests/ra1.rs
+(new), crates/zxc/bench/baseline.txt (re-blessed; the old one in
+tmp/ra1/baseline.txt.before-ra1), this file and DESIGN.md ("Register
+allocation round 1 decisions").
+
+Item 8 of the M12 table, the first 2.5 hours (the user chose it after
+M12b step 1's blit twin showed the compiler causing 87 % of C's gap to
+the hand-written blit). Measured with the benchmark's profile tool
+(`ZXC_PROF=c/blit_step,asm/blit ... --ignored profile`) and, for
+Glimmerwood 2, `m9r2_where` (300 attract frames, 240 steps, T-states and
+executions per address of bank 1) disassembled against the listing.
+
+### Diagnosis: where the T-states go
+
+**c/blit_step's row loop against asm/blit's** (1,920 rows: 120 calls of
+16 rows; T a row, nominal; the measured totals include contention on the
+screen bytes): zxc 519.6 T a row, the asm 222.8, **296.8 T extra**.
+
+| category | zxc (before) | asm/blit | T a row extra | share |
+|---|---|---:|---:|---:|
+| A1. sprite pointer `s` in its static home across the loop | `ld de,(__f_blit+6)` ... `ld (__f_blit+6),de` (40) | in DE throughout (0) | 40 | 13 % |
+| A2. screen address rebuilt from the homes of `hi` and `lo` (the homes in the wrong order for `ld hl,(nn)`) | `ld hl,(f+5) / ld e,l / ld hl,(f+4) / ld h,l / ld l,e` (44) | `push hl` ... `pop hl` (21) | 23 | 8 % |
+| A3. `hi` in its home | `ld a,(f+4) / inc a / ld b,a / and 7 / ld a,b / ld (f+4),a` (45) | `inc h / ld a,h / and 7` (15) | 30 (26 home, 4 moves) | 10 % |
+| A4. row counter in its home, no DJNZ | `ld a,(f+8) / dec a / ld (f+8),a / jr nz` (42) | `djnz` (13) | 29 | 10 % |
+| A5. the character-row step (1 row in 8): `lo`, `hi` in homes, `cp 32` after the `add` | | | 5 | 2 % |
+| **A. loop-carried values in static homes** | | | **127** | **43 %** |
+| B. the temporary `*p & s[0]` written to a static home and read back across the load of `s[1]` (all seven registers taken: BC held `s + 1`) | `ld (f+9),a ... ld a,(f+9)`, three times (78) | none | 78 | 26 % |
+| C. no ALU memory operands: both bytes loaded through A and moved | `ld a,(hl) / ld b,a / ld a,(de) / ld c,a / ld a,b / and c`, three times (90) | `ld a,(de) / and (hl)` (42) | 48 | 16 % |
+| D. `s + 1` copied into a second pair instead of stepping `s` | `ld b,d / ld c,e / inc bc` + `inc de / inc de`, three times (78) | `inc de / inc de` (36) | 42 | 14 % |
+| E. 16-bit `inc hl` where the asm knows no carry (`inc l`) | | | 4 | 1 % |
+| total | | | 299 nominal (296.8 measured) | |
+
+So half the gap (B + C + D, 168 T a row) was inside the row, in
+instruction selection and the register cache: one pair wasted on `s + 1`
+forced the spill, and the loads went through A. The other half (A) is
+the loop-carried values in homes. The register search had tried the
+boundary registers (s in DE, hi in B, lo in C: `ZXC_RA_TRACE`) and
+rejected them: with the body's pressure the estimate was 5,760 against
+5,100 in memory.
+
+**Glimmerwood 2's `step`, its two hottest loops** (attract mode, 240
+steps; `step`'s own code is 3,718 T a step, its callees not counted):
+
+* **collide's slot loop** (inlined in `step`, 1,085 trips, 969 T a step,
+  26 % of `step`'s own time; IY walks the slots, px and py in D and E):
+
+  | category | zxc | hand-written | T a trip | T a step |
+  |---|---|---|---:|---:|
+  | counter `n` in its home (B and C are the body's scratch, H and L clobbered on the rare calls, which weigh like the hot path) | `ld a,(f+5) / dec a / ld (f+5),a / jp nz` | `dec l / jp nz` | 26 | 118 |
+  | `absdiff`: the field loaded, moved, compared (no `sub (iy+d)`, no `neg`) | `ld a,(iy+1) / ld b,a / ld a,d / cp b / ld c,b / jr nc / ld a,d / sub c / ld b,a / ld a,b / cp 11` | `ld a,d / sub (iy+1) / jr nc,$+4 / neg / cp 11` | about 28 (651 trips) | 76 |
+  | a jump to a jump: `jp nc,.b127` where `.b127: jr .b122` | | `jp nc,.b122` | 12 (651 trips) | 33 |
+  | the slot stride rebuilt each trip: `ld bc,16 / add iy,bc` (no pair free across the loop) | | stride kept in a pair | 10 | 45 |
+  | total | | | | about 270 (28 % of the loop) |
+
+* **pip_lanterns' lantern loop** (651 trips, 635 T a step, 17 %; IY
+  walks the lanterns; every trip leaves at the first test):
+
+  | category | zxc | hand-written | T a trip | T a step |
+  |---|---|---|---:|---:|
+  | counter `i` in its home, `g_nlant` moved through C | `ld a,(f+4) / inc a / ld b,a / ld a,(g) / ld c,a / ld a,b / cp c / ld (f+4),a / jr c` (71) | `inc l / ld a,(g) / ld b,a / ld a,l / cp b / jr c` (41) | 30 | 81 |
+  | the loop-invariant `d` in its home | `ld a,(f+3)` (13) | `ld a,h` (4) | 9 | 24 |
+  | the stride rebuilt: `ld de,8` each trip | | kept in a pair | 10 | 27 |
+  | total | | | 49 | 133 (21 % of the loop) |
+
+So on game code the loss is the cross-iteration allocation: loop
+counters and invariant bytes in homes (225 T a step in these two loops),
+constants rebuilt in loops (72), then compare idioms (76) and one jump
+chain (33). The in-row selection problems of the blit (B, C, D) are rare
+there: `step`'s fields come through IY already (M9 round 2).
+
+**Where to aim the project, T-states per category** (blit: a row of 520;
+GW2: `step`'s two hot loops, of 1,604 T a step):
+
+| category | blit row | GW2 step loops |
+|---|---:|---:|
+| loop counters in homes (no register, no DJNZ) | 29 | 199 |
+| other loop-carried or invariant values in homes | 98 | 24 |
+| temporaries spilled for want of a register | 78 | 0 |
+| ALU operands not read from memory, moves through A | 48 | 76 |
+| a second pair for a nearby pointer offset | 42 | 0 |
+| constants rebuilt inside loops | 0 | 72 |
+| branch to a branch | 0 | 33 |
+| 16-bit steps where 8 bits do (the asm's knowledge) | 4 | 0 |
+
+### Built (`--next` defaults; `ZXC_NEXT_EXTRA=no-ra1` takes all three out)
+
+* **`ptr-chain`** (zxc-ir `passes/chain.rs`, after `sink`): in a block,
+  `q = p + K2` after `a = p + K1` becomes `q = a + (K2 - K1)` when `p`
+  has no later use and is not live out (|K2 - K1| <= 4). `p` dies at `a`,
+  which the back end computes in place (`inc de`), and the pair that held
+  `s + 1` is free: that removes D and, with it, the spill B. A loop's
+  walking pointer (a block parameter passed back as `p + K`: `loop-iy`'s
+  candidate) is not chained, so IY keeps every field at `(iy+d)`.
+* **`fold-load`** (isel.rs `plan_folds`, `fold_alu`, `materialise`): a
+  byte loaded once, used once by an 8-bit `add`/`sub`/`and`/`or`/`xor`
+  later in the block, with only loads and code-free instructions in
+  between and no variable bound to it, is not loaded: the ALU instruction
+  reads it as `(hl)`, `(ix+d)` or `(iy+d)` (C). Through HL only when the
+  pointer is in HL, in DE (`ex de,hl`) or HL holds nothing needed; never
+  across the definition of a value that shares a coalescing class's home
+  with the pointer (a block parameter read later than the IR says must
+  not outlive `p + 2` passed back as the next `p`: the generated test
+  found that one); the uses of the pointer count at the ALU instruction.
+  A commutative operand already in A that dies there stays in A (no `ld
+  c,a / ld a,b`). Tried first with any pure instruction between the load
+  and its use: Saltglass's update median rose 0.2 % (the pointer held in
+  HL across address arithmetic was spilled), so only loads may come
+  between.
+* **`lazy-phi`** (isel.rs `lazy_bytes`): `zext t` and `zext t << 8` of a
+  block parameter or branch argument read `t` where they are put
+  together, as for other bytes, when no value of a coalescing class is
+  defined in between: `(hi << 8) | lo` is `ld h,b / ld l,c`, not `zext lo`
+  built in HL, written to its home when `hi` needs H, and its low byte
+  read back (the register cache's write-back-then-reload, 40 T a row).
+
+With all three the register search now takes the boundary registers in
+blit_step (s in DE, hi in B, lo in C: estimate 2,336 against 3,332 in
+memory), which removes most of A. The row loop is now:
+
+```
+.b1:    ld h,b / ld l,c
+        ld a,(de) / and (hl) / inc de / ex de,hl / or (hl) / ld (de),a / inc de / inc hl
+        ld a,(de) / and (hl) / inc hl / or (hl) / ld (de),a / inc de / inc hl
+        ld a,(de) / and (hl) / inc hl / or (hl) / ld (de),a / inc hl
+        inc b / ld a,b / and 7 / ex de,hl / jr nz,.b4
+        ... ld a,(__f_blit+4) / dec a / ld (__f_blit+4),a / jr nz,.b1
+```
+
+228.7 T a row against the asm's 222.8 (519.6 before): only the row
+counter is left in its home (no register is free: H and L hold the screen
+address, B and C hi and lo, D and E the sprite pointer).
+
+### Switches
+
+* `ptr-chain`, `fold-load`, `lazy-phi`: `Opt` names (`--fno-ptr-chain`,
+  ...), `ZXC_NEXT_EXTRA=no-ptr-chain` (or `no-fold-load`, `no-lazy-phi`,
+  `no-ra1` for all three) takes one out of every build for measurements,
+  `ZXC_NEXT_EXTRA=ra1` (or a single name) puts them in any release build,
+  `ZXC_NEXT=0` turns them off with the rest of `--next`. Driver:
+  crates/zxc/src/lib.rs (`ra1` closure); IR: `passes::Options::chain`;
+  back end: `Next::fold_load`, `Next::lazy_phi`.
+* Default: all three on with `--next` (the release default), since the
+  gates below held.
+
+### Measured (before: the tree at 16:36, M12b step 1's defaults; after: all three)
+
+| | before | after | change |
+|---|---:|---:|---:|
+| c/blit T / bytes | 1,175,498 / 273 | 568,241 / 197 | −51.7 % / −76 B |
+| c/blit_step T / bytes | 1,034,208 / 298 | 474,176 / 223 | −54.2 % / −75 B |
+| the twin split: c/blit over asm/blit | 2.62x = algorithm 1.14x × compiler 2.30x | 1.26x = algorithm 1.20x × compiler **1.06x** | |
+| benchmark geometric mean over M1 (32 programs) | 2.374x | 2.433x | +2.5 % |
+| benchmark T sum / code bytes (C and BASIC rows) | 174,129,918 / 13,286 | 172,699,127 / 13,122 | −0.8 % / −1.2 % |
+| benchmark rows changed | | c/blit, c/blit_step, c/line −3.4 %, bas/line −1.9 %, c/entities, bas/garc: all faster, none bigger | |
+| scoreboard: T of `main` against SDCC's 15,405,862 | 12,632,648, 0.820x | 12,632,036, 0.820x | −612 T |
+| scoreboard: compiled C release / `-Os` | 20,821 / 20,644 | 20,814 / 20,633 | −7 / −11 B |
+| scoreboard: C + runtime against SDCC's 21,672 | 26,652, 1.230x | 26,645, 1.229x | −7 B |
+| GW2 C bytes (bank 1 + main) | 6,658 + 1,846 = 8,504 | 6,632 + 1,827 = 8,459 | −45 B (−0.5 %) |
+| GW2 replay, bank 4: `step` T (2,997 calls) | 41,575,359 (13,872 a call) | 41,380,790 (13,807 a call) | −0.47 % |
+| GW2 replay, bank 4: `enemies_update` T | 10,128,800 | 10,073,701 | −0.54 % |
+| GW2 replay, bank 4: updates T | 193,817,922 | 193,213,672 | −0.31 % |
+| GW2 replay, bank 1 (as shipped): `step` / `enemies_update` / updates T | 48,830,441 / 11,882,375 / 192,100,363 | 48,625,631 / 11,841,692 / 191,827,931 | −0.42 / −0.34 / −0.14 % |
+| GW2 attract (`m9r2_update_costs`): work / step median T | 83,349 / 24,675 | 82,955 / 24,536 | −0.47 / −0.56 % |
+| Saltglass C bytes | 8,371 | 8,345 | −26 B |
+| Saltglass update work median / 90 % / most T | 270,916 / 335,049 / 688,251 | 270,849 / 334,894 / 683,599 | −67 / −155 / −4,652 T |
+| debug quality (bench `debug_quality`): statements with a breakpoint / (variable, statement) locations known | 91.1 % / 80.1 % | 91.1 % / 80.0 % | −0.1 point |
+
+By switch (benchmark; each alone, then together):
+
+| | c/blit T | c/blit_step T | compiler share | geometric mean |
+|---|---:|---:|---:|---:|
+| none | 1,175,498 | 1,034,208 | 2.30x | 2.374x |
+| `ptr-chain` | 1,002,314 | 854,897 | 1.90x | 2.386x |
+| `fold-load` | 821,339 | 765,182 | 1.70x | 2.405x |
+| `lazy-phi` | 1,175,498 | 1,014,436 | 2.26x | 2.374x |
+| `ptr-chain` + `fold-load` | 568,241 | 550,588 | 1.23x | 2.433x |
+| all three | 568,241 | 474,176 | **1.06x** | 2.433x |
+
+The two in-row fixes are worth more together than apart: with both, the
+body needs four registers fewer, and the search keeps `s`, `hi` and `lo`
+in registers across the loop (category A); `lazy-phi` then removes the
+write-back-then-reload of the address. Glimmerwood 2's gain is small
+(0.3-0.5 %), as the diagnosis said: its loss is the counters and
+invariants in homes, which this round does not touch. Its `step` code is
+the same size; the T-states come from its callees (`pip_blocked` −9 B,
+`move_ent` −5 B, `light_update` −4 B) and `enemies_update` (−15 B).
+The debugger: a folded byte never has a variable bound to it (planned
+so); `ptr-chain` ends a pointer variable's register location where the
+pointer is stepped in place, up to its next binding (usually the
+statement's end), which is the −0.1 point above.
+
+### Gates (with the three as defaults)
+
+Logs in the agent's scratch, not kept. All with `-j 8`, `--test-threads 8`,
+`nice -n 10`, `CARGO_TARGET_DIR=target/agent-m8`:
+
+* compiler crates (the `tools/verify-all.sh` list) with `ZXC_NEXT=1`:
+  498 passed, 0 failed, 12 ignored; with `ZXC_NEXT=0`: 498 passed, 0
+  failed, 12 ignored. Of them the debugger's: zxc tests/debug.rs 9,
+  zxc-c tests/debug.rs 2, zxc-debug 7, zxbc_dbg 1, stepping 1,
+  basic_debug 5, all passed.
+* tests/ra1.rs (new): 4 passed, with 300 generated programs and again
+  with `ZXC_RA1_SEEDS=3000` (each program checked on the machine against
+  the IR interpreter; ALU memory operands in at least half of them, IY in
+  at least half).
+* `fuzz_10000`: passed (208 s).
+* `cargo test --release -p ferrite-games --no-fail-fast`: 287 passed, 0
+  failed, 39 ignored (goldens and kit1_identity included); the 39 golden
+  pictures byte-identical (checksums before and after): **nothing
+  re-blessed**.
+* `m12b_changes_timing_only` with `M12B_BEFORE=no-ra1 M12B_AFTER=`
+  (`--test-threads 1`): passed; game state equal for every update of
+  every game whose elapsed frames stay the same; Skerry 128k gets an
+  update a frame earlier at update 8 (true-time physics), as in M12b.
+* `cmp` of games/showcase/glimmerwood.tap and .tzx against the rebuilt
+  games/showcase/build/: identical.
+* `cd crates/ferrite && cargo test --bins`: 451 passed, 0 failed, 7
+  ignored.
+* the benchmark against its baseline: passed; baseline re-blessed (six
+  rows changed, all faster and none bigger).
+* superoptimiser proofs: none needed (no new peephole forms; all three
+  are IR and selection changes).
+* switches off (`ZXC_NEXT_EXTRA=no-ra1`): Glimmerwood 2's build.asm
+  byte-identical to the 16:42 build, and the benchmark equal to the old
+  baseline row for row.
+
+Every game's tape, switches off and on (`m9_dump_builds`; tape blocks,
+so compressed blocks count compressed): Swarm −51 B, Glimmerwood 2 −32,
+Cogwhistle −29, kit demo C −22, Skerry −17, Tideway −17, Saltglass −9,
+Rooms −8, kit demo BASIC −2, Skerry BASIC −1, six unchanged, **Loworbit
++12** (main block +11: `on_actor`'s two word stores to `p + 18` and
+`p + 20`; chained, `p + 20 = (p + 18) + 2` keeps `p + 18` in BC across
+the store that walks HL, `ld b,h / ld c,l ... inc bc / inc bc / ld h,b /
+ld l,c`, where the unchained back end stepped HL on with one `inc hl`).
+Total −176 B. Two narrower rules were tried and dropped: not chaining
+the address of a 16-bit load or store (Loworbit +4, total −151, Swarm
+loses 30 B) and of a 16-bit store only (total −153). The fix belongs in
+the back end (next rounds, item 7).
+
+### Recommended next rounds (estimates from the diagnosis)
+
+1. **Loop counters in registers** (GW2 `step` loops about 200 T a step,
+   1.4 % of `step`; blit 29 T a row, 6 %): plan registers per loop, not
+   per block boundary. The counter's penalty comes from blocks on rare
+   paths (calls) weighing like the hot path (`ra::choose`'s `pen`); a
+   bounded search over the loop's live-across values (the counter, the
+   invariants, the stride) with the rare blocks' clobbers paid as a save
+   around the call (push/pop, `call-save`'s machinery) instead of as a
+   home. When no register is left (the blit), keep the counter in B for
+   DJNZ and push/pop the pair the asm saves (`push hl ... pop hl`, 21 T
+   against 42 + 13). 4-6 h.
+2. **Loop-invariant bytes and stride constants in free registers** (GW2
+   about 100 T a step): hoist `ld bc,16` / `ld de,8` out of IY loops when
+   a pair is free across the body, and give invariants such as `d` a
+   register (same search as 1). 2-3 h.
+3. **Jump threading** (GW2 33 T a step, a few bytes): `jp cc,L1` where
+   `L1: jr L2` becomes `jp cc,L2` (peep.rs, after relaxation). 1 h.
+4. **Compare idioms with memory operands** (GW2 `absdiff` 76 T a step):
+   `ld a,d / sub (iy+d) / jr nc / neg` for a byte read twice in a diamond;
+   `cp (hl)`/`cp (iy+d)` for compares (`fold-load` covers ALU results
+   only). 2-3 h.
+5. **Homes of byte pairs in word order** (any loop that rebuilds a pointer
+   from two byte homes: `ld hl,(lo)` 16 T against 44): coalesce `hi`/`lo`
+   homes when `(hi << 8) | lo` is built from both. 1-2 h.
+6. **Then the published methods** (M12 item 8 proper): a bounded optimal
+   search over the register assignment of small hot functions (after
+   Krause's method for SDCC: tree decompositions of the control flow,
+   cost per assignment) and PBQP for the cross-block choice in `ra.rs`,
+   replacing the greedy `choose`. 10-20 h; the categories above are its
+   targets, so 1-5 measure how much it can still win.
+7. **The address walk after a chained offset** (Loworbit +11 B): when
+   `q = a + d` follows a 16-bit access through `a` in HL, reach `q` from
+   the walked HL (`inc hl`) instead of keeping `a` in a second pair. A
+   few bytes in one game; 30 min.
+
+## M12b step 1: cheaper function calls (done, 2026-12-08)
 
 Items 3 and half of 5 of the M12 table, and the benchmark's blit twin.
 Time box 14:34-17:05. Decisions in DESIGN.md "M12b step 1 decisions".
 
-**Status (updated as milestones land):**
+**Status (16:27): done and gated.** `call-save` and `stack-args` are
+`--next` defaults (on in release builds); every check below passes on
+the final code. How it went:
 
-* Built and measured (numbers below): the blit twin, `call-save`,
-  `stack-args`. **Both switches are opt-in** (`ZXC_NEXT_EXTRA=call-save,stack-args`);
-  defaults unchanged until every gate passes.
-* Gates so far, with the switches on (final code): `tests/m12b.rs` (7
-  tests, 3,000 generated programs), `call_args`, `corpus`,
-  `fuzz_few_hundred` pass; **`fuzz_10000` passes** (217.8 s); the
-  benchmark passes against its baseline; `m12b_changes_timing_only`
-  holds for all 9 game runs (Saltglass, GW2 128K, Low Orbit 48K/128K,
-  Tideway, Cogwhistle, Skerry 128K, Swarm, Rooms: the same state at every
-  update; GW2's update 195 took one frame less; Skerry's first update
-  comes a frame earlier and its 7th takes 8 frames against 7, after
-  which its true-time play differs, as the check allows).
-* `tools/verify-all.sh` with `ZXC_NEXT_EXTRA=call-save,stack-args`
-  (15:15): the compiler crates failed one test with `ZXC_NEXT=1` and
-  `0`, `debug.rs` `unwinding_and_parameters` (Release: `n` "unknown" in
-  a recursive `fact` caller's frame: it was pushed across the call).
-  Fixed (15:24): `call-save` is off in IX frames (isel.rs
-  `Gen::call_save`; DESIGN.md says why). The rest of that run, and the
-  compiler crates and `fuzz_10000` again on the fixed code, follow.
+* First full run (15:15, `ZXC_NEXT_EXTRA=call-save,stack-args`): one
+  failure, `debug.rs` `unwinding_and_parameters` (Release: `n`
+  "unknown" in a recursive `fact` caller's frame: pushed across the
+  call). Fixed by leaving `call-save` out of IX frames; everything else
+  passed, and the switches became defaults (15:42).
+* Tried and dropped (15:55-16:14): `call-save` in IX frames for values
+  no variable shows (Saltglass 8,289 B against 8,371). It passed the
+  debugger's tests, but in the second full run
+  `skerry_attract_flies_at_its_rate` failed (one soak update 899 T over
+  its 283,632 T budget). isel.rs went back to the gated version.
+* The same run showed `pcopy.rs` `saltglass_with_direct_calls_builds`
+  failing with `ZXC_NEXT=1` (with `call-save` in IX frames, Saltglass's
+  `frame` shrank to 124 bytes, under the 128 the test is about). It now
+  builds that copy with `call-save` off (`zxc::project::
+  build_project_adjusted`, made public), so it covers the big frame
+  whatever the default.
 * Files changed: crates/zxc-z80/src/isel.rs (`saves_begin`,
   `keep_in_preserved`, `keep_byte`, `plan_call_saves`, `worth_saving`,
-  `saves_end`, `kept_outside`, `Saved`, the `saved`/`saved_free` fields,
-  `call()`, `helper16`, `spill_regs`, `drop_reg`, `prologue`);
-  crates/zxc-z80/src/lib.rs (`Next::call_save`, `Next::stack_args`);
-  crates/zxc/src/lib.rs (the switches); crates/zxc/tests/m12b.rs (new);
-  crates/zxc/tests/bench.rs (`twin:`); crates/zxc/bench/c/blit_step.c
-  (new); crates/ferrite-games/tests/m9_sizes.rs (`m12b_replay_costs`,
-  `m12b_changes_timing_only`); docs/compilers/DESIGN.md, this file.
-* **Next steps, in order:** (1) read verify-all's summary; a golden that
-  fails with the switches on is checked for a timing-only shift (the
-  `*_changes_timing_only` runs above) before anything is re-blessed;
-  (2) if every gate holds, make them `--next` defaults: in
-  crates/zxc/src/lib.rs `call_save = nx("call-save") &&
-  !ex("no-call-save") || ex("call-save")` (the same for `stack-args`),
-  both names into `Opt::names`, `m12b_changes_timing_only`'s defaults
-  flipped (before `no-call-save,no-stack-args`, after none), goldens that
-  shift re-blessed after a backup, `cmp` of games/showcase/glimmerwood.tap
-  and .tzx against build/; (3) re-bless `bench/baseline.txt`
-  (`ZXC_BLESS=1`; the benchmark passes against it with the switches);
-  (4) fill in SGWORK (`saltglass_plays_at_its_rate_with_no_overruns
-  --nocapture` with the switches) and ASMT (the benchmark's `blit:`
-  line) below, and this status.
+  `call_save`, `saves_end`, `kept_outside`, `Saved`, the
+  `saved`/`saved_free` fields, `call()`, `helper16`, `spill_regs`,
+  `drop_reg`, `prologue`); crates/zxc-z80/src/lib.rs
+  (`Next::call_save`, `Next::stack_args`); crates/zxc/src/lib.rs (the
+  switches, `Opt::names`); crates/zxc/src/project.rs
+  (`build_project_adjusted` public); crates/zxc/tests/pcopy.rs;
+  crates/zxc/tests/m12b.rs (new); crates/zxc/tests/bench.rs (`twin:`);
+  crates/zxc/bench/c/blit_step.c (new); crates/zxc/bench/baseline.txt
+  (re-blessed); crates/ferrite-games/tests/m9_sizes.rs
+  (`m12b_replay_costs`, `m12b_changes_timing_only`);
+  docs/compilers/DESIGN.md, this file.
 
 **Built:**
 
@@ -412,15 +684,20 @@ Time box 14:34-17:05. Decisions in DESIGN.md "M12b step 1 decisions".
   bytes (A, or any half of a pair). The same around the 16-bit multiply
   and divide helpers, whose dying operands are no longer written home
   first; a value also whole in a register the callee keeps is no longer
-  written back.
+  written back. Static frames only: not in IX frames (recursion,
+  interrupt code, callbacks through assembler), where the debugger reads
+  callers' variables from their frame slots.
 * **`stack-args`** (study item 5, the cheap half; isel.rs `prologue`): a
   static frame's copy of its stack parameters keeps the register
   arguments with `exx` instead of `push af/bc/de/hl` / `pop` (−6 bytes,
   −76 T a function). Callers storing straight into the callee's slots is
   not built (DESIGN.md says why).
-* **Switches**: `ZXC_NEXT_EXTRA=call-save,stack-args` (release builds;
-  opt-in until the gates pass, then `--next` defaults with `Opt` names
-  and `no-call-save`/`no-stack-args` to take them out).
+* **Switches**: both in `--next` (release builds, on by default),
+  `Opt` names `call-save` and `stack-args` (`--fno-call-save`,
+  `--fno-stack-args`), `ZXC_NEXT_EXTRA=no-call-save,no-stack-args`
+  takes them out of every build for measurements, `ZXC_NEXT=0` turns
+  them off with the rest of `--next`; `call-save` is never used in IX
+  frames.
 * **Measuring tools** (ferrite-games `tests/m9_sizes.rs`, ignored):
   `m12b_replay_costs` plays Glimmerwood 2's replay script (the seeds of
   `replay_matches_the_original`, 1,000 steps on gardens 0, 2 and 5, the
@@ -446,17 +723,23 @@ kept registers, the helpers and their operands):
 | GW2 replay, bank 1: `enemies_update` T | 11,867,085 | 11,870,796 | 11,878,088 | 11,882,375 | 11,882,375 |
 | GW2 replay, bank 1: updates T | 192,178,274 | 192,169,133 | 192,184,615 | 192,100,363 | 192,100,363 (−0.04 %) |
 | GW2 attract (`m9r2_update_costs`): work / step median T | 83,368 / 24,662 | 83,368 / 24,662 | 83,349 / 24,675 | 83,349 / 24,675 | 83,349 / 24,675 |
-| Saltglass C bytes | 8,401 | 8,395 | 8,250 | 8,244 | **8,174 (−227, −2.7 %)** |
-| Saltglass update work median T | 271,252 | 271,221 | 271,105 | 271,110 | SGWORK |
-| scoreboard: compiled C (release / `-Os`) | 21,383 / 21,245 | 21,365 / 21,203 | 21,257 / 21,087 | 21,239 / 21,045 | **20,765 / 20,588 (−618 / −657)** |
-| scoreboard: C + runtime against SDCC's 21,672 | 27,214, 1.256x | 27,196, 1.255x | 27,088, 1.250x | 27,070, 1.249x | **26,596, 1.227x** |
-| scoreboard: T of `main` against SDCC's 15,405,862 | 12,737,320, 0.827x | 12,734,280, 0.827x | 12,676,200, 0.823x | 12,673,160, 0.823x | **12,571,295, 0.816x (−1.3 %)** |
-| benchmark: code bytes (C and BASIC rows) | 13,499 | 13,487 | 13,323 | 13,311 | **13,231 (−2.0 %)** |
-| benchmark: T-states (sum) / geometric mean over M1 | 174,453,186 / 2.366x | 174,444,952 / 2.366x | 173,677,094 / 2.422x | 173,668,644 / 2.422x | 173,636,852 / 2.424x |
+| Saltglass C bytes | 8,401 | 8,395 | 8,250 | 8,244 | **8,371 (−30, −0.4 %)** (***) |
+| Saltglass update work median T | 271,252 | 271,221 | 271,105 | 271,110 | 270,916 (−0.12 %) |
+| scoreboard: compiled C (release / `-Os`) | 21,383 / 21,245 | 21,365 / 21,203 | 21,257 / 21,087 | 21,239 / 21,045 | **20,821 / 20,644 (−562 / −601)** |
+| scoreboard: C + runtime against SDCC's 21,672 | 27,214, 1.256x | 27,196, 1.255x | 27,088, 1.250x | 27,070, 1.249x | **26,652, 1.230x** |
+| scoreboard: T of `main` against SDCC's 15,405,862 | 12,737,320, 0.827x | 12,734,280, 0.827x | 12,676,200, 0.823x | 12,673,160, 0.823x | **12,632,648, 0.820x (−0.8 %)** |
+| benchmark: code bytes (C and BASIC rows) | 13,499 | 13,487 | 13,323 | 13,311 | **13,286 (−1.6 %)** |
+| benchmark: T-states (sum) / geometric mean over M1 | 174,453,186 / 2.366x | 174,444,952 / 2.366x | 173,677,094 / 2.422x | 173,668,644 / 2.422x | 174,129,918 / 2.374x |
 
 (*) The `stack-args` run's `enemies_update` sum met a call that never
 returned (a scene change in garden 2) before the tool dropped such
-calls; its other figures are unaffected. (**) Between updates 523 and
+calls; its other figures are unaffected. (***) Every Saltglass function has an IX frame (frame.rs: recursion,
+interrupt code or calls back through assembler), and `call-save` is
+not used in IX frames (DESIGN.md: the debugger reads callers' variables
+there); with it there too Saltglass was 8,174 B (−227).
+The final column is the default build at 15:51 (GW2's code is the
+same as round 1's, byte for byte in size and in the replay's T-states;
+the GW2 replay rows are round 2's run). (**) Between updates 523 and
 720 of garden 2 the Kit's draw took 5-10 k T more an update in the
 round-1 build, then the two builds' updates were equal again: a
 frame-phase effect of the frame loop (the same steps, the same game
@@ -468,27 +751,70 @@ Where the bytes went: the scoreboard's `call-save` sites were 15 calls
 and 47 runtime helper calls (`__zxc_mul16`, `__zxc_sdiv16`, ...) with a
 store before and a reload after (a scan of the corpus listings, as the
 study's `callsave.py`); round 1 took the calls, the final version the
-helpers and the values the callee leaves alone too. Glimmerwood 2's
+helpers and the values the callee leaves alone too (−618 B with
+`call-save` in IX frames as well, −562 B without). Glimmerwood 2's
 sites are plain calls (`step` −64 B, `enemies_update` −16 B: `push af
 / ld a,c / ld (__f+3),a / pop af ... ld a,(__f+3) / ld c,a`, 10 B and
 55 T, became `push bc ... pop bc`, 2 B and 21 T). The study's estimates
 were at least −73 B on the games and −396 B on the scoreboard (item 3)
-and −40 to −60 / −150 to −250 B (item 5): measured −130 + −227 B on
-GW2 and Saltglass, −618 B on the scoreboard's C.
+and −40 to −60 / −150 to −250 B (item 5): measured −130 and −30 B on
+GW2 and Saltglass (−227 B with `call-save` in IX frames), −562 B on the
+scoreboard's C.
 
 **The blit twin** (final; T between the markers): c/blit 1,175,498 T
-(273 B), c/blit_step 1,034,208 T (298 B), asm/blit ASMT T. c/blit is
+(273 B), c/blit_step 1,034,208 T (298 B), asm/blit 449,292 T. c/blit is
 2.62x the asm: the algorithm 1.14x (13 % of the gap), the compiler 2.30x
 (87 %). Before M12b: 1,181,154 / 1,039,424 T, 2.63x = 1.14x × 2.31x. So
 the gap is the compiler's code for the inner loop (the asm keeps the
 sprite pointer in DE and the screen in HL with `ex de,hl`, three bytes
 unrolled with `inc l`), not the address arithmetic.
 
-**Checks** (2026-12-08):
+**Checks** (2026-12-08, on the final code unless said):
 
-CHECKS
+* `tests/m12b.rs`, new, 7 tests: a word and a byte pushed across a
+  call, a value used after a second call not pushed, a value moved to a
+  pair the callee keeps, a value pushed across `__zxc_mul16`, the stack
+  parameter copy under `exx` (exact listing lines), and generated
+  programs with calls, multiplies and divides (300 seeds by default,
+  `ZXC_M12B_SEEDS`; 3,000 and, in round 1, 4,000 passed) against the IR
+  interpreter. No new peephole forms (no superoptimiser proof needed).
+* Compiler crates (zxc, zxc-ir, zxc-z80, zxc-c, zxc-basic, zx-pack,
+  zxc-rt, zxc-contract, zxc-debug, zx-lang, zx-lang-lsp, zx-unit):
+  494 passed, 12 ignored, with `ZXC_NEXT=1` and with `ZXC_NEXT=0`.
+  `fuzz_10000`: passed (four times, the last on the final code).
+* ferrite-games (`--no-fail-fast`, goldens, kit1_identity,
+  ergonomics_demos, the replays, the robot playtesters): 287 passed, 0
+  failed. **No golden changed, none re-blessed.**
+  `m12b_changes_timing_only`: the same game state at every update in
+  all 9 runs (Saltglass, GW2 128K, Low Orbit 48K and 128K, Tideway,
+  Cogwhistle, Skerry 128K, Swarm, Rooms); GW2's update 195 took one
+  frame less, the others' elapsed frames are the same throughout.
+* Emulator (zx, zx-tape, zx-sweep) 193 passed; studio libraries 324
+  passed; studio `cd crates/ferrite && cargo test --bins` 451 passed;
+  `cmp` of games/showcase/glimmerwood.tap and .tzx against build/:
+  identical.
+* Benchmark: no row slower or bigger than its baseline; **baseline
+  re-blessed** (crates/zxc/bench/baseline.txt; the old one kept in
+  tmp/m12b/baseline.txt.before-m12b).
+* `tools/verify-all.sh` ran twice (logs not kept): 15:15 with
+  `ZXC_NEXT_EXTRA=call-save,stack-args`, 16:00 with the defaults on and
+  the IX-frame variant that was then dropped (above); after going back,
+  the compiler crates (`ZXC_NEXT=1`, `--no-fail-fast`) and Skerry's
+  tests passed again (16:26).
 
 **Left** (for the next session):
+
+* `call-save` in IX frames (all of Saltglass's code: −197 B more there,
+  −56 B on the scoreboard, the benchmark's geometric mean 2.424x against
+  2.374x). It needs the debugger to find a pushed variable: a stack
+  location (`Location::Frame(Sp, ..)`, from the call to the pop) for
+  each variable a pushed value shows, in place of "optimised out"; then
+  `debug.rs` `unwinding_and_parameters` holds. Saving only temporaries
+  there was tried (above; the change is kept as
+  tmp/m12b/call-save-ix-frames.diff, against today's isel.rs) and made
+  one update of Skerry's attract soak 899 T over budget: look at which
+  Skerry function changed and why it got slower before trying again
+  (isel.rs `Gen::call_save`).
 
 * Item 5's other half: callers storing stack arguments straight into a
   non-reentrant callee's static slots. Only for functions no tool can

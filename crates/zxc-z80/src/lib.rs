@@ -134,19 +134,31 @@ pub struct Next {
     /// the zero test taken from the flags of the decrement, the counter
     /// preferred in B and `dec b / jr nz` as DJNZ (`peep::djnz`).
     pub djnz: bool,
-    /// M12b step 1 (`ZXC_NEXT_EXTRA=call-save`, opt-in until its gates
-    /// pass): a
+    /// M12b step 1 (`--next`, switch `call-save`;
+    /// `ZXC_NEXT_EXTRA=no-call-save` takes it out for measurements): a
     /// value needed soon after a call is pushed across it and popped
     /// into a free pair instead of written to its home and read back
     /// (`isel.rs` `plan_call_saves`).
     pub call_save: bool,
-    /// M12b step 1 (`ZXC_NEXT_EXTRA=stack-args`, opt-in until its gates
-    /// pass): a
+    /// M12b step 1 (`--next`, switch `stack-args`;
+    /// `ZXC_NEXT_EXTRA=no-stack-args` takes it out): a
     /// static frame's stack parameters copied in by `exx / ld hl,n / add
     /// hl,sp / ld de,slots / ld bc,n / ldir / exx` (the shadow pairs are
     /// clobbered by every call anyway) instead of saving and restoring
     /// four pairs around the LDIR (`isel.rs` `prologue`).
     pub stack_args: bool,
+    /// Register allocation round 1 (`fold-load`, `--next`): a byte loaded
+    /// once and used once, by an 8-bit ALU instruction later in the block
+    /// with only loads in between and no variable bound to it, is not
+    /// loaded into a register: the ALU instruction reads it as `(hl)`,
+    /// `(ix+d)` or `(iy+d)` (`isel.rs` `plan_folds`).
+    pub fold_load: bool,
+    /// Register allocation round 1 (`lazy-phi`, `--next`):
+    /// `zext t` and `zext t << 8` of a block parameter or branch argument
+    /// read `t`'s byte where they are used, as for other bytes
+    /// (`isel.rs` `lazy_bytes`), when no value sharing a class's home is
+    /// defined in between.
+    pub lazy_phi: bool,
 }
 
 /// A hand-written routine compiled callers paste in instead of calling it.

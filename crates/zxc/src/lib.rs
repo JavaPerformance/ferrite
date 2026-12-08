@@ -151,6 +151,10 @@ impl Opt {
             "loop-iy",
             // M10a, with `next` on only:
             "djnz",
+            // M12b step 1, with `next` on only:
+            "call-save", "stack-args",
+            // Register allocation round 1, with `next` on only:
+            "ptr-chain", "fold-load", "lazy-phi",
             // M12a, every profile: the runtime linked by routine
             // (`rt-strip`), unreferenced C functions left out (`dead-fns`)
             "rt-strip", "dead-fns",
@@ -675,11 +679,22 @@ pub fn build_program(
     let djnz = nx("djnz") && !ex("no-djnz") || ex("djnz");
     // M10a: contention in the register search's estimate (opt-in while measured)
     let contention = ex("contention");
-    // M12b step 1 (opt-in until its gates pass: `ZXC_NEXT_EXTRA=call-save,
-    // stack-args`): values kept across calls (`call-save`), stack
-    // parameters copied without saving four pairs (`stack-args`)
-    let call_save = ex("call-save");
-    let stack_args = ex("stack-args");
+    // M12b step 1 (`--next`; `no-call-save`, `no-stack-args` take them
+    // out for measurements): values kept across calls (`call-save`),
+    // stack parameters copied without saving four pairs (`stack-args`)
+    let call_save = nx("call-save") && !ex("no-call-save") || ex("call-save");
+    let stack_args = nx("stack-args") && !ex("no-stack-args") || ex("stack-args");
+    // Register allocation round 1 (`--next`; `no-ptr-chain`,
+    // `no-fold-load`, `no-lazy-phi`, or `no-ra1` for all three, take them
+    // out for measurements; `ra1` puts all three in any release build):
+    // pointer offsets chained in the IR (`ptr-chain`), single-use loads
+    // read by the ALU instruction as `(hl)`/`(ix+d)`/`(iy+d)`
+    // (`fold-load`), the bytes of loop-carried values read where they are
+    // put together (`lazy-phi`)
+    let ra1 = |name: &str| nx(name) && !ex(&format!("no-{name}")) && !ex("no-ra1") || ex(name) || ex("ra1");
+    let ptr_chain = ra1("ptr-chain");
+    let fold_load = ra1("fold-load");
+    let lazy_phi = ra1("lazy-phi");
     // Symbols hand-written assembler (and inline ASM) names: functions it
     // may call are never removed by inlining.
     let mut keep: Vec<String> = Vec::new();
@@ -723,6 +738,7 @@ pub fn build_program(
             phi8: nx("phi8"),
             // M10a (`--next`, switch `djnz`)
             reverse: djnz,
+            chain: ptr_chain,
         },
     };
     zxc_ir::passes::run(&mut m, &passes);
@@ -770,7 +786,7 @@ pub fn build_program(
         next_use: o.opt.on("next-use"),
         dead_regs: o.opt.on("dead-regs"),
         inline_asm: if o.profile == Profile::Release && o.opt.on("asm-inline") { inline_asm::collect(asm) } else { Vec::new() },
-        next: zxc_z80::Next { mul8: nx("mul8"), shift24: nx("shift24"), field_off: nx("field-off"), consts: nx("known-consts"), phi8: nx("phi8"), flags: nx("flags"), hl_reuse: nx("hl-reuse"), search_args: nx("search-args"), loop_ra: ex("loop-ra") || ex("loop-freq"), loop_ra_iy: (nx("loop-iy") && !ex("no-loop-iy") || ex("loop-ra") || ex("loop-iy")) && (o.runtime == zxc_rt::Runtime::Kit || ex("loop-ra-rom")), djnz, call_save, stack_args },
+        next: zxc_z80::Next { mul8: nx("mul8"), shift24: nx("shift24"), field_off: nx("field-off"), consts: nx("known-consts"), phi8: nx("phi8"), flags: nx("flags"), hl_reuse: nx("hl-reuse"), search_args: nx("search-args"), loop_ra: ex("loop-ra") || ex("loop-freq"), loop_ra_iy: (nx("loop-iy") && !ex("no-loop-iy") || ex("loop-ra") || ex("loop-iy")) && (o.runtime == zxc_rt::Runtime::Kit || ex("loop-ra-rom")), djnz, call_save, stack_args, fold_load, lazy_phi },
         far_entry: banking::far_entry(&m, o.banks.fixed.as_ref()),
         contended: if contention { contended_functions(&m, o) } else { Vec::new() },
     };

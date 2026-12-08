@@ -59,6 +59,46 @@ The tables further down are the plan as it stood on the morning of
   * U4.1, U5.1-U5.3, U5.7 and U6 (part B);
   * Editor extras: signature help, quick fixes, LSP/DAP export, incremental C colouring, screen readers in the windowed app.
 
+
+## Future: the ESP32 board as a first-class Ferrite target (the user, 2026-12-08)
+
+The user: "in future we should integrate the ESP target capability into
+mainline Ferrite; it is a very popular dev board and people might like the
+ability." This comes after 1.0's part B unless the user moves it.
+
+**Already there:** `ports/esp32`, Ferrite's `crates/zx` core on the LilyGO
+T-Display-S3 AMOLED (ESP32-S3, ESP-IDF v6.1, Rust std). It runs in
+Espressif's QEMU (48K, 128K, tape, snapshots and both views), but it has
+**never been run on the board**. Its README has the state and the
+performance estimate.
+
+**Stages, as proposed:**
+1. **Self-contained:**
+   * move the shared C components (`/root/thingy/components`: amoled,
+     hostlink, appswitch, uitext) and `partitions.csv` into
+     `ports/esp32/`, so a clone of the repo builds the port on its own;
+   * document the toolchain set-up (ESP-IDF, `cargo +esp`). Installing
+     anything needs the user's yes.
+2. **On the real board:**
+   * flash it and measure;
+   * `/root/thingy/backup/` holds the board's factory flash image, for
+     restoring it;
+   * **every flash of the user's board needs the user's confirmation, as
+     with the USB stick.**
+3. **A release target:** Release > "ESP32 board" makes a firmware image
+   with the game built in (docs/IDEAS.md). An optional "Flash it" step
+   asks for confirmation first. A QEMU run checks that the image boots to
+   the game (the QEMU build exists: `ports/esp32/build-qemu`).
+4. **In the studio:**
+   * the board as a preview target: its 240x536 portrait views, its two
+     buttons and the key bridge;
+   * a memory and speed budget for the board (PSRAM, the frame rate the
+     ESP32-S3 reaches).
+5. **More boards:** a board profile (display, input, pins), so other popular
+   ESP32-S3 boards can follow the T-Display-S3 AMOLED.
+6. **Tests:** QEMU golden frames for each board profile, alongside the
+   desktop goldens.
+
 ## Release 1.0, part A (first)
 
 | Track | Stages | Size left (2026-12-07 morning) |

@@ -1,5 +1,6 @@
-//! M12b step 1 (`ZXC_NEXT_EXTRA=call-save,stack-args`; opt-in until its
-//! gates pass): cheaper function calls.
+//! M12b step 1 (`--next`, switches `call-save` and `stack-args`;
+//! `ZXC_NEXT_EXTRA=no-call-save,no-stack-args` takes them out): cheaper
+//! function calls.
 //!
 //! * `call-save`: a value needed soon after a call is pushed across it
 //!   and popped into a pair the call leaves free, instead of written to

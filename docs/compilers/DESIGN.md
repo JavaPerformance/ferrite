@@ -2929,9 +2929,10 @@ Results and checks in PROGRESS.md "M12a".
 
 ### M12b step 1 decisions (cheaper calls, 2026-12-08)
 
-Results and checks in PROGRESS.md "M12b step 1". Release builds,
-opt-in until the gates pass (`ZXC_NEXT_EXTRA=call-save,stack-args`);
-then `--next` defaults with `--fno-NAME` and `no-NAME` to take each out.
+Results and checks in PROGRESS.md "M12b step 1". Both are in `--next`
+(on by default in release builds), each with its switch: `call-save`
+and `stack-args` (`--fno-NAME`; `ZXC_NEXT_EXTRA=no-call-save` or
+`no-stack-args` takes one out of a build for measurements).
 
 * **`call-save`: a value is pushed across a call instead of written to
   its home and read back** (study item 3, as SDCC does). At a call, a
@@ -2973,12 +2974,20 @@ then `--next` defaults with `--fno-NAME` and `no-NAME` to take each out.
   (it may still be loaded from its home). SP moves are tracked as for
   any push, so the CFA stays right; during the call the variable is
   "optimised out" (in neither its register nor its home), which is
-  honest. Debug builds are unchanged (stage 2 only). **Not in IX frames**
-  (recursion, interrupt handlers): there the debugger reads each
-  caller's variables from its frame slots while a call runs (`debug.rs`
-  `unwinding_and_parameters` asserts `n` in every `fact` frame), which
-  a push or a register the callee keeps would hide; static frames are
-  where the games spend their calls.
+  honest. Debug builds are unchanged (stage 2 only). **Not in IX
+  frames** (recursion, interrupt code, callbacks through assembler):
+  there the debugger reads each caller's variables from its frame slots
+  while a call runs (`debug.rs` `unwinding_and_parameters` asserts `n`
+  in every `fact` frame), which a push or a register the callee keeps
+  would hide (`Gen::call_save`). This costs Saltglass, all of whose
+  functions have IX frames, 197 of the 227 bytes `call-save` saved it.
+  Tried and not kept: saving temporaries in IX frames and leaving only
+  the values a variable shows at home (Saltglass 8,289 B against 8,371):
+  it passed the debugger's tests, but Skerry's attract soak then had one
+  update 900 T over its budget (`skerry_attract_flies_at_its_rate`),
+  not looked into within the time box. A stack location for a pushed
+  variable (`Location::Frame(Sp, ..)` from the call on) would allow all
+  of it.
 * **`stack-args`: the static frame's copy of stack parameters keeps the
   register arguments with `exx`** instead of `push af/bc/de/hl` ...
   `pop` (study item 5, the cheap half): `exx / ld hl,n / add hl,sp / ld
@@ -2997,6 +3006,47 @@ then `--next` defaults with `--fno-NAME` and `no-NAME` to take each out.
   callers a byte per stack word (`ld (nn),hl` against `push`/`pop`) for
   T-states only. Doing it for `static` functions no tool can name, with
   a second entry, is left for later (PROGRESS.md "M12b step 1", left).
+
+### Register allocation round 1 decisions (2026-12-08)
+
+The diagnosis and numbers are in PROGRESS.md "Register allocation,
+round 1". Decisions:
+
+* **The cheap in-block fixes first, the search later.** The blit twin's
+  row lost half its time inside the row (a pair wasted on `s + 1`, the
+  spill it forced, loads through A) and half to loop-carried values in
+  homes. Fixing the first half let the existing search (`ra::choose`)
+  take the boundary registers by itself, so the global allocator was not
+  touched this round. Game code (Glimmerwood 2) loses mostly to loop
+  counters and invariants in homes: that is the next round's work.
+* **`ptr-chain` in the IR, not in the back end**: rewriting `p + K2` as
+  `(p + K1) + d` keeps the IR in SSA with exact liveness, so coalescing,
+  the search and the debugger see the shorter life of `p` directly. Loop
+  walking pointers (`loop-iy`'s candidates) are skipped: chained
+  addresses would hide every field from IY.
+* **`fold-load` defers a load to its one use** rather than adding a
+  pattern to the selector: the load emits nothing, its pointer's use is
+  counted at the ALU instruction (so the pointer stays live), and any
+  other path that meets the byte loads it there (`materialise`). Rules
+  that came from failures: nothing but loads between the load and its
+  use (Saltglass: a pointer held in HL across address arithmetic was
+  spilled), never across the definition of a value sharing the pointer's
+  coalescing class (a generated program: `p + 2` passed back as the next
+  `p` overwrote `p`'s home while the deferred load still needed it), the
+  caller's register locks kept around the deferred load, and HL used
+  only when the pointer is in HL or DE or HL is free.
+* **`lazy-phi`**: the lazy bytes of M9 excluded block parameters because
+  extending their life could overlap another member of the class; the
+  same check as `fold-load`'s (no class value defined between) makes them
+  safe.
+* **Debugger**: a folded byte is never bound to a variable (planned so).
+  A pointer stepped in place by `ptr-chain` loses its register location
+  until its next binding, documented (−0.1 point of locations known on
+  the benchmark).
+* **No new peephole forms**: all three are selection and IR changes, so
+  no superoptimiser proof; correctness comes from tests/ra1.rs (exact
+  code, and 300 generated programs by default, 3,000 run, against the IR
+  interpreter) and `fuzz_10000`.
 
 ## References (public documentation consulted)
 

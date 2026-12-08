@@ -175,7 +175,10 @@ fn saltglass_with_direct_calls_builds() {
         if zx_pack::include::normalise(p) == "main.c" { Ok(text.clone().into_bytes()) } else { std::fs::read(dir.join(p)) }
     };
     let m = zx_pack::include::read_manifest(&read).unwrap_or_else(|e| panic!("{}", e.message));
-    let b = zxc::project::build_project_with(&m, &read, &zxc::project::lister(&dir)).unwrap_or_else(|e| {
+    // (`call-save` off: with it `frame` keeps more values in registers
+    // across its calls and its frame is 124 bytes, under the 128 this
+    // test is about.)
+    let b = zxc::project::build_project_adjusted(&m, &read, &zxc::project::lister(&dir), &|o| o.opt = o.opt.clone().without("call-save")).unwrap_or_else(|e| {
         panic!("{}\n{}", e.message, e.errors.iter().map(|x| format!("{}:{}: {}", x.file, x.line, x.message)).collect::<Vec<_>>().join("\n"))
     });
     // `frame` (update inlined) has the big IX frame.

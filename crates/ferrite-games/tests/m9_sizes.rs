@@ -942,9 +942,9 @@ fn m12a_changes_timing_only() {
     write("m12a_timing_only.txt", &report);
 }
 
-/// M12b step 1 (`call-save`, `stack-args`; opt-in): before
-/// (`M12B_BEFORE`, default the compiler's own) and after (`M12B_AFTER`,
-/// default `call-save,stack-args`), the same game state at
+/// M12b step 1 (`call-save`, `stack-args`; in `--next`): before
+/// (`M12B_BEFORE`, default `no-call-save,no-stack-args`) and after
+/// (`M12B_AFTER`, default the compiler's own), the same game state at
 /// every update of the games on the Kit's frame loop whose builds
 /// change. Run alone, without ZXC_NEXT_EXTRA. Writes
 /// M9_OUT/m12b_timing_only.txt.
@@ -953,8 +953,8 @@ fn m12a_changes_timing_only() {
 fn m12b_changes_timing_only() {
     use ferrite_games::kit5::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
     assert!(std::env::var_os("ZXC_NEXT_EXTRA").is_none(), "run without ZXC_NEXT_EXTRA");
-    let before = std::env::var("M12B_BEFORE").unwrap_or_default();
-    let after = std::env::var("M12B_AFTER").unwrap_or("call-save,stack-args".into());
+    let before = std::env::var("M12B_BEFORE").unwrap_or("no-call-save,no-stack-args".into());
+    let after = std::env::var("M12B_AFTER").unwrap_or_default();
     let sg: Start = |g| {
         assert!(until_scene(g, FE_TITLE, 2, 3000), "no title");
         g.poke("_soak", 1);

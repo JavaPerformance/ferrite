@@ -3,6 +3,7 @@
 
 pub mod bytes;
 pub mod callgraph;
+pub mod chain;
 pub mod cfg;
 pub mod debugify;
 pub mod globals;
@@ -73,6 +74,10 @@ pub struct Options {
     /// M10a: byte trip counters reversed to count down to zero, for DJNZ
     /// (`reverse.rs`).
     pub reverse: bool,
+    /// Register allocation round 1 (`ptr-chain`, `--next`):
+    /// `p + K2` after `p + K1` in a block computed from `p + K1` when `p`
+    /// dies there (`chain.rs`).
+    pub chain: bool,
 }
 
 impl Default for Options {
@@ -98,6 +103,7 @@ impl Default for Options {
             range: false,
             phi8: false,
             reverse: false,
+            chain: false,
         }
     }
 }
@@ -127,6 +133,7 @@ impl Options {
             range: false,
             phi8: false,
             reverse: false,
+            chain: false,
         }
     }
 }
@@ -223,6 +230,9 @@ pub fn run(m: &mut Module, o: &Options) {
         }
         if o.sink && o.mem2reg {
             sink::run(f);
+        }
+        if o.chain && o.mem2reg {
+            chain::run(f);
         }
         if o.split && o.mem2reg {
             split::run(f);
