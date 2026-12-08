@@ -1,0 +1,21 @@
+# A title's details with its cover beside the loading screen. Uses the
+# handmade test catalogue (crates/zx-library/tests/fixtures/zxdb_mini.sql,
+# invented titles) and an invented cover picture placed in the image
+# cache, so no network is used.
+wait 30
+tab library
+wait 60
+# Make the bottom dock tall: drag its top edge up.
+drag 900,647 900,60 30
+wait 30
+click "📚 Catalogue"
+wait-until "ZXDB of" 600
+click "Search titles"
+type "zorblax"
+key Enter
+wait-until "Zorblax Remix" 600
+click "Zorblax's Revenge"
+wait-until "Availability" 600
+wait 60
+expect text "Cover"
+shot library-zxdb-04-details-cover dock:bottom

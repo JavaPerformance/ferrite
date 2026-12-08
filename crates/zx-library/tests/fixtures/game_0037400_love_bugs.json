@@ -1,0 +1,217 @@
+{
+ "_index": "zxinfo-20261101-195238",
+ "_id": "0037400",
+ "_version": 1,
+ "_seq_no": 14367,
+ "_primary_term": 3,
+ "found": true,
+ "_source": {
+  "contentType": "SOFTWARE",
+  "zxinfoVersion": "1.0.243",
+  "title": "Spectrum Computing Has Got Love Bugs",
+  "alsoKnownAs": null,
+  "originalYearOfRelease": 2022,
+  "originalMonthOfRelease": 5,
+  "originalDayOfRelease": 22,
+  "machineType": "ZX-Spectrum 48K",
+  "numberOfPlayers": 1,
+  "multiplayerMode": null,
+  "multiplayerType": null,
+  "xrated": 0,
+  "genre": "Arcade Game: Action",
+  "genreType": "Arcade Game",
+  "genreSubType": "Action",
+  "isbn": null,
+  "language": "English",
+  "originalPublication": "uglifruit - within compilation \"CSSCGC Crap Games Competition 2022\"",
+  "originalPrice": null,
+  "availability": "Available",
+  "score": {
+   "score": null,
+   "votes": null
+  },
+  "controls": [],
+  "remarks": "Requires the Kempston Mouse.",
+  "hardwareBlurb": null,
+  "knownErrors": null,
+  "publishers": [
+   {
+    "publisherSeq": 1,
+    "name": "uglifruit",
+    "country": null,
+    "labelType": "Nickname",
+    "notes": []
+   }
+  ],
+  "authors": [
+   {
+    "type": "Creator",
+    "authorSeq": 1,
+    "name": "Robert Morrison",
+    "country": null,
+    "labelType": "Person",
+    "roles": [],
+    "groupName": "Flatduck Records",
+    "groupCountry": "UK",
+    "groupType": "Company: Publisher/Manager",
+    "notes": []
+   }
+  ],
+  "releases": [
+   {
+    "releaseSeq": 0,
+    "publishers": [
+     {
+      "publisherSeq": 0,
+      "name": "uglifruit - within compilation \"CSSCGC Crap Games Competition 2022\"",
+      "country": null,
+      "labelType": null
+     }
+    ],
+    "releaseTitles": [],
+    "yearOfRelease": 2022,
+    "code": null,
+    "barcode": null,
+    "dl": null,
+    "files": [
+     {
+      "path": "/zxdb/sinclair/entries/0037400/SpectrumComputingHasGotLoveBugs.tap.zip",
+      "size": 27427,
+      "type": "Tape image",
+      "format": "Tape (TAP)",
+      "origin": null,
+      "comments": null,
+      "encodingScheme": "None"
+     }
+    ]
+   }
+  ],
+  "copyright": [],
+  "features": [],
+  "featuresZX81": [],
+  "competition": [
+   {
+    "name": "CSSCGC Crap Games Contest 2022"
+   }
+  ],
+  "themedGroup": [],
+  "unsortedGroup": [],
+  "demoParty": [],
+  "graphicalView": [],
+  "programmingLanguage": [],
+  "screenMovement": [],
+  "sport": [],
+  "otherSystems": [],
+  "compilationContents": [],
+  "authoring": [],
+  "editorOf": [],
+  "editBy": [],
+  "requiresHardware": [
+   {
+    "entry_id": 1000221,
+    "title": "Kempston Mouse",
+    "publishers": [
+     {
+      "name": "Kempston Micro Electronics Ltd",
+      "country": "UK",
+      "labelType": "Company: Publisher/Manager"
+     }
+    ],
+    "machineType": null
+   }
+  ],
+  "requiredByHardware": [],
+  "addOnDependsOn": [],
+  "addOnAvailable": [],
+  "runsWith": [],
+  "requiredToRun": [],
+  "derivedFrom": [],
+  "originOf": [],
+  "bundledWith": [],
+  "bundleContent": [],
+  "duplicateOf": [],
+  "duplicatedBy": [],
+  "inBook": [],
+  "bookContents": [],
+  "additionalDownloads": [
+   {
+    "path": "/zxdb/sinclair/entries/0037400/SpectrumComputingHasGotLoveBugs_Front.png",
+    "size": 214899,
+    "type": "Inlay - Front",
+    "format": "Picture (PNG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0037400/0037400-load-1.scr",
+    "size": 6912,
+    "type": "Loading screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0037400/0037400-load-2.scr",
+    "size": 23440,
+    "type": "Loading screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0037400/0037400-open-1.scr",
+    "size": 6912,
+    "type": "Opening screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0037400/0037400-run-1.scr",
+    "size": 6912,
+    "type": "Running screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0037400/SpectrumComputingHasGotLoveBugs.rzx.zip",
+    "size": 109832,
+    "type": "RZX playback file",
+    "format": "Game recording (RZX)",
+    "language": null
+   }
+  ],
+  "screens": [
+   {
+    "entry_id": 37400,
+    "release_seq": "0",
+    "filename": "0037400-load-1.png",
+    "url": "/zxscreens/0037400/0037400-load-1.png",
+    "scrUrl": "/zxdb/sinclair/entries/0037400/0037400-load-1.scr",
+    "size": 6238,
+    "type": "Loading screen",
+    "format": "Picture",
+    "title": ""
+   },
+   {
+    "entry_id": 37400,
+    "release_seq": "0",
+    "filename": "0037400-open-1.png",
+    "url": "/zxscreens/0037400/0037400-open-1.png",
+    "scrUrl": "/zxdb/sinclair/entries/0037400/0037400-open-1.scr",
+    "size": 3546,
+    "type": "Loading screen",
+    "format": "Picture",
+    "title": ""
+   },
+   {
+    "entry_id": 37400,
+    "release_seq": "0",
+    "filename": "0037400-run-1.png",
+    "url": "/zxscreens/0037400/0037400-run-1.png",
+    "scrUrl": "/zxdb/sinclair/entries/0037400/0037400-run-1.scr",
+    "size": 13180,
+    "type": "Running screen",
+    "format": "Picture",
+    "title": ""
+   },
+   []
+  ]
+ }
+}

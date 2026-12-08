@@ -1,0 +1,57 @@
+# K7: the flight editors on Skerry Post's records (games/skerry/gfx/
+# skerry.zxa), wide (1600 px; the Project dock and the picture folded).
+# The world editor: the map of wd_poly islands, strips and bars, wd_rwy
+# runways and wd_mark landmarks; a polygon selected (its circle, its
+# vertices), a vertex dragged (the checks find it outside the circle),
+# the circle fitted, the export.
+wait 40
+click 243,40
+wait 3
+menu "View > Bottom dock full height (fold the picture)"
+wait 3
+expect text "World editor"
+shot flight-world-wide window
+click 700,365
+wait 3
+expect text "isles[3]"
+shot flight-world-selected-wide window
+drag 767,335 815,355 12
+wait 3
+expect text "outside the circle"
+shot flight-world-vertex-wide window
+click "Fit the circle"
+wait 3
+expect text "every polygon convex and inside its circle"
+click "Export"
+wait 3
+shot flight-world-export-wide window
+# the aircraft tuner: the 18-byte fl_craft, the Kit's fl_step (a Z80)
+# against the f64 model: cruise, turn, stall, take-off
+click "tern (aircraft tuner)"
+wait 10
+expect text "Aircraft tuner"
+shot flight-tuner-wide window
+# the flight recorder: the pilot's recording replayed through the Kit;
+# a point on the side view picks its step (fl_state in Properties); the
+# end of the recording, the ditching (+25 from the last point clicked)
+click "pilot (flight recorder)"
+wait 10
+expect text "Flight recorder"
+click 880,712
+wait 3
+shot flight-recorder-wide window
+click 1166,928
+wait 3
+click "+25"
+wait 3
+expect text "crash 4"
+shot flight-recorder-ditch-wide window
+# the panel layout: the six pn_inst records on the 32 x 24 cells; one
+# dragged a row down (selected: its fields, its cost)
+click "panel (panel layout)"
+wait 5
+expect text "Panel layout"
+drag 390,716 390,742 10
+wait 3
+expect text "History (3)"
+shot flight-panel-wide window

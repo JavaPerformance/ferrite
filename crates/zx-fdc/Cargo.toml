@@ -1,0 +1,8 @@
+[package]
+name = "zx-fdc"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "NEC uPD765A floppy disk controller and DSK/EDSK disk images for the ZX Spectrum +3"
+
+[dependencies]

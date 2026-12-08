@@ -1,0 +1,17 @@
+# The Ferrite hardware test tape (docs/studio/HWTEST.md): runs on any
+# Spectrum and reports on screen, with numbers, how the machine behaves
+# where the Kit and the emulator depend on exact timing. See README.md.
+name      = "hwtest"
+title     = "Ferrite hardware test"
+author    = "Ferrite"
+year      = 2026
+model     = "48k"
+models    = ["48k", "128k", "plus2", "plus2a", "plus3", "pentagon", "tc2048"]
+                            # every machine it reports on (not the 16K); no best
+source    = "main.asm"
+formats   = ["tap", "tzx", "wav"]
+needs_48k = true
+border    = 0
+paper     = 0
+ink       = 7
+entry     = "start"

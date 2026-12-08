@@ -1,0 +1,64 @@
+# The Editor (U7.0) on the Kit's C demo: several tabs from the project's
+# Files tree (one with unsaved changes), the close question, quick open
+# (Ctrl+P), find in files (Ctrl+Shift+F), go to symbol (Ctrl+Shift+O) and
+# a C file in colour. Run at a wide and a narrow window size:
+#   ferrite --headless --no-audio --ui-mode studio --size 1920x1080 \
+#     --script editor-tour.txt --script-out OUT games/kit/demo-c
+wait 30
+tab project
+wait 20
+# Files from the tree: each opens in a tab (the untouched example's
+# "Untitled 1" stays).
+click "📝 data.asm"
+wait 8
+click "📝 mirror.asm"
+wait 8
+click "📁 gen"
+wait 8
+click "📝 sprites.asm"
+wait 8
+click "📝 main.c"
+wait 10
+expect text "main.c"
+# A change in main.c (the editor has the keys after the click).
+type "// tuned by hand\n"
+wait 5
+expect text "main.c ●"
+shot editor-01-tabs window
+shot editor-02-c-colouring dock:right
+# Closing the changed tab asks.
+key Ctrl+W
+wait 5
+expect text "Save the changes to main.c?"
+shot editor-03-close-prompt window
+click "Cancel"
+wait 5
+expect no-text "Save the changes to main.c?"
+expect text "main.c ●"
+# Quick open: a file of the project by a few letters.
+key Ctrl+P
+wait 5
+type "spr"
+wait 5
+expect text "gen/sprites.asm"
+shot editor-04-quick-open dock:right
+key Escape
+wait 5
+# Find in files.
+key Ctrl+Shift+F
+wait 5
+type "kit_spr"
+wait 10
+expect text "Find in files:"
+shot editor-05-find-in-files dock:right
+key Escape
+wait 5
+# Go to symbol: the C file's functions, macros and structs.
+key Ctrl+Shift+O
+wait 5
+shot editor-06-go-to-symbol dock:right
+type "draw"
+wait 5
+key Enter
+wait 5
+shot editor-07-after-symbol dock:right

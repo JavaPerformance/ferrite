@@ -1,0 +1,7 @@
+10 REM BM2: a counted loop with IF and GO TO, 1000 times
+20 POKE 23728,1
+30 LET k=0
+40 LET k=k+1
+50 IF k<1000 THEN GO TO 40
+60 POKE 23728,2
+70 PRINT k

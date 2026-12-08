@@ -1,0 +1,14 @@
+[package]
+name = "zx-gfx"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Spectrum graphics tools: image to SCR conversion with attribute optimisation, sprites, tiles, fonts, asm export"
+
+[dependencies]
+# PNG import/export of images and previews (pure Rust).
+png = "0.18"
+
+[dev-dependencies]
+z80-asm = { path = "../z80-asm" }
+zx = { path = "../zx" }

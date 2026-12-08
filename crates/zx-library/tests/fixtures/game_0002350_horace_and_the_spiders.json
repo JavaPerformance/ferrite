@@ -1,0 +1,343 @@
+{
+ "_index": "zxinfo-20261101-195238",
+ "_id": "0002350",
+ "_version": 1,
+ "_seq_no": 23171,
+ "_primary_term": 3,
+ "found": true,
+ "_source": {
+  "contentType": "SOFTWARE",
+  "zxinfoVersion": "1.0.243",
+  "title": "Horace & the Spiders",
+  "alsoKnownAs": "Horace and the Spider;;Horace and the Spiders",
+  "originalYearOfRelease": 1983,
+  "originalMonthOfRelease": null,
+  "originalDayOfRelease": null,
+  "machineType": "ZX-Spectrum 16K",
+  "numberOfPlayers": 1,
+  "multiplayerMode": null,
+  "multiplayerType": null,
+  "xrated": 0,
+  "genre": "Arcade Game: Action",
+  "genreType": "Arcade Game",
+  "genreSubType": "Action",
+  "isbn": null,
+  "language": null,
+  "originalPublication": "Sinclair Research Ltd",
+  "originalPrice": {
+   "amount": "5.95",
+   "currency": "£",
+   "prefix": 1
+  },
+  "availability": "Available",
+  "score": {
+   "score": 7.22,
+   "votes": 58
+  },
+  "controls": [],
+  "remarks": "SPOT: available on ROM cartridge\n\nZXSR: Available on ROM cartridge.\n\nseparate cassette/cartridge prices",
+  "hardwareBlurb": null,
+  "knownErrors": null,
+  "publishers": [
+   {
+    "publisherSeq": 1,
+    "name": "Sinclair Research Ltd",
+    "country": "UK",
+    "labelType": "Company: Publisher/Manager",
+    "notes": []
+   }
+  ],
+  "authors": [
+   {
+    "type": "Creator",
+    "authorSeq": 1,
+    "name": "William Tang",
+    "country": "Australia",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": "Psion Software Ltd",
+    "groupCountry": "UK",
+    "groupType": "Company",
+    "notes": []
+   }
+  ],
+  "releases": [
+   {
+    "releaseSeq": 0,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "Sinclair Research Ltd",
+      "country": "UK",
+      "labelType": "Company: Publisher/Manager"
+     }
+    ],
+    "releaseTitles": [
+     "Horace and the Spider",
+     "Horace and the Spiders"
+    ],
+    "yearOfRelease": 1983,
+    "releasePrice": {
+     "amount": "5.95",
+     "currency": "£",
+     "prefix": 1
+    },
+    "diskPrice": {
+     "amount": "14.95",
+     "currency": "£",
+     "prefix": 1
+    },
+    "code": "G24/R",
+    "barcode": null,
+    "dl": null,
+    "files": [
+     {
+      "path": "/pub/sinclair/games/h/HoraceTheSpiders.rom.zip",
+      "size": 7072,
+      "type": "Computer/ZX Interface 2 cartridge ROM image dump",
+      "format": "ROM image dump (ROM)",
+      "origin": "Original release (O)",
+      "comments": null,
+      "encodingScheme": "None"
+     },
+     {
+      "path": "/pub/sinclair/games/h/HoraceTheSpiders.tzx.zip",
+      "size": 8952,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Original release (O)",
+      "comments": null,
+      "encodingScheme": "None"
+     },
+     {
+      "path": "/pub/sinclair/games/h/HoraceTheSpiders_2.tap.zip",
+      "size": 11188,
+      "type": "Tape image",
+      "format": "Tape (TAP)",
+      "origin": null,
+      "comments": null,
+      "encodingScheme": "Undetermined"
+     },
+     {
+      "path": "/pub/sinclair/interface2-roms/HoraceTheSpiders.rom.zip",
+      "size": 7059,
+      "type": "Computer/ZX Interface 2 cartridge ROM image dump",
+      "format": "ROM image dump (ROM)",
+      "origin": "Original release (O)",
+      "comments": null,
+      "encodingScheme": "None"
+     }
+    ]
+   },
+   {
+    "releaseSeq": 1,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "Investronica S.A.",
+      "country": "Spain",
+      "labelType": "Company"
+     }
+    ],
+    "releaseTitles": [
+     "Horacio y las Aranas"
+    ],
+    "yearOfRelease": 1983,
+    "releasePrice": {
+     "amount": "2150",
+     "currency": "Ptas",
+     "prefix": 0
+    },
+    "code": "SP117",
+    "barcode": null,
+    "dl": null,
+    "files": [
+     {
+      "path": "/pub/sinclair/games/h/HoraceTheSpiders(HoracioYLasAranas)(InvestronicaS.A.).tzx.zip",
+      "size": 9022,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Re-release (R)",
+      "comments": null,
+      "encodingScheme": "None"
+     }
+    ]
+   },
+   {
+    "releaseSeq": 2,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "Ventamatic",
+      "country": "Spain",
+      "labelType": "Company"
+     }
+    ],
+    "releaseTitles": [],
+    "yearOfRelease": 1983,
+    "code": null,
+    "barcode": null,
+    "dl": null,
+    "files": []
+   }
+  ],
+  "copyright": [],
+  "features": [],
+  "featuresZX81": [],
+  "competition": [],
+  "themedGroup": [],
+  "unsortedGroup": [
+   {
+    "name": "Horace family"
+   }
+  ],
+  "demoParty": [],
+  "graphicalView": [],
+  "programmingLanguage": [],
+  "screenMovement": [],
+  "sport": [],
+  "otherSystems": [],
+  "licensed": [
+   {
+    "name": "Universal",
+    "country": "USA",
+    "type": "Arcade coin-op",
+    "originalName": "Space Panic"
+   }
+  ],
+  "compilationContents": [],
+  "authoring": [],
+  "editorOf": [],
+  "editBy": [],
+  "requiresHardware": [],
+  "requiredByHardware": [],
+  "addOnDependsOn": [],
+  "addOnAvailable": [],
+  "runsWith": [],
+  "requiredToRun": [],
+  "derivedFrom": [],
+  "originOf": [],
+  "bundledWith": [],
+  "bundleContent": [],
+  "duplicateOf": [],
+  "duplicatedBy": [],
+  "inBook": [],
+  "bookContents": [],
+  "additionalDownloads": [
+   {
+    "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders.jpg",
+    "size": 268423,
+    "type": "Inlay - Front",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders_2.jpg",
+    "size": 267619,
+    "type": "Inlay - Front",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders_Back.jpg",
+    "size": 285533,
+    "type": "Inlay - Back",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/screens/load/h/scr/HoraceTheSpiders.scr",
+    "size": 6912,
+    "type": "Loading screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/screens/in-game/h/HoraceTheSpiders.gif",
+    "size": 1988,
+    "type": "Running screen",
+    "format": "Picture (GIF)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders(EN).pdf",
+    "size": 207112,
+    "type": "Instructions",
+    "format": "Document (PDF)",
+    "language": "English"
+   },
+   {
+    "path": "/pub/sinclair/games-info/h/HoraceTheSpiders.txt",
+    "size": 3085,
+    "type": "Instructions",
+    "format": "Document (TXT)",
+    "language": "English"
+   },
+   {
+    "path": "/pub/sinclair/games-maps/h/HoraceTheSpiders.png",
+    "size": 22407,
+    "type": "Game map",
+    "format": "Picture (PNG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/pokes/h/Horace & the Spiders (1983)(Sinclair Research).pok",
+    "size": 365,
+    "type": "POK pokes file",
+    "format": "Pokes (POK)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders_Media.jpg",
+    "size": 90074,
+    "type": "Media scan",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders_Media_2.jpg",
+    "size": 90220,
+    "type": "Media scan",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-inlays/Rereleases/h/HoraceTheSpiders(HoracioYLasAranas)(InvestronicaS.A.).jpg",
+    "size": 91538,
+    "type": "Inlay - Front",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-info/h/HoraceTheSpiders(HoracioYLasAranas)(InvestronicaS.A.).pdf",
+    "size": 15556,
+    "type": "Instructions",
+    "format": "Document (PDF)",
+    "language": "Spanish"
+   }
+  ],
+  "screens": [
+   {
+    "entry_id": 2350,
+    "release_seq": "0",
+    "filename": "HoraceTheSpiders-load.png",
+    "url": "/zxscreens/0002350/HoraceTheSpiders-load.png",
+    "scrUrl": "/pub/sinclair/screens/load/h/scr/HoraceTheSpiders.scr",
+    "size": 3986,
+    "type": "Loading screen",
+    "format": "Picture",
+    "title": ""
+   },
+   {
+    "entry_id": 2350,
+    "release_seq": 0,
+    "filename": "HoraceTheSpiders.gif",
+    "url": "/pub/sinclair/screens/in-game/h/HoraceTheSpiders.gif",
+    "size": 1988,
+    "type": "Running screen",
+    "format": "Picture (GIF)",
+    "title": null
+   }
+  ]
+ }
+}

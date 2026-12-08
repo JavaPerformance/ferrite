@@ -1,0 +1,9 @@
+# S5: the Playtest tab before a run (the game given with --open-window
+# playtest-game:games/rooms): the settings, what it does, Start.
+wait 30
+# A taller bottom dock.
+drag 960,696 960,300 20
+wait 5
+expect text "Start playtest"
+expect text "The robot playtester plays the game many times"
+shot s5-01-playtest-tab window

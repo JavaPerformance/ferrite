@@ -1,0 +1,8 @@
+# Dart: a fast salt skimmer, a flat arrowhead with a tail fin.
+name = "dart"
+shift = 2
+hull = true
+vertices = [
+  [0, 4, 64], [-44, 0, -30], [44, 0, -30],
+  [-16, 10, -38], [16, 10, -38], [0, 22, -34],
+]

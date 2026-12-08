@@ -1,0 +1,87 @@
+# U7.2: several cursors, a column selection, folding in asm, C and BASIC,
+# and split views (the same file; two files), in the right dock (a 420 px
+# pane at 1920x1080, 260 px at 1024x900: both too narrow for the minimap,
+# and the split stacks). See run-u72.sh.
+wait 30
+tab project
+wait 20
+click "📝 util.asm"
+wait 10
+expect text "util.asm"
+# Ctrl+D: the word "ld" at the caret, then three next matches.
+key Ctrl+G
+wait 3
+type "23"
+key Enter
+wait 5
+key Ctrl+Right
+key Left
+key Ctrl+D
+key Ctrl+D
+key Ctrl+D
+key Ctrl+D
+wait 5
+shot u72-01-cursors dock:right
+key Escape
+wait 3
+# Alt+Shift+drag: a box from line 23 down to the last rra on screen.
+drag alt+shift "ld hl,(rnd_seed)" "rra" 12
+wait 5
+shot u72-02-column dock:right
+key Escape
+wait 3
+# Fold all (Ctrl+Shift+-): every routine on one line.
+key Ctrl+Shift+-
+wait 8
+shot u72-03-folded-asm dock:right
+key Ctrl+Shift+=
+wait 3
+click "📝 main.c"
+wait 10
+key Ctrl+Shift+-
+wait 8
+shot u72-04-folded-c dock:right
+key Ctrl+Shift+=
+wait 3
+click "📝 skerry.bas"
+wait 10
+key Ctrl+G
+wait 3
+type "113"
+key Enter
+wait 5
+# Ctrl+Shift+[ on three SUB lines: each SUB folds to its line.
+key Ctrl+Shift+[
+wait 3
+key Ctrl+G
+wait 3
+type "76"
+key Enter
+wait 5
+key Ctrl+Shift+[
+wait 3
+key Ctrl+G
+wait 3
+type "101"
+key Enter
+wait 5
+key Ctrl+Shift+[
+wait 8
+shot u72-05-folded-basic dock:right
+# Split (Ctrl+\): the same file twice, each view its own place.
+click "util.asm"
+wait 8
+key Ctrl+\
+wait 8
+key Ctrl+G
+wait 3
+type "57"
+key Enter
+wait 8
+shot u72-07-split-same dock:right
+# The other side shows main.c: click into it, then its tab.
+click "rand:"
+wait 5
+click "main.c"
+wait 10
+shot u72-08-split-two dock:right

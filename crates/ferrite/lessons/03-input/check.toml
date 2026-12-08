@@ -1,0 +1,37 @@
+# Lesson 3's checks: the program run with a key or the joystick held for
+# a second (the ship starts in column 15).
+
+[[run]]
+name = "P moves right"
+frames = 50
+keys = ["P"]
+expect_memory = [{ address = "x", min = 20, max = 31 }]
+hint = "While \"p\" is held, add 1 to x (only while x < 31):  IF k = \"p\" AND x < 31 THEN x = x + 1"
+
+[[run]]
+name = "O moves left"
+frames = 50
+keys = ["O"]
+expect_memory = [{ address = "x", max = 10 }]
+hint = "While \"o\" is held, take 1 from x (only while x > 0):  IF k = \"o\" AND x > 0 THEN x = x - 1"
+
+[[run]]
+name = "the joystick moves right"
+frames = 50
+joystick = "right"
+expect_memory = [{ address = "x", min = 20, max = 31 }]
+hint = "Read the joystick with  joy = IN 31  and move right when  (joy bAND 1) <> 0"
+
+[[run]]
+name = "the joystick moves left"
+frames = 50
+joystick = "left"
+expect_memory = [{ address = "x", max = 10 }]
+hint = "Move left when  (joy bAND 2) <> 0"
+
+[[run]]
+name = "the ship stays on the screen"
+frames = 100
+keys = ["P"]
+expect_memory = [{ address = "x", max = 31 }]
+hint = "Stop at the edge: only add 1 while x < 31."

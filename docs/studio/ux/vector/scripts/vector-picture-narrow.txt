@@ -1,0 +1,10 @@
+# U5.6: a vector picture narrow (760 px): the picture alone, the tools
+# wrapped, the cost bar wrapped.
+wait 40
+# fold the Project dock; the bottom dock full height (the picture folded)
+click 227,41
+wait 3
+menu "View > Bottom dock full height (fold the picture)"
+wait 5
+expect text "Vector picture: castle"
+shot vector-picture-narrow window

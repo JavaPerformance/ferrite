@@ -1,0 +1,16 @@
+# Gauges: Kit 2's first demo. Four analogue dials and an artificial
+# horizon in line art at 50 fps on the 48K and the 128K (double
+# buffered), drawn by the task scheduler (games/kit/sched.asm).
+name     = "gauges"
+title    = "Ferrite Gauges"
+author   = "Ferrite"
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]   # runs on both (double buffered on the 128K)
+best     = "128k"         # best on the 128K (double buffered); its TZX tells emulators so
+source   = "main.asm"
+formats  = ["tap"]
+border   = 0
+paper    = 0
+ink      = 7
+entry    = "start"

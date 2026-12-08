@@ -1,0 +1,12 @@
+# Lesson 11's checks: the manifest names the game and its author, and a
+# release was made (and passes the Release button's own checks).
+
+[[manifest]]
+name = "the game has a title and an author"
+set = ["title", "author"]
+hint = "In ferrite-game.toml, set  title = \"...\"  to your game's name and  author = \"...\"  to yours."
+
+[[release]]
+name = "the release loads on every machine"
+made = true
+hint = "Press Release (in the Project tab) and wait for its report."

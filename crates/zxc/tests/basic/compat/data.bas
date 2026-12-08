@@ -1,0 +1,11 @@
+' DATA, READ and RESTORE.
+DIM i AS UByte
+DIM v AS UInteger
+FOR i = 1 TO 3
+    READ v
+    PRINT v; " ";
+NEXT i
+RESTORE
+READ v
+PRINT v
+DATA 10, 200, 3000

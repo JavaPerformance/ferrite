@@ -1,0 +1,27 @@
+# A game project (Ferrite): Build & Run in the Project tab builds and
+# loads it; save a file and live reload puts the change into the running
+# game. The settings are explained in docs (Help > Documentation).
+name     = "NAME"
+title    = "TITLE"
+author   = ""
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]   # runs on both (double buffered on the 128K)
+source   = "main.bas"
+sources  = ["data.asm", "mirror.asm"]
+formats  = ["tap", "tzx"]
+turbo    = "3x"
+stripes  = true
+compress = true
+border   = 0
+paper    = 0
+ink      = 7
+
+[compile]
+opt = "speed"
+
+# The Game Kit (in kit/): the modules this game uses.
+[kit]
+path    = "kit"
+modules = ["core", "screen", "bg", "sprites", "input", "sound", "util"]
+glyphs  = 0xF800

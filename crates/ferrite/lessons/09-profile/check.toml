@@ -1,0 +1,15 @@
+# Lesson 9's checks: update measured on its own, and the program run.
+
+[[test]]
+name = "update takes less than a third of a frame"
+function = "update"
+memory = [{ address = "_x", value = 5 }]
+max_cost = 23000
+hint = "update still draws the stars: call drawStars() once before the DO loop and take it out of update."
+
+[[run]]
+name = "the stars are still there"
+frames = 50
+expect_pixels = [{ x = 149, y = 191 }]
+expect_changes = "x"
+hint = "Keep the stars: call drawStars() once, after CLS and before the DO loop."

@@ -1,0 +1,8 @@
+# Manta: a gliding drone, a wide flat wing with a raised spine.
+name = "manta"
+shift = 2
+hull = true
+vertices = [
+  [0, 0, 52], [-60, -2, -18], [60, -2, -18], [0, 0, -40],
+  [0, 14, -8], [0, -8, -6],
+]

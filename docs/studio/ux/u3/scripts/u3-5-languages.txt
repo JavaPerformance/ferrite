@@ -1,0 +1,10 @@
+# U3 follow-up: every template in more languages. The start page's
+# "Arcade shooter" opens the New project form with it chosen; the form
+# lists each template's languages and the chosen one's note.
+wait 30
+expect text "Arcade shooter"
+click "Arcade shooter"
+wait 10
+expect text "START FROM"
+expect text "Assembly"
+shot u3-13-new-project-languages dock:left

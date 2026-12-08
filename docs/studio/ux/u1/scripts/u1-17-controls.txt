@@ -1,0 +1,12 @@
+# U1-17: the Controls tab's mouse and gamepad section, joystick mode on
+# (the gamepad buttons are folded below it). Run with --config
+# mousejoy.toml --size 1920x1080 (the section is below the fold in a
+# smaller window).
+wait 30
+tab controls
+wait 5
+expect text "Mouse and gamepads"
+expect text "automatic (nothing read yet: Kempston)"
+expect text "Rewind (hold)"
+expect text "Back (side button)"
+shot u1-17-controls window half

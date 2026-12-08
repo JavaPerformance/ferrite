@@ -1,0 +1,26 @@
+# Ferrite Game Kit demo in BASIC: the asm demo (../demo) ported to BASIC,
+# on the same Kit, through kit.bas (generated from the Kit's ;@ lines).
+name     = "kitdemob"
+title    = "Ferrite Game Kit demo (BASIC)"
+author   = "Ferrite"
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]   # runs on both (double buffered on the 128K)
+best     = "128k"         # best on the 128K (double buffered); its TZX tells emulators so
+source   = "main.bas"
+sources  = ["data.asm", "mirror.asm"]
+formats  = ["tap", "tzx"]
+turbo    = "3x"
+stripes  = true
+compress = true
+border   = 0
+paper    = 0
+ink      = 7
+
+[compile]
+opt = "speed"
+
+[kit]
+path    = ".."
+modules = ["core", "screen", "bg", "sprites", "input", "sound", "util"]
+glyphs  = 0xF800

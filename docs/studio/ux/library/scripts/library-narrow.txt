@@ -1,0 +1,13 @@
+# The Library in a narrow pane: the sources fold behind ☰, the details
+# take the place of the cards (◀ Back to the results).
+wait 30
+tab library
+wait 120
+click "Search titles, publishers, years"
+type "dizzy magic"
+wait 60
+shot library-05-narrow-results dock:bottom
+click "Dizzy - Magic Island"
+wait 120
+expect text "Back to the results"
+shot library-06-narrow-details dock:bottom

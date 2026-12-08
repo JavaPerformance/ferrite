@@ -1,0 +1,8 @@
+[package]
+name = "zx-sound"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Band-limited sound synthesis and the AY-3-8912 / YM2149 for the ZX Spectrum"
+
+[dependencies]

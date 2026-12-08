@@ -1,0 +1,3 @@
+# LLVM for the optional recompiler (z80-jit) and BASIC compiler (zx-basic).
+[env]
+LLVM_SYS_221_PREFIX = "/usr/lib/llvm/22"

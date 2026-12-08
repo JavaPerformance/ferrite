@@ -1,0 +1,16 @@
+# The smallest complete Kit game: start your own game from here.
+title   = "Empty game"
+summary = "The Game Kit set up, the 50 fps frame loop and one sprite you move with the keys or a joystick. The place to start your own game."
+order   = 10
+kit     = true
+
+[assets]
+glyphs  = true                      # the Kit's font, and the star tile
+notes   = true                      # the sound module's tables
+sprites = "gfx/sprites.art"         # the ship (edit it there)
+tiles   = { 128 = "00 00 00 10 00 00 00 00" }
+
+[notes]
+asm   = "Everything in one file, with the Kit's routines called directly."
+c     = "C on the Kit, through kit.h."
+basic = "Compiled BASIC on the Kit, through kit.bas."

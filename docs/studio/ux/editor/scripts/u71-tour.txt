@@ -1,0 +1,89 @@
+# U7.1: the Editor's own widget (CodeView) on the Kit's C demo, with the
+# demo provider (FERRITE_EDITOR_DEMO=1) and a file of long lines
+# (long.asm, written by run-u71.sh into the copy of the project):
+# long lines scrolled sideways, find and replace in the file, the across-
+# files replace preview, drag-reordered tabs, a decoration and popups
+# from the demo provider. Run at a wide and a narrow window size:
+#   FERRITE_EDITOR_DEMO=1 ferrite --headless --no-audio --ui-mode studio \
+#     --size 1920x1080 --script u71-tour.txt --script-out OUT PROJECT
+wait 30
+tab project
+wait 20
+click "📝 data.asm"
+wait 8
+click "📝 mirror.asm"
+wait 8
+click "📝 main.c"
+wait 8
+click "📝 long.asm"
+wait 10
+expect text "long.asm"
+# Long lines: the caret to the end of the third line, the view follows.
+key Down
+key Down
+wait 3
+key End
+wait 8
+shot u71-01-long-lines dock:right
+# Back to the line's start: the view scrolls back.
+key Home
+key Home
+wait 5
+# Find and replace in the file (Ctrl+H): the matches marked, the one shown
+# outlined; "All" is one undo step.
+key Ctrl+H
+wait 5
+type "sprite"
+wait 5
+click "with"
+wait 3
+type "SPRITE"
+wait 5
+expect text "Replace:"
+shot u71-02-find-replace dock:right
+click "All"
+wait 5
+expect text "Replaced"
+shot u71-02b-replaced-all dock:right
+key Ctrl+F
+wait 3
+key Escape
+wait 5
+# Replace across files: the preview, every change with its own tick.
+key Ctrl+Shift+F
+wait 5
+type "kit_"
+wait 8
+click "Replace"
+wait 5
+click "text"
+wait 3
+type "KIT_"
+wait 10
+expect text "Replace with:"
+shot u71-03-replace-preview dock:right
+key Escape
+wait 5
+# Drag a tab to another place.
+drag "main.c" "data.asm" 30
+wait 10
+shot u71-04-tabs-reordered dock:right
+# The demo provider: squiggles under TODO and FIXME, its gutter column,
+# the completion list (Ctrl+Space) and hover text.
+click "mirror.asm"
+wait 10
+key Ctrl+End
+wait 3
+type "\n; TODO\n; FIXME: check the NOTE\n  l"
+wait 5
+key Ctrl+Space
+wait 8
+shot u71-05-provider-completion dock:right
+key Down
+key Enter
+wait 5
+type " a,1"
+wait 5
+hover "; TODO"
+wait 45
+shot u71-06-provider-decoration dock:right

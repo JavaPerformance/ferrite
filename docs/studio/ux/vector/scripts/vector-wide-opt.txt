@@ -1,0 +1,22 @@
+# U5.6: the optimiser on Saltglass's crawler (a ground vehicle), tall:
+# the steps as checkboxes, "Seen from above only" on, the before/after
+# report measured on the emulated 48K (w3_draw and an update's
+# T-states), the notes and precision warnings, Apply and Save the LOD.
+wait 40
+# fold the Project dock; the bottom dock full height (the picture folded)
+click 243,40
+wait 3
+menu "View > Bottom dock full height (fold the picture)"
+wait 3
+expect text "Vector editor: crawler"
+click "Seen from above only"
+wait 2
+click "Optimise and measure"
+wait 5
+expect text "an update saved"
+shot vector-wide-opt window
+# Apply: one undo step; the file is marked changed
+click "Apply"
+wait 4
+expect text "Optimise"
+shot vector-wide-opt-applied window

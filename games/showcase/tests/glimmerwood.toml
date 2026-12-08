@@ -1,0 +1,178 @@
+# Unit tests of Glimmerwood's own routines (the kit's are in
+# ../kit/tests/kit.toml). Run: cargo test -p ferrite-games (it builds the
+# generated assets the game includes), or the Project tab / ferrite
+# --test-project on a copy with its gen/ files written out.
+#
+# Each test starts from the game loaded and stopped at `start`, the
+# screen cleared, then [setup]: kit_init (kit variables, scr_hi = $40).
+
+[setup]
+call = "kit_init"
+sp = "STACK_TOP"                # the game's own stack, as in play
+
+# ---- movement maths (1/32 pixel units) --------------------------------
+
+[[test]]
+name = "clampv: too fast right is MAXV"
+routine = "clampv"
+registers = { A = 100 }
+expect = { A = "MAXV" }
+
+[[test]]
+name = "clampv: too fast left is -MAXV"
+routine = "clampv"
+registers = { A = -100 }
+expect = { A = -44 }            # -MAXV
+
+[[test]]
+name = "clampv: slow stays"
+routine = "clampv"
+registers = { A = -10 }
+expect = { A = -10 }
+
+[[test]]
+name = "friction: slows towards 0"
+routine = "friction"
+registers = { B = 10 }
+expect = { A = 8 }
+
+[[test]]
+name = "friction: never overshoots 0"
+routine = "friction"
+registers = { B = -1 }
+expect = { A = 0 }
+
+[[test]]
+name = "add_vel: +1 pixel"
+routine = "add_vel"
+registers = { HL = 0x1000, A = 32 }
+expect = { HL = 0x1100 }
+
+[[test]]
+name = "add_vel: -1/32 pixel borrows from the pixel"
+routine = "add_vel"
+registers = { HL = 0x1000, A = -1 }
+expect = { HL = 0x0FF8 }        # 15 + 31/32
+
+# ---- the tile map -----------------------------------------------------
+
+[[test]]
+name = "cell_glyph: pixel 42,17 is cell 5,2"
+routine = "cell_glyph"
+memory = [{ address = "TILEMAP+69", value = 0x85 }]
+registers = { B = 42, C = 17 }
+expect = { A = 0x85, HL = "TILEMAP+69", BC = 0x2A11 }   # BC kept
+max_cost = 120
+
+[[test]]
+name = "solid_at: a hedge is solid"
+routine = "solid_at"
+memory = [{ address = "TILEMAP+69", value = "G_HEDGE15" }]
+registers = { B = 42, C = 17 }
+expect = { flags = "NZ" }
+
+[[test]]
+name = "solid_at: open ground is not"
+routine = "solid_at"
+memory = [{ address = "TILEMAP+69", value = 0 }]
+registers = { B = 42, C = 17 }
+expect = { flags = "Z" }
+
+# ---- Pip against the hedges ---------------------------------------------
+# pip_blocked tests every cell under Pip's hitbox (x+2..x+13, y+3..y+12):
+# two or three cells across and down. Testing only its corners let him
+# slip into a hedge one cell thick lying between them.
+
+[[test]]
+name = "pip_blocked: open ground, three cells by three"
+routine = "pip_blocked"
+memory = [
+    { address = "TILEMAP+133", hex = "00 00 00" },  # row 4, columns 5-7
+    { address = "TILEMAP+165", hex = "00 00 00" },  # row 5
+    { address = "TILEMAP+197", hex = "00 00 00" },  # row 6
+]
+registers = { B = 43, C = 36, DE = 0x1234 }         # hitbox 45-56 x 39-48
+expect = { flags = "Z", B = 43, C = 36, DE = 0x1234 }
+max_cost = 922                                      # the most cells; twice a frame
+
+[[test]]
+name = "pip_blocked: a hedge row between the top and bottom corners"
+routine = "pip_blocked"
+memory = [
+    { address = "TILEMAP+133", hex = "00 00" },     # row 4, columns 5-6: clear
+    { address = "TILEMAP+165", value = "G_HEDGE15" },  # row 5: hedge
+    { address = "TILEMAP+166", value = "G_HEDGE15" },
+    { address = "TILEMAP+197", hex = "00 00" },     # row 6: clear
+]
+registers = { B = 40, C = 36 }                      # hitbox 42-53 x 39-48
+expect = { flags = "NZ" }
+
+[[test]]
+name = "pip_blocked: a hedge column between the left and right corners"
+routine = "pip_blocked"
+memory = [
+    { address = "TILEMAP+165", hex = "00" },        # row 5, column 5: clear
+    { address = "TILEMAP+166", value = "G_HEDGE15" },  # column 6: hedge
+    { address = "TILEMAP+167", hex = "00" },        # column 7: clear
+    { address = "TILEMAP+197", hex = "00" },        # row 6
+    { address = "TILEMAP+198", value = "G_HEDGE15" },
+    { address = "TILEMAP+199", hex = "00" },
+]
+registers = { B = 43, C = 40 }                      # hitbox 45-56 x 43-52
+expect = { flags = "NZ" }
+
+# ---- score --------------------------------------------------------------
+
+[[test]]
+name = "score_add: 995 + 10 = 1005, best score kept"
+routine = "score_add"
+memory = [
+    { address = "g_demo", value = 0 },
+    { address = "g_extra", value = 0x99 },          # no extra life on the way
+    { address = "g_score", hex = "00 09 95" },
+    { address = "g_hiscore", hex = "00 50 00" },
+]
+registers = { DE = 0x0010 }
+expect_memory = [{ address = "g_score", hex = "00 10 05" }, { address = "g_hiscore", hex = "00 50 00" }]
+
+[[test]]
+name = "score_add: a new best score"
+routine = "score_add"
+memory = [
+    { address = "g_demo", value = 0 },
+    { address = "g_extra", value = 0x99 },
+    { address = "g_score", hex = "00 09 95" },
+    { address = "g_hiscore", hex = "00 01 00" },
+]
+registers = { DE = 0x0010 }
+expect_memory = [{ address = "g_hiscore", hex = "00 10 05" }]
+
+[[test]]
+name = "score_add: no points in the demo"
+routine = "score_add"
+memory = [{ address = "g_demo", value = 1 }, { address = "g_score", hex = "00 09 95" }]
+registers = { DE = 0x0010 }
+expect_memory = [{ address = "g_score", hex = "00 09 95" }]
+
+# ---- the HUD (drawing, with a cost limit for the frame loop) ------------
+
+[[test]]
+name = "hud_digits: draws a changed score"
+routine = "hud_digits"
+memory = [{ address = "g_score", hex = "00 10 05" }, { address = "g_shown", hex = "FF FF FF" }]
+registers = { HL = "g_score", DE = "g_shown", B = 6, C = 0, A = "HUD_ATTR_NUM" }
+expect_memory = [{ address = "g_shown", hex = "00 10 05" }]      # the shown copy follows
+expect_text = { row = 0, equals = "      001005", glyphs = "GLYPHS" }
+expect_screen = [
+    { x = 6, y = 0, w = 6, h = 1, attrs = "HUD_ATTR_NUM" },
+    { x = 6, y = 0, w = 6, h = 1, png = "tests/shots/hud_digits.png" },
+]
+max_cost = 3500                 # six digits: the worst case, in the frame loop
+
+[[test]]
+name = "hud_digits: nothing to draw when nothing changed"
+routine = "hud_digits"
+memory = [{ address = "g_score", hex = "00 10 05" }, { address = "g_shown", hex = "00 10 05" }]
+registers = { HL = "g_score", DE = "g_shown", B = 6, C = 0, A = "HUD_ATTR_NUM" }
+expect_text = { not_contains = "0", glyphs = "GLYPHS" }
+max_cost = 300

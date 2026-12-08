@@ -1,0 +1,594 @@
+{
+ "_index": "zxinfo-20261101-195238",
+ "_id": "0000903",
+ "_version": 1,
+ "_seq_no": 33148,
+ "_primary_term": 3,
+ "found": true,
+ "_source": {
+  "contentType": "SOFTWARE",
+  "zxinfoVersion": "1.0.243",
+  "title": "Chase H.Q.",
+  "alsoKnownAs": null,
+  "originalYearOfRelease": 1989,
+  "originalMonthOfRelease": null,
+  "originalDayOfRelease": null,
+  "machineType": "ZX-Spectrum 48K/128K",
+  "numberOfPlayers": 1,
+  "multiplayerMode": null,
+  "multiplayerType": null,
+  "xrated": 0,
+  "genre": "Arcade Game: Vehicle Combat",
+  "genreType": "Arcade Game",
+  "genreSubType": "Vehicle Combat",
+  "isbn": null,
+  "language": "English",
+  "originalPublication": "Ocean Software Ltd",
+  "originalPrice": {
+   "amount": "9.99",
+   "currency": "£",
+   "prefix": 1
+  },
+  "availability": "Available",
+  "score": {
+   "score": 8.39,
+   "votes": 244
+  },
+  "controls": [
+   {
+    "control": "Cursor"
+   },
+   {
+    "control": "Interface 2 (right)"
+   },
+   {
+    "control": "Kempston Joystick"
+   },
+   {
+    "control": "Redefineable keys"
+   }
+  ],
+  "remarks": null,
+  "hardwareBlurb": null,
+  "knownErrors": "Bugfix provided by Russell Marks:\n<UL><LI> When you finish a stage, a hidden bonus is sometimes given randomly. At address $8b3d, instructions EX AF,AF' and LD B,A are in the wrong order. Therefore calculation of time bonus is using random value from A' instead of low digit from remaining time. Fixed with POKE 35645,71: POKE 35646,8.</UL>",
+  "publishers": [
+   {
+    "publisherSeq": 1,
+    "name": "Ocean Software Ltd",
+    "country": "UK",
+    "labelType": "Company: Publisher/Manager",
+    "notes": [
+     {
+      "text": "1st Best Software House - 1987 Crash Readers Awards.",
+      "noteType": "A"
+     },
+     {
+      "text": "1st Best Software House - 1989 Crash Readers Awards.",
+      "noteType": "A"
+     },
+     {
+      "text": "1st Best Software House - 1990 Crash Readers Awards.",
+      "noteType": "A"
+     },
+     {
+      "text": "2nd Best Software House - 1986 Crash Readers Awards.",
+      "noteType": "A"
+     }
+    ]
+   }
+  ],
+  "authors": [
+   {
+    "type": "Creator",
+    "authorSeq": 1,
+    "name": "John O'Brien",
+    "country": "UK",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": [
+     {
+      "text": "SPOT name: \"Jobbee\"",
+      "noteType": "R"
+     }
+    ]
+   },
+   {
+    "type": "Creator",
+    "authorSeq": 2,
+    "name": "Bill Harbison",
+    "country": "UK",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": [
+     {
+      "text": "SPOT name: \"William Harbison\"",
+      "noteType": "R"
+     }
+    ]
+   },
+   {
+    "type": "Creator",
+    "authorSeq": 3,
+    "name": "Jonathan Dunn",
+    "country": "UK",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": []
+   },
+   {
+    "type": "Contributor",
+    "authorSeq": 4,
+    "name": "Bob Wakelin",
+    "country": null,
+    "labelType": "Person",
+    "roles": [
+     {
+      "roleType": "A",
+      "roleName": "Inlay/Poster Art"
+     }
+    ],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": []
+   }
+  ],
+  "releases": [
+   {
+    "releaseSeq": 0,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "Ocean Software Ltd",
+      "country": "UK",
+      "labelType": "Company: Publisher/Manager"
+     }
+    ],
+    "releaseTitles": [],
+    "yearOfRelease": 1989,
+    "releasePrice": {
+     "amount": "9.99",
+     "currency": "£",
+     "prefix": 1
+    },
+    "diskPrice": {
+     "amount": "14.99",
+     "currency": "£",
+     "prefix": 1
+    },
+    "code": null,
+    "barcode": null,
+    "dl": null,
+    "files": [
+     {
+      "path": "/pub/sinclair/games/c/ChaseH.Q..dsk.zip",
+      "size": 82370,
+      "type": "Disk image",
+      "format": "+3 disk (DSK)",
+      "origin": "Original release (O)",
+      "comments": null,
+      "encodingScheme": "None"
+     },
+     {
+      "path": "/pub/sinclair/games/c/ChaseH.Q..tzx.zip",
+      "size": 95652,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Original release (O)",
+      "comments": null,
+      "encodingScheme": "Paul Owens Protection System"
+     },
+     {
+      "path": "/pub/sinclair/games/c/ChaseH.Q.128.tap.zip",
+      "size": 74980,
+      "type": "Tape image",
+      "format": "Tape (TAP)",
+      "origin": null,
+      "comments": null,
+      "encodingScheme": "Undetermined"
+     },
+     {
+      "path": "/pub/sinclair/games/c/ChaseH.Q.48.tap.zip",
+      "size": 77066,
+      "type": "Tape image",
+      "format": "Tape (TAP)",
+      "origin": null,
+      "comments": null,
+      "encodingScheme": "Undetermined"
+     },
+     {
+      "path": "/pub/sinclair/games/c/ChaseH.Q._2.tzx.zip",
+      "size": 96395,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Original release (O)",
+      "comments": null,
+      "encodingScheme": "None"
+     },
+     {
+      "path": "/zxdb/sinclair/entries/0000903/ChaseHQ(128K).mdr.zip",
+      "size": 84439,
+      "type": "Disk image",
+      "format": "Microdrive cartridge (MDR)",
+      "origin": null,
+      "comments": "Unofficial - Created by Redgatemodels (09/24)",
+      "encodingScheme": "None"
+     },
+     {
+      "path": "/zxdb/sinclair/entries/0000903/ChaseHQ(48K).mdr.zip",
+      "size": 38167,
+      "type": "Disk image",
+      "format": "Microdrive cartridge (MDR)",
+      "origin": null,
+      "comments": "Unofficial - Created by Redgatemodels (09/24)",
+      "encodingScheme": "None"
+     }
+    ]
+   },
+   {
+    "releaseSeq": 1,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "Erbe Software S.A.",
+      "country": "Spain",
+      "labelType": "Company"
+     }
+    ],
+    "releaseTitles": [],
+    "yearOfRelease": 1989,
+    "releasePrice": {
+     "amount": "1200",
+     "currency": "Ptas",
+     "prefix": 0
+    },
+    "code": null,
+    "barcode": null,
+    "dl": "M-34182-1989",
+    "files": [
+     {
+      "path": "/pub/sinclair/games/c/ChaseH.Q.(ErbeSoftwareS.A.).dsk.zip",
+      "size": 73643,
+      "type": "Disk image",
+      "format": "+3 disk (DSK)",
+      "origin": "Re-release (R)",
+      "comments": null,
+      "encodingScheme": "None"
+     },
+     {
+      "path": "/pub/sinclair/games/c/ChaseH.Q.(ErbeSoftwareS.A.).tzx.zip",
+      "size": 93517,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Re-release (R)",
+      "comments": null,
+      "encodingScheme": "Unspecified custom loader"
+     }
+    ]
+   },
+   {
+    "releaseSeq": 2,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "IBSA",
+      "country": "Spain",
+      "labelType": "Company"
+     }
+    ],
+    "releaseTitles": [],
+    "yearOfRelease": 1989,
+    "code": "SLS241",
+    "barcode": null,
+    "dl": "M-36030-1989",
+    "files": [
+     {
+      "path": "/pub/sinclair/games/c/ChaseH.Q.(IBSA).tzx.zip",
+      "size": 93707,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Re-release (R)",
+      "comments": null,
+      "encodingScheme": "Unspecified custom loader"
+     }
+    ]
+   },
+   {
+    "releaseSeq": 3,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "The Hit Squad",
+      "country": "UK",
+      "labelType": "Company: Publisher/Manager"
+     }
+    ],
+    "releaseTitles": [
+     "ARCADE COLLECTION 35: Chase H.Q."
+    ],
+    "yearOfRelease": 1991,
+    "releasePrice": {
+     "amount": "3.99",
+     "currency": "£",
+     "prefix": 1
+    },
+    "code": "AC35",
+    "barcode": "5013156412356",
+    "dl": null,
+    "files": [
+     {
+      "path": "/pub/sinclair/games/c/ChaseH.Q.(TheHitSquad).tzx.zip",
+      "size": 114786,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Re-release (R)",
+      "comments": null,
+      "encodingScheme": "None"
+     }
+    ]
+   }
+  ],
+  "copyright": [],
+  "features": [
+   {
+    "name": "Multi-loader in 48K mode"
+   },
+   {
+    "name": "AY Sound"
+   },
+   {
+    "name": "AY Speech"
+   }
+  ],
+  "featuresZX81": [],
+  "competition": [],
+  "themedGroup": [],
+  "unsortedGroup": [],
+  "demoParty": [],
+  "graphicalView": [],
+  "programmingLanguage": [],
+  "screenMovement": [],
+  "sport": [],
+  "otherSystems": [
+   {
+    "name": "Amstrad CPC",
+    "url": "https://www.cpc-power.com/index.php?page=detail&num=100"
+   },
+   {
+    "name": "Commodore 64",
+    "url": "https://www.lemon64.com/game/chase-hq"
+   },
+   {
+    "name": "MSX",
+    "url": "https://www.generation-msx.nl/msxdb/softwareinfo/2827"
+   },
+   {
+    "name": "NES",
+    "url": "https://nescartdb.com/profile/view/3930/taito-chase-hq"
+   },
+   {
+    "name": "Sega Master System",
+    "url": "http://www.smstributes.co.uk/getinfo.asp?gameid=119"
+   },
+   {
+    "name": "Amiga",
+    "url": "https://www.lemonamiga.com/games/details.php?id=254"
+   },
+   {
+    "name": "Gameboy/GBA",
+    "url": "https://www.game-boy-database.com/gamefamily,853,.html"
+   },
+   {
+    "name": "Atari ST",
+    "url": "https://www.atarilegend.com/games/games_detail.php?game_id=1438"
+   }
+  ],
+  "licensed": [
+   {
+    "name": "Taito Corporation",
+    "country": "Japan",
+    "type": "Arcade coin-op",
+    "originalName": "Chase H.Q."
+   }
+  ],
+  "compilationContents": [],
+  "authoring": [],
+  "editorOf": [],
+  "editBy": [],
+  "requiresHardware": [],
+  "requiredByHardware": [],
+  "addOnDependsOn": [],
+  "addOnAvailable": [],
+  "runsWith": [],
+  "requiredToRun": [],
+  "derivedFrom": [],
+  "originOf": [],
+  "bundledWith": [],
+  "bundleContent": [],
+  "duplicateOf": [],
+  "duplicatedBy": [],
+  "inBook": [],
+  "bookContents": [],
+  "additionalDownloads": [
+   {
+    "path": "/zxdb/sinclair/entries/0000903/ChaseHQ_Front.jpg",
+    "size": 221688,
+    "type": "Inlay - Front",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0000903/ChaseHQ_Back.jpg",
+    "size": 244857,
+    "type": "Inlay - Back",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/screens/load/c/scr/ChaseH.Q..scr",
+    "size": 6912,
+    "type": "Loading screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/screens/in-game/c/ChaseH.Q..gif",
+    "size": 5917,
+    "type": "Running screen",
+    "format": "Picture (GIF)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0000903/ChaseHQ(MULTI-LANG).pdf",
+    "size": 310482,
+    "type": "Instructions",
+    "format": "Document (PDF)",
+    "language": "Multi-language: English, French, German, Italian"
+   },
+   {
+    "path": "/pub/sinclair/games-info/c/ChaseH.Q..txt",
+    "size": 4415,
+    "type": "Instructions",
+    "format": "Document (TXT)",
+    "language": "English"
+   },
+   {
+    "path": "/pub/sinclair/games-maps/c/ChaseH.Q..jpg",
+    "size": 630511,
+    "type": "Game map",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-maps/c/ChaseH.Q._2.png",
+    "size": 47754,
+    "type": "Game map",
+    "format": "Picture (PNG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/pokes/c/Chase H.Q. (1989)(Ocean Software).pok",
+    "size": 135,
+    "type": "POK pokes file",
+    "format": "Pokes (POK)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-adverts/c/ChaseH.Q..jpg",
+    "size": 151695,
+    "type": "Advertisement",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0000903/ChaseHQ_Media_2.jpg",
+    "size": 155997,
+    "type": "Media scan",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0000903/ChaseHQ_Tape.jpg",
+    "size": 44836,
+    "type": "Media scan",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/music/ay/games/c/ChaseH.Q..ay.zip",
+    "size": 16082,
+    "type": "Ripped in-game/theme music in AY format",
+    "format": "Music (AY)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/music/mp3/ChaseH.Q..mp3.zip",
+    "size": 908462,
+    "type": "Sampled in-game/theme music in MP3 format",
+    "format": "Music (MP3)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-inlays/Rereleases/c/ChaseH.Q.(ErbeSoftwareS.A.).jpg",
+    "size": 219767,
+    "type": "Inlay - Front",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-info/c/ChaseH.Q.(ErbeSoftwareS.A.).pdf",
+    "size": 27504,
+    "type": "Instructions",
+    "format": "Document (PDF)",
+    "language": "Spanish"
+   },
+   {
+    "path": "/pub/sinclair/games-inlays/Rereleases/c/ChaseH.Q.(IBSA).jpg",
+    "size": 71978,
+    "type": "Inlay - Front",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0000903/ChaseHQ(HitSquad).jpg",
+    "size": 394713,
+    "type": "Inlay - Front",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0000903/ChaseHQ(HitSquad)_Back.jpg",
+    "size": 345554,
+    "type": "Inlay - Back",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0000903/ChaseHQ_HitSquad_Instructions.pdf",
+    "size": 217673,
+    "type": "Instructions",
+    "format": "Document (PDF)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0000903/ChaseHQ(HitSquad)_Media.jpg",
+    "size": 86538,
+    "type": "Media scan",
+    "format": "Picture (JPG)",
+    "language": null
+   }
+  ],
+  "screens": [
+   {
+    "entry_id": 903,
+    "release_seq": "0",
+    "filename": "ChaseH.Q.-load.png",
+    "url": "/zxscreens/0000903/ChaseH.Q.-load.png",
+    "scrUrl": "/pub/sinclair/screens/load/c/scr/ChaseH.Q..scr",
+    "size": 8242,
+    "type": "Loading screen",
+    "format": "Picture",
+    "title": ""
+   },
+   {
+    "entry_id": 903,
+    "release_seq": 0,
+    "filename": "ChaseH.Q..gif",
+    "url": "/pub/sinclair/screens/in-game/c/ChaseH.Q..gif",
+    "size": 5917,
+    "type": "Running screen",
+    "format": "Picture (GIF)",
+    "title": null
+   }
+  ]
+ }
+}

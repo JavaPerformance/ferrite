@@ -1,0 +1,22 @@
+# Lesson 8's checks: the program run on a 128K and on a 48K.
+
+[[run]]
+name = "double buffering is on (128K)"
+model = "128k"
+frames = 50
+expect_memory = [{ address = "db_on", value = 1 }]
+hint = "Before the DO loop add  kit_db_enable(1)  (after kit_copy_screen())."
+
+[[run]]
+name = "both screens start the same (128K)"
+model = "128k"
+frames = 50
+expect_text = { contains = "DOUBLE BUFFERING", row = 0, glyphs = "GLYPHS", screen = 1 }
+hint = "Call  kit_copy_screen()  after printing and before kit_db_enable(1): the hidden screen needs the picture too."
+
+[[run]]
+name = "it still runs on a 48K"
+model = "48k"
+frames = 50
+expect_text = { contains = "DOUBLE BUFFERING", row = 0, glyphs = "GLYPHS" }
+hint = "The 48K has one screen; kit_db_enable does nothing there. Keep the title printed before the loop."

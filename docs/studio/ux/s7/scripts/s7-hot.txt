@@ -1,0 +1,5 @@
+# S7: hot loops: T-states a call with contention, calls a frame, the
+# inner loop and "why is this fast?" notes.
+wait 20
+expect text "Why is this fast?"
+shot s7-03-hot-loops window

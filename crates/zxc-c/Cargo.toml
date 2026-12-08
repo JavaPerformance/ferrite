@@ -1,0 +1,12 @@
+[package]
+name = "zxc-c"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite compilers: the C frontend (C99 subset, int = 16 bits): preprocessor, parser, type checker, lowering to zxc-ir"
+
+[dependencies]
+zxc-ir = { path = "../zxc-ir" }
+zxc-debug = { path = "../zxc-debug" }
+# Contract callees: trailing extra-output arguments may be left out.
+zxc-contract = { path = "../zxc-contract" }

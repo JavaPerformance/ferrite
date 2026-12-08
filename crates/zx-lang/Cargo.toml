@@ -1,0 +1,23 @@
+[package]
+name = "zx-lang"
+version = "0.1.0"
+edition = "2024"
+description = "The studio's language service: symbols, hover, completion, diagnostics, T-states and rename for asm, C and BASIC (no UI)"
+
+[dependencies]
+# Instruction timing: the emulator's own Z80 core on a counting bus.
+z80 = { path = "../z80" }
+z80-asm = { path = "../z80-asm" }
+zx-pack = { path = "../zx-pack" }
+# The real front ends and the project build.
+zxc = { path = "../zxc", default-features = false }
+zxc-c = { path = "../zxc-c" }
+zxc-basic = { path = "../zxc-basic" }
+zxc-contract = { path = "../zxc-contract" }
+zxc-ir = { path = "../zxc-ir" }
+zxc-rt = { path = "../zxc-rt" }
+zxc-z80 = { path = "../zxc-z80" }
+
+[dev-dependencies]
+# The games' generated assets (gen/...), served as virtual files.
+ferrite-games = { path = "../ferrite-games" }

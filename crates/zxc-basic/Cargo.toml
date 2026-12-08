@@ -1,0 +1,13 @@
+[package]
+name = "zxc-basic"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite compilers: the Boriel-compatible BASIC frontend (B1): preprocessor, parser, type checker, lowering to zxc-ir"
+
+[dependencies]
+zxc-ir = { path = "../zxc-ir" }
+zxc-debug = { path = "../zxc-debug" }
+zx-romfp = { path = "../zx-romfp" }
+zxc-contract = { path = "../zxc-contract" }
+zxc-rt = { path = "../zxc-rt" }

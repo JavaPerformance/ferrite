@@ -1,0 +1,24 @@
+# U5.5: the isometric room editor on games/cogwhistle's rooms
+# (gfx/cogwhistle.zxa, the iso item "tower"), wide: the landing as the
+# Kit draws it, in its projection, the 3D grid over it (the floor's
+# cells, each stack's key and height on its top, the objects' marks:
+# crates amber, things green); Properties (the rooms, the room's title,
+# colour and doorways, Block/Object, the block palette, the depth-sort
+# and mask checks, Export, the room-from-a-description hook); the cost
+# bar (iso_room's T-states, an update's against 12.5 fps).
+wait 40
+click 243,40
+wait 3
+expect text "Isometric editor"
+expect text "Palette"
+shot iso-wide window
+# a click on floor cell 6, 6 (near the front corner) stacks a stone
+# block there: the room redrawn, "s1" on its top, one undo step
+click 693,873
+wait 5
+expect text "7 blocks"
+shot iso-wide-edit window
+# the cellar: three mites, a crate, the last cog on a stack
+click "cellar"
+wait 5
+shot iso-wide-cellar window

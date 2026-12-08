@@ -1,0 +1,17 @@
+[package]
+name = "zx-pack"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Game build pipeline: ZX0 compression, Z80 decompressor, TAP/TZX builder with loading screens and turbo loaders"
+
+[dependencies]
+# Assembles the game source and the generated boot code (decompressor,
+# turbo loader). Part of this workspace, dependency-free.
+z80-asm = { path = "../z80-asm" }
+# The tape rendered as audio (`formats = ["wav"]`): the TZX played by
+# zx-tape's generator, as the emulator plays it.
+zx-tape = { path = "../zx-tape" }
+
+[dev-dependencies]
+zx = { path = "../zx" }

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ferrite
+GenericName=ZX Spectrum emulator
+Comment=Cycle-exact ZX Spectrum emulator and game studio
+Exec=ferrite %F
+Icon=ferrite
+Terminal=false
+Categories=Game;Emulator;Development;
+MimeType=application/x-spectrum-tape;application/x-zx-snapshot;
+Keywords=ZX;Spectrum;Sinclair;emulator;retro;Z80;

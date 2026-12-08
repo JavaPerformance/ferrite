@@ -1,0 +1,4 @@
+# BASIC conformance corpus (crates/zxc/tests/basic_corpus.rs): programs
+# compiled by zxc / total. Target: 100% (DESIGN.md decision 8).
+compiled 71 / 71 (100%)
+# Gaps: unsupported features (code: programs).

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Ferrite ZX Spectrum</title>
+<meta name="description" content="Ferrite: a cycle-exact ZX Spectrum emulator (16K, 48K, 128K, +2, +2A, +3, Pentagon, Timex TC2048) that runs offline in the browser.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#14151b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ferrite">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/ferrite-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/ferrite-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="pkg/ferrite_web.js">
+<link rel="preload" href="pkg/ferrite_web_bg.wasm" as="fetch" type="application/wasm" crossorigin>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10.5v6M9 13.5l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11.5-7.2a.8.8 0 0 0 0-1.4L8.2 4.1A.8.8 0 0 0 7 4.8z" fill="currentColor"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5.5 12a6.5 6.5 0 1 0 2-4.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M7.5 3.5v4h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-turbo" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6l-1.5 8 8.5-11h-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-ff" viewBox="0 0 24 24"><path d="M3.5 6.2v11.6a.7.7 0 0 0 1.1.6l7.9-5.8a.7.7 0 0 0 0-1.2L4.6 5.6a.7.7 0 0 0-1.1.6zm9 0v11.6a.7.7 0 0 0 1.1.6l7.9-5.8a.7.7 0 0 0 0-1.2l-7.9-5.8a.7.7 0 0 0-1.1.6z" fill="currentColor"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6 9.5h1M9 9.5h1M12 9.5h1M15 9.5h1M18 9.5h0.5M6 12.2h1M9 12.2h1M12 12.2h1M15 12.2h1M18 12.2h0.5M8 15h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-joystick" viewBox="0 0 24 24"><circle cx="12" cy="6.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 9.7v5.3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4 16.5a1.5 1.5 0 0 1 1.5-1.5h13a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.4-2h5.6l1.4 2h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12.8" r="3.3" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-tape" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="11" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="11" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 13h8M6.5 18.5l1.5-3h8l1.5 3" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  </defs>
+</svg>
+
+<div id="app" class="app">
+  <header class="toolbar" role="toolbar" aria-label="Emulator controls">
+    <div class="brand" aria-hidden="true"><img src="icons/ferrite-32.png" width="22" height="22" alt=""><span>Ferrite</span></div>
+    <button class="tb" id="btn-open" title="Open a file" aria-label="Open a file"><svg><use href="#i-open"/></svg></button>
+    <button class="tb" id="btn-pause" title="Pause (F9)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+    <button class="tb" id="btn-reset" title="Reset (F10; Shift+F10 power cycle)" aria-label="Reset"><svg><use href="#i-reset"/></svg></button>
+    <button class="tb" id="btn-turbo" title="Turbo CPU (Shift+F9)" aria-label="Turbo CPU" aria-pressed="false"><svg><use href="#i-turbo"/></svg></button>
+    <button class="tb" id="btn-ff" title="Fast-forward (hold F7; Shift+F7 toggles)" aria-label="Fast-forward" aria-pressed="false"><svg><use href="#i-ff"/></svg></button>
+    <button class="tb wide-only" id="btn-shot" title="Screenshot (F12)" aria-label="Screenshot"><svg><use href="#i-camera"/></svg></button>
+    <div class="status" id="status" aria-live="polite">
+      <span id="st-model"></span>
+      <span id="st-tape" class="st-tape" hidden><svg><use href="#i-tape"/></svg><span id="st-tape-text"></span></span>
+      <span id="st-disk" class="st-led" hidden title="Disk"></span>
+      <span id="st-speed"></span>
+    </div>
+    <button class="tb" id="btn-keyboard" title="On-screen keyboard" aria-label="On-screen keyboard" aria-pressed="false"><svg><use href="#i-keyboard"/></svg></button>
+    <button class="tb" id="btn-joystick" title="On-screen joystick" aria-label="On-screen joystick" aria-pressed="false"><svg><use href="#i-joystick"/></svg></button>
+    <button class="tb" id="btn-fullscreen" title="Full screen (F11)" aria-label="Full screen"><svg><use href="#i-fullscreen"/></svg></button>
+    <button class="tb" id="btn-menu" title="Menu (F1)" aria-label="Menu" aria-expanded="false" aria-controls="menu"><svg><use href="#i-menu"/></svg></button>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="screen" aria-label="ZX Spectrum screen" tabindex="0"></canvas>
+    <div class="joy-side joy-left" id="joy-left"></div>
+    <div class="joy-side joy-right" id="joy-right"></div>
+    <div class="stats" id="stats" hidden></div>
+    <div class="hints">
+      <div class="hint" id="sound-hint" hidden>Tap or press a key for sound</div>
+      <div class="hint demo-hint" id="demo-hint" hidden>
+        <button class="btn primary" id="demo-play" type="button"><svg aria-hidden="true"><use href="#i-play"/></svg>Play Glimmerwood</button>
+        <span class="blurb">an original game made with Ferrite's Game Kit</span>
+        <button class="tb" id="demo-close" type="button" title="Dismiss" aria-label="Dismiss"><svg><use href="#i-close"/></svg></button>
+      </div>
+    </div>
+    <div class="release-play" id="release-play" hidden>
+      <button class="btn primary" id="release-start" type="button"><svg aria-hidden="true"><use href="#i-play"/></svg><span id="release-title">Play</span></button>
+      <div class="blurb">Click to start the game, with sound</div>
+    </div>
+    <div class="paused" id="paused-badge" hidden>Paused</div>
+    <div class="drop" id="drop" hidden><div>Drop a file to load it</div></div>
+    <div class="splash" id="splash"><img src="icons/ferrite-128.png" width="96" height="96" alt=""><div id="splash-text">Loading…</div></div>
+  </main>
+
+  <section class="panel" id="panel" aria-label="Touch controls">
+    <div class="joypad" id="joypad" hidden></div>
+    <div class="zxkb" id="zxkb" hidden></div>
+  </section>
+</div>
+
+<aside class="drawer" id="menu" hidden aria-label="Menu">
+  <div class="drawer-head">
+    <h2>Ferrite</h2>
+    <button class="tb" id="menu-close" aria-label="Close menu"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="drawer-body" id="menu-body"></div>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<input type="file" id="file-input" hidden>
+<input type="file" id="rom-input" hidden>
+
+<script src="js/guard.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

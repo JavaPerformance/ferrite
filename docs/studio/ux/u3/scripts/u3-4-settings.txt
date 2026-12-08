@@ -1,0 +1,16 @@
+# U3 (F15): File > Settings: every setting in one place, grouped and
+# explained; search; the machine and the controls link to their tabs.
+wait 20
+menu "File > Settings"
+wait 5
+expect text "MACHINE"
+shot u3-10-settings dock:right
+type "joystick"
+wait 5
+expect text "Arrow keys act as"
+expect no-text "Fast loading"
+shot u3-11-settings-search-joystick dock:right
+click "Open in Controls"
+wait 5
+expect visible controls
+shot u3-12-settings-link-to-controls window

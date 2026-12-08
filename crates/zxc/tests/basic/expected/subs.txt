@@ -1,0 +1,25 @@
+4 3
+3628800 479001600
+abab
+c=1
+c=1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1982 Sinclair Research Ltd
+border 7

@@ -1,0 +1,8 @@
+# Shard: a leaning crystal of salt glass jutting from the flat (cover),
+# an irregular four-faced spike.
+name = "shard"
+shift = 3
+hull = true
+vertices = [
+  [-42, 0, -30], [46, 0, -22], [-4, 0, 48], [12, 66, -4],
+]

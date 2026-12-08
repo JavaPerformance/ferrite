@@ -1,0 +1,13 @@
+# A lesson's project (Help > Learn). Build & Run in the Project tab
+# builds and loads it; Check in the Learn tab says whether it is done.
+name     = "NAME"
+title    = "TITLE"
+author   = ""
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]
+source   = "main.bas"
+formats  = ["tap"]
+border   = 7
+paper    = 7
+ink      = 0

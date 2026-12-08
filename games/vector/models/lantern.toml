@@ -1,0 +1,11 @@
+# Lantern: a navigation beacon, a hexagonal drum with pointed caps
+# (14 vertices, 18 faces).
+name = "lantern"
+shift = 3
+hull = true
+vertices = [
+  [60, -30, 0], [60, 30, 0], [30, -30, 52], [30, 30, 52],
+  [-30, -30, 52], [-30, 30, 52], [-60, -30, 0], [-60, 30, 0],
+  [-30, -30, -52], [-30, 30, -52], [30, -30, -52], [30, 30, -52],
+  [0, 80, 0], [0, -80, 0],
+]

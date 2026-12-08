@@ -1,0 +1,9 @@
+# Quill: a long courier needle, square in section, turned 45 degrees.
+name = "quill"
+shift = 2
+hull = true
+vertices = [
+  [0, 0, 120],
+  [0, 26, -20], [26, 0, -20], [0, -26, -20], [-26, 0, -20],
+  [0, 14, -90], [14, 0, -90], [0, -14, -90], [-14, 0, -90],
+]

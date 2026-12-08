@@ -1,0 +1,26 @@
+# U3: lesson 1 from the start page: Start lesson makes its project and
+# opens main.bas; Check says what is missing; the two lines typed and
+# saved; Check says Done!
+# (run-u3.sh starts it with --open-window start)
+wait 30
+click "Lesson 1: First PRINT and PLOT"
+wait 10
+expect text "Start lesson"
+shot u3-04-learn-tab dock:left
+click "Start lesson"
+wait 20
+click "✔ Check"
+wait-until "HELLO is on row 10" 20000
+shot u3-05-check-says-what-is-wrong dock:left
+click "Your lines here"
+wait 3
+key End
+type "\nPRINT AT 10, 12; \"HELLO\"\nPLOT 128, 96"
+wait 5
+key Ctrl+S
+wait 10
+shot u3-06-lesson-code-typed window
+click "✔ Check"
+wait-until "Done!" 20000
+expect text "Next: 2. A moving sprite"
+shot u3-07-lesson-done window

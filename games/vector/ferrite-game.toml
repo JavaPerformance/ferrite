@@ -1,0 +1,19 @@
+# Ferrite Vector: Kit 2's wireframe demo. Fly among rotating ships over
+# a starfield, with a scanner below the view. This build draws into a
+# 4 KB shadow buffer and copies it (config.asm: W3_ERASE 3, any
+# Spectrum); ferrite_games::vector::project_128() builds the 128K's
+# double-buffered version (W3_ERASE 0). The ships come from models/*.toml
+# through zx_gfx::model::make_model (gen/models.asm, made by the build).
+name     = "vector"
+title    = "Ferrite Vector"
+author   = "Ferrite"
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]   # this (shadow-buffer) build runs on both; no best:
+                             # it does nothing more on the 128K (project_128 does)
+source   = "main.asm"
+formats  = ["tap"]
+border   = 0
+paper    = 0
+ink      = 7
+entry    = "start"

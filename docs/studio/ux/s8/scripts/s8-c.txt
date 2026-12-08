@@ -1,0 +1,14 @@
+# S8: "Why did it crash?" on wave (run-s8.sh), C: from frame 120 on,
+# spawn_wave's loop writes twelve enemies into an array of eight, over
+# the saved frame pointer and the return address. The walk-back names
+# the write, its line and the array it ran past.
+wait-until "Why did it crash?" 1500
+wait 10
+click "Why did it crash?"
+wait 10
+expect text "enemies[i] = 0;"
+shot s8-05-c-array-overrun window
+# An evidence moment: the history goes back to the write (the timeline).
+click "go to the moment"
+wait 2
+shot s8-06-at-the-write window

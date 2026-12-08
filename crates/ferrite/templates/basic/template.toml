@@ -1,0 +1,10 @@
+# Plain BASIC, the way programs were written on the Spectrum: PRINT AT,
+# user-defined graphics, INKEY$, BEEP. No Kit: zxc compiles it and the
+# ROM does the printing and the sound.
+title   = "BASIC program (no Kit)"
+summary = "A small catching game in plain BASIC: PRINT AT with colours, user-defined graphics, the keys, BEEP and a score. Compiled, so it runs far faster than the ROM's BASIC."
+order   = 40
+kit     = false
+
+[notes]
+basic = "Boriel-style BASIC compiled by zxc; the ROM prints and beeps."

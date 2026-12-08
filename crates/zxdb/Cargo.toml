@@ -1,0 +1,16 @@
+[package]
+name = "zxdb"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite compilers: the source-level debugger engine (breakpoints by file:line, stepping by line, call stack, typed variables, mixed view, source profile) - UI-free, used by the studio and the AI tools"
+
+[dependencies]
+zx = { path = "../zx" }
+zxc-debug = { path = "../zxc-debug" }
+
+[dev-dependencies]
+zxc = { path = "../zxc" }
+z80 = { path = "../z80" }
+zx-pack = { path = "../zx-pack" }
+zx-romfp = { path = "../zx-romfp" }

@@ -1,0 +1,18 @@
+{
+  "name": "Z80 assembler (Ferrite)",
+  "scopeName": "source.zx-asm",
+  "patterns": [
+    { "name": "comment.line.semicolon.contract.zx-asm", "match": ";@.*$" },
+    { "name": "comment.line.semicolon.zx-asm", "match": ";.*$" },
+    { "name": "string.quoted.double.zx-asm", "begin": "\"", "end": "\"|$" },
+    { "name": "string.quoted.single.zx-asm", "match": "'(?:[^'\\\\]|\\\\.)'" },
+    { "name": "entity.name.function.label.zx-asm", "match": "^[A-Za-z_][A-Za-z0-9_]*(?=:|\\s|$)" },
+    { "name": "entity.name.label.local.zx-asm", "match": "^\\.[A-Za-z_][A-Za-z0-9_]*" },
+    { "name": "keyword.control.directive.zx-asm", "match": "(?i)\\b(org|equ|defl|db|dw|ds|dm|defb|defw|defs|defm|include|incbin|assert|align|rept|dup|endr|edup|if|else|endif|end|ent|phase|dephase|section|output|module|endmodule|macro|endm)\\b" },
+    { "name": "keyword.mnemonic.zx-asm", "match": "(?i)\\b(adc|add|and|bit|call|ccf|cp|cpd|cpdr|cpi|cpir|cpl|daa|dec|di|djnz|ei|ex|exx|halt|im|in|inc|ind|indr|ini|inir|jp|jr|ld|ldd|lddr|ldi|ldir|neg|nop|or|otdr|otir|out|outd|outi|pop|push|res|ret|reti|retn|rl|rla|rlc|rlca|rld|rr|rra|rrc|rrca|rrd|rst|sbc|scf|set|sla|sll|sra|srl|sub|xor)\\b" },
+    { "name": "variable.language.register.zx-asm", "match": "(?i)\\b(af'?|bc|de|hl|ix|iy|ixh|ixl|iyh|iyl|sp|pc|a|b|c|d|e|h|l|i|r)\\b" },
+    { "name": "constant.numeric.hex.zx-asm", "match": "(\\$|#|0x)[0-9A-Fa-f]+\\b|\\b[0-9][0-9A-Fa-f]*[hH]\\b" },
+    { "name": "constant.numeric.binary.zx-asm", "match": "%[01]+\\b|\\b[01]+[bB]\\b" },
+    { "name": "constant.numeric.decimal.zx-asm", "match": "\\b[0-9]+\\b" }
+  ]
+}

@@ -1,0 +1,5 @@
+# QEMU test build only (qemu/run.sh): console on UART0 (QEMU has no USB-Serial/JTAG);
+# quad PSRAM (QEMU's octal PSRAM model crashes in the app's PSRAM set-up).
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_SPIRAM_MEMTEST=n
+CONFIG_SPIRAM_MODE_QUAD=y

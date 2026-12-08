@@ -1,0 +1,34 @@
+# An arcade shooter on the Ferrite Game Kit (Kit 3: Sprites 2, actors,
+# collisions), in assembly. Build & Run in the Project tab builds and
+# loads it; save a file and live reload puts the change into the running
+# game.
+name     = "NAME"
+title    = "TITLE"
+author   = ""
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]   # runs on both (double buffered on the 128K)
+best     = "128k"
+source   = "main.asm"
+formats  = ["tap", "tzx"]
+turbo    = "3x"
+stripes  = true
+compress = true
+border   = 0
+paper    = 0
+ink      = 7
+entry    = "start"
+
+# The Game Kit (in kit/): the modules and how many of each thing.
+# main.asm includes the modules itself (where they go in memory); this
+# section sets their options and places their tables (build/kit.asm,
+# made by the build: STACK_TOP, TILEMAP, ACT_TAB and the rest).
+[kit]
+path      = "kit"
+modules   = ["core", "screen", "bg", "sprites", "input", "sound", "util", "frame", "sprites2", "collide", "actor"]
+glyphs    = 0xF800
+xo_max    = 3           # XOR objects: the shot and two bombs
+pt_max    = 8           # particles
+pt_life   = 12
+act_max   = 4           # bugs in the air at once
+spr_slots = 5           # the ship and the bugs

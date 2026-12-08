@@ -1,0 +1,436 @@
+{
+ "took": 21,
+ "timed_out": false,
+ "_shards": {
+  "total": 1,
+  "successful": 1,
+  "skipped": 0,
+  "failed": 0
+ },
+ "hits": {
+  "total": {
+   "value": 34,
+   "relation": "eq"
+  },
+  "max_score": 93.55273,
+  "hits": [
+   {
+    "_index": "zxinfo-20261101-195238",
+    "_id": "0002350",
+    "_score": 93.55273,
+    "_source": {
+     "contentType": "SOFTWARE",
+     "zxinfoVersion": "1.0.243",
+     "title": "Horace & the Spiders",
+     "originalYearOfRelease": 1983,
+     "machineType": "ZX-Spectrum 16K",
+     "xrated": 0,
+     "genre": "Arcade Game: Action",
+     "genreType": "Arcade Game",
+     "genreSubType": "Action",
+     "isbn": null,
+     "availability": "Available",
+     "score": {
+      "score": 7.22,
+      "votes": 58
+     },
+     "publishers": [
+      {
+       "publisherSeq": 1,
+       "name": "Sinclair Research Ltd",
+       "country": "UK"
+      }
+     ],
+     "additionalDownloads": [
+      {
+       "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders.jpg",
+       "size": 268423,
+       "type": "Inlay - Front",
+       "format": "Picture (JPG)",
+       "language": null
+      },
+      {
+       "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders_2.jpg",
+       "size": 267619,
+       "type": "Inlay - Front",
+       "format": "Picture (JPG)",
+       "language": null
+      },
+      {
+       "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders_Back.jpg",
+       "size": 285533,
+       "type": "Inlay - Back",
+       "format": "Picture (JPG)",
+       "language": null
+      },
+      {
+       "path": "/pub/sinclair/screens/load/h/scr/HoraceTheSpiders.scr",
+       "size": 6912,
+       "type": "Loading screen",
+       "format": "Screen dump (SCR)",
+       "language": null
+      },
+      {
+       "path": "/pub/sinclair/screens/in-game/h/HoraceTheSpiders.gif",
+       "size": 1988,
+       "type": "Running screen",
+       "format": "Picture (GIF)",
+       "language": null
+      },
+      {
+       "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders(EN).pdf",
+       "size": 207112,
+       "type": "Instructions",
+       "format": "Document (PDF)",
+       "language": "English"
+      },
+      {
+       "path": "/pub/sinclair/games-info/h/HoraceTheSpiders.txt",
+       "size": 3085,
+       "type": "Instructions",
+       "format": "Document (TXT)",
+       "language": "English"
+      },
+      {
+       "path": "/pub/sinclair/games-maps/h/HoraceTheSpiders.png",
+       "size": 22407,
+       "type": "Game map",
+       "format": "Picture (PNG)",
+       "language": null
+      },
+      {
+       "path": "/zxdb/sinclair/pokes/h/Horace & the Spiders (1983)(Sinclair Research).pok",
+       "size": 365,
+       "type": "POK pokes file",
+       "format": "Pokes (POK)",
+       "language": null
+      },
+      {
+       "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders_Media.jpg",
+       "size": 90074,
+       "type": "Media scan",
+       "format": "Picture (JPG)",
+       "language": null
+      },
+      {
+       "path": "/zxdb/sinclair/entries/0002350/HoraceTheSpiders_Media_2.jpg",
+       "size": 90220,
+       "type": "Media scan",
+       "format": "Picture (JPG)",
+       "language": null
+      },
+      {
+       "path": "/pub/sinclair/games-inlays/Rereleases/h/HoraceTheSpiders(HoracioYLasAranas)(InvestronicaS.A.).jpg",
+       "size": 91538,
+       "type": "Inlay - Front",
+       "format": "Picture (JPG)",
+       "language": null
+      },
+      {
+       "path": "/pub/sinclair/games-info/h/HoraceTheSpiders(HoracioYLasAranas)(InvestronicaS.A.).pdf",
+       "size": 15556,
+       "type": "Instructions",
+       "format": "Document (PDF)",
+       "language": "Spanish"
+      }
+     ],
+     "screens": [
+      {
+       "entry_id": 2350,
+       "release_seq": "0",
+       "filename": "HoraceTheSpiders-load.png",
+       "url": "/zxscreens/0002350/HoraceTheSpiders-load.png",
+       "scrUrl": "/pub/sinclair/screens/load/h/scr/HoraceTheSpiders.scr",
+       "size": 3986,
+       "type": "Loading screen",
+       "format": "Picture",
+       "title": ""
+      },
+      {
+       "entry_id": 2350,
+       "release_seq": 0,
+       "filename": "HoraceTheSpiders.gif",
+       "url": "/pub/sinclair/screens/in-game/h/HoraceTheSpiders.gif",
+       "size": 1988,
+       "type": "Running screen",
+       "format": "Picture (GIF)",
+       "title": null
+      }
+     ]
+    },
+    "sort": [
+     93.55273,
+     "Horace & the Spiders"
+    ]
+   },
+   {
+    "_index": "zxinfo-20261101-195238",
+    "_id": "0001732",
+    "_score": 79.3832,
+    "_source": {
+     "contentType": "SOFTWARE",
+     "zxinfoVersion": "1.0.243",
+     "title": "Farmer Horace",
+     "originalYearOfRelease": 1983,
+     "machineType": "ZX-Spectrum 16K",
+     "xrated": 0,
+     "genre": "Strategy Game: Management",
+     "genreType": "Strategy Game",
+     "genreSubType": "Management",
+     "isbn": null,
+     "availability": "Available",
+     "score": {
+      "score": 5.33,
+      "votes": 3
+     },
+     "publishers": [
+      {
+       "publisherSeq": 1,
+       "name": "Elephant Software [Berkshire]",
+       "country": "UK"
+      }
+     ],
+     "additionalDownloads": [
+      {
+       "path": "/pub/sinclair/screens/load/f/scr/FarmerHorace.scr",
+       "size": 6912,
+       "type": "Loading screen",
+       "format": "Screen dump (SCR)",
+       "language": null
+      },
+      {
+       "path": "/pub/sinclair/screens/in-game/f/FarmerHorace.gif",
+       "size": 4856,
+       "type": "Running screen",
+       "format": "Picture (GIF)",
+       "language": null
+      }
+     ],
+     "screens": [
+      {
+       "entry_id": 1732,
+       "release_seq": "0",
+       "filename": "FarmerHorace-load.gif",
+       "url": "/zxscreens/0001732/FarmerHorace-load.gif",
+       "scrUrl": "/pub/sinclair/screens/load/f/scr/FarmerHorace.scr",
+       "size": 4519,
+       "type": "Loading screen",
+       "format": "Picture",
+       "title": ""
+      },
+      {
+       "entry_id": 1732,
+       "release_seq": 0,
+       "filename": "FarmerHorace.gif",
+       "url": "/pub/sinclair/screens/in-game/f/FarmerHorace.gif",
+       "size": 4856,
+       "type": "Running screen",
+       "format": "Picture (GIF)",
+       "title": null
+      }
+     ]
+    },
+    "sort": [
+     79.3832,
+     "Farmer Horace"
+    ]
+   },
+   {
+    "_index": "zxinfo-20261101-195238",
+    "_id": "0031157",
+    "_score": 79.3832,
+    "_source": {
+     "contentType": "SOFTWARE",
+     "zxinfoVersion": "1.0.243",
+     "title": "Homeless Horace",
+     "originalYearOfRelease": 2010,
+     "machineType": "ZX-Spectrum 48K",
+     "xrated": 0,
+     "genre": "Arcade Game: Platform",
+     "genreType": "Arcade Game",
+     "genreSubType": "Platform",
+     "isbn": null,
+     "availability": "Available",
+     "score": {
+      "score": null,
+      "votes": null
+     },
+     "publishers": [
+      {
+       "publisherSeq": 1,
+       "name": "BloodBaz",
+       "country": null
+      }
+     ],
+     "additionalDownloads": [
+      {
+       "path": "/zxdb/sinclair/entries/0031157/0031157-load-1.scr",
+       "size": 6912,
+       "type": "Loading screen",
+       "format": "Screen dump (SCR)",
+       "language": null
+      },
+      {
+       "path": "/zxdb/sinclair/entries/0031157/0031157-run-1.scr",
+       "size": 6912,
+       "type": "Running screen",
+       "format": "Screen dump (SCR)",
+       "language": null
+      },
+      {
+       "path": "/zxdb/sinclair/entries/0031157/HomelessHorace.rzx.zip",
+       "size": 39266,
+       "type": "RZX playback file",
+       "format": "Game recording (RZX)",
+       "language": null
+      }
+     ],
+     "screens": [
+      {
+       "entry_id": 31157,
+       "release_seq": "0",
+       "filename": "0031157-load-1.png",
+       "url": "/zxscreens/0031157/0031157-load-1.png",
+       "scrUrl": "/zxdb/sinclair/entries/0031157/0031157-load-1.scr",
+       "size": 3801,
+       "type": "Loading screen",
+       "format": "Picture",
+       "title": ""
+      },
+      {
+       "entry_id": 31157,
+       "release_seq": "0",
+       "filename": "0031157-run-1.png",
+       "url": "/zxscreens/0031157/0031157-run-1.png",
+       "scrUrl": "/zxdb/sinclair/entries/0031157/0031157-run-1.scr",
+       "size": 1896,
+       "type": "Running screen",
+       "format": "Picture",
+       "title": ""
+      }
+     ]
+    },
+    "sort": [
+     79.3832,
+     "Homeless Horace"
+    ]
+   },
+   {
+    "_index": "zxinfo-20261101-195238",
+    "_id": "0031110",
+    "_score": 79.3832,
+    "_source": {
+     "contentType": "SOFTWARE",
+     "zxinfoVersion": "1.0.243",
+     "title": "Horace and the Boulders",
+     "originalYearOfRelease": 2009,
+     "machineType": "ZX-Spectrum 48K",
+     "xrated": 0,
+     "genre": "Arcade Game: Platform",
+     "genreType": "Arcade Game",
+     "genreSubType": "Platform",
+     "isbn": null,
+     "availability": "Available",
+     "score": {
+      "score": null,
+      "votes": null
+     },
+     "publishers": [
+      {
+       "publisherSeq": 1,
+       "name": "Guesser",
+       "country": "UK"
+      }
+     ],
+     "additionalDownloads": [
+      {
+       "path": "/zxdb/sinclair/entries/0031110/0031110-load-1.scr",
+       "size": 6912,
+       "type": "Loading screen",
+       "format": "Screen dump (SCR)",
+       "language": null
+      },
+      {
+       "path": "/zxdb/sinclair/entries/0031110/0031110-run-1.scr",
+       "size": 6912,
+       "type": "Running screen",
+       "format": "Screen dump (SCR)",
+       "language": null
+      }
+     ],
+     "screens": [
+      {
+       "entry_id": 31110,
+       "release_seq": "0",
+       "filename": "0031110-load-1.png",
+       "url": "/zxscreens/0031110/0031110-load-1.png",
+       "scrUrl": "/zxdb/sinclair/entries/0031110/0031110-load-1.scr",
+       "size": 3470,
+       "type": "Loading screen",
+       "format": "Picture",
+       "title": ""
+      },
+      {
+       "entry_id": 31110,
+       "release_seq": "0",
+       "filename": "0031110-run-1.png",
+       "url": "/zxscreens/0031110/0031110-run-1.png",
+       "scrUrl": "/zxdb/sinclair/entries/0031110/0031110-run-1.scr",
+       "size": 2930,
+       "type": "Running screen",
+       "format": "Picture",
+       "title": ""
+      }
+     ]
+    },
+    "sort": [
+     79.3832,
+     "Horace and the Boulders"
+    ]
+   },
+   {
+    "_index": "zxinfo-20261101-195238",
+    "_id": "0013924",
+    "_score": 79.3832,
+    "_source": {
+     "contentType": "SOFTWARE",
+     "zxinfoVersion": "1.0.243",
+     "title": "Horace to the Rescue",
+     "originalYearOfRelease": null,
+     "machineType": "ZX-Spectrum 48K",
+     "xrated": 0,
+     "genre": "Arcade Game: Action",
+     "genreType": "Arcade Game",
+     "genreSubType": "Action",
+     "isbn": null,
+     "availability": "Never released",
+     "score": {
+      "score": null,
+      "votes": null
+     },
+     "publishers": [
+      {
+       "publisherSeq": 1,
+       "name": "Melbourne House",
+       "country": "Australia"
+      }
+     ],
+     "additionalDownloads": [
+      {
+       "path": "/zxdb/sinclair/pokes/h/Horace to the Rescue (19xx)(Melbourne House).pok",
+       "size": 93,
+       "type": "POK pokes file",
+       "format": "Pokes (POK)",
+       "language": null
+      }
+     ],
+     "screens": []
+    },
+    "sort": [
+     79.3832,
+     "Horace to the Rescue"
+    ]
+   }
+  ]
+ }
+}

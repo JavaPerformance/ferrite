@@ -1,0 +1,18 @@
+# S4: the Time travel tab in the studio: who last wrote FRAMES ($5C78),
+# the system variable the ROM counts frames in; the last 5 writes.
+wait 600
+tab history
+wait 5
+click "$5C78, 23672 or a label"
+type "$5C78"
+wait 2
+click "🔍 Search"
+wait 10
+shot s4-08-history-tab-who-wrote window
+expect text "LD ($5C78),HL"
+# The Debugger tab's toolbar: back over and reverse continue (with the
+# history running).
+tab debugger
+wait 5
+shot s4-09-debugger-back-buttons dock:bottom
+expect text "⏪ Reverse"

@@ -1,0 +1,15 @@
+# S4: the timeline in play mode: the pointer at the bottom edge shows it;
+# a drag scrubs (the picture follows), letting go plays on from there
+# (the rest is kept for one undo: the hatched part).
+# Past the loading (about 100 s), then 30 s of play.
+wait 6500
+hover 640,790
+wait 5
+shot s4-05-timeline-on-hover window
+drag 1100,786 350,786 30
+wait 1
+shot s4-06-scrubbed-back window
+wait 100
+hover 640,790
+wait 5
+shot s4-07-dropped-future-hatched window

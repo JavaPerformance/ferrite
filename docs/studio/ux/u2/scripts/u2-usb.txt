@@ -1,0 +1,19 @@
+# U2: "Copy to The Spectrum's USB stick". Run like u2-release.txt, with
+# FERRITE_USB_STANDIN set to an empty folder that stands in for a stick.
+# The script chooses the stand-in and stops at the confirmation: it never
+# presses Copy (real drives may be listed; nothing is written to them).
+wait 30
+click "📦 Release"
+wait-until "checks passed" 200000
+click "Copy to The Spectrum's USB stick"
+wait 5
+expect text "STANDIN ("
+click "STANDIN ("
+wait 3
+shot u2-usb-choose window
+click "Next…"
+wait 5
+expect text "Write 2 files to STANDIN?"
+shot u2-usb-confirm window
+click "Cancel"
+wait 3

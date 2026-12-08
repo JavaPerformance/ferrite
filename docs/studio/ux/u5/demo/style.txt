@@ -1,0 +1,8 @@
+target 48k
+sprite 16x16
+outline mask
+light top-left
+paper 0
+ink 7
+budget draw 3%
+budget bytes 4096

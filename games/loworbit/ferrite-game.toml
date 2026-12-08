@@ -1,0 +1,41 @@
+# Low Orbit: Kit 6's demo, a planet-defence side scroller in C on the
+# Game Kit: a wrap-around world 2048 pixels wide, the planet's band
+# (hills, city, ground) as scroll layers at three speeds (scroll.asm),
+# the sky's ship and raiders as Sprites 2 sprites, a camera with a dead
+# zone, look-ahead and shake (camera.asm), the raiders' bullets in
+# patterns and their waves as scripts (script.asm), a scanner of the
+# whole world and seed pods on the ground to protect. Kit 5's front end.
+# Design: README.md. Art: gfx/orbit.zxa (the band, a scroll map: the map
+# studio) and gfx/sprites.anim, built by ferrite_games::loworbit.
+name     = "loworbit"
+title    = "Low Orbit"
+author   = "Ferrite"
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]
+best     = "128k"            # AY sound there
+source   = "main.c"
+sources  = ["cold.asm"]   # cold.asm: the front end, and from $C000 most of the game
+formats  = ["tap"]
+border   = 0
+paper    = 0
+ink      = 7
+
+[compile]
+opt = "speed"
+org = 0x7600
+heap = 0
+
+[kit]
+path    = "../kit"
+modules = ["core", "screen", "bg", "sprites", "input", "sound", "util", "frame", "sprites2", "actor", "input2", "replay", "hiscore", "scene", "ui", "save", "front", "scroll", "stamp", "camera", "script"]
+glyphs  = 0xF800
+xo_max  = 6
+pt_max  = 8
+pt_life = 12
+act_max = 3
+spr_slots = 4
+scl_max = 3
+scr_max = 4
+scr_xo0 = 2
+scr_ev  = 16

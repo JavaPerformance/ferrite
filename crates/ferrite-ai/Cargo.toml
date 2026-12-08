@@ -1,0 +1,63 @@
+[package]
+name = "ferrite-ai"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "AI game designer for Ferrite: shared tool registry, MCP server, a Claude API agent loop and Claude Code / Codex CLI backends"
+
+[[bin]]
+name = "ferrite-mcp"
+path = "src/bin/ferrite-mcp.rs"
+
+[dependencies]
+zx = { path = "../zx" }
+z80-asm = { path = "../z80-asm" }
+zx-pack = { path = "../zx-pack" }
+# Project builds (asm and C): the compilers' driver, the studio's build path.
+zxc = { path = "../zxc", default-features = false }
+zx-gfx = { path = "../zx-gfx" }
+# The graphics studio's asset model: the gfx_* tools and proposals.
+zx-assets = { path = "../zx-assets" }
+zx-music = { path = "../zx-music" }
+# Z80 unit tests: the call_routine machinery, the test runner, screen OCR.
+zx-unit = { path = "../zx-unit" }
+# `;@` contracts: call_routine's args, routines in C form (kit.h prototypes).
+zxc-contract = { path = "../zxc-contract" }
+# Debug info of compiled code (the routines tool's C functions).
+zxc-debug = { path = "../zxc-debug" }
+# The source-level debugger engine (debug_run/step by file:line, variables).
+zxdb = { path = "../zxdb" }
+# The session history of the frames the tools run (history_seek, who_wrote,
+# write_history; docs/studio/S4.md).
+zx-history = { path = "../zx-history" }
+# The robot playtester's findings (playtest_findings; docs/studio/S5.md).
+zx-playtest = { path = "../zx-playtest" }
+# Why did it crash? The crash walk-back (explain_crash; docs/studio/S8.md).
+zx-crash = { path = "../zx-crash" }
+# Play it and tell me: the play report (play_report; docs/studio/S8.md).
+zx-playreport = { path = "../zx-playreport" }
+# S7: studies of a game (study_summary, explain_routine, find_counters).
+zx-study = { path = "../zx-study" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "net", "io-util", "io-std", "signal"] }
+tokio-util = "0.7"
+futures-util = "0.3"
+# HTTPS + SSE streaming for the Claude API.
+# rustls with the ring provider, the same TLS stack the game library (ureq)
+# uses: one crypto library in the app, and no aws-lc C/SDK requirements.
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "stream", "json"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# The official Rust MCP SDK: stdio and streamable HTTP servers.
+rmcp = { version = "3.8", default-features = false, features = ["server", "base64", "transport-io", "transport-streamable-http-server"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+
+# O_NOFOLLOW for opening project files.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+rmcp = { version = "3.8", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest", "reqwest"] }
+tokio = { version = "1", features = ["process"] }

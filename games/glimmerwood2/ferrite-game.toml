@@ -1,0 +1,43 @@
+# Glimmerwood 2: Kit stage K18, the showcase. Glimmerwood (games/showcase,
+# asm) rebuilt in C on Kit 2: Sprites 2, collision and the framework (the
+# K5 front end), on the original's assets (ferrite_games::glimmerwood2
+# makes gen/ from them). The rules are the original's, checked by a
+# replay test shared with it (crates/ferrite-games/tests/glimmerwood2.rs).
+# Design and figures: README.md.
+name     = "glimmer2"
+title    = "Glimmerwood 2"
+author   = "Ferrite Game Kit"
+year     = 2026
+model    = "128k"
+models   = ["128k"]   # the 48K: see README.md (the C program does not fit)
+best     = "128k"
+source   = "main.c"
+sources  = ["data.asm", "mirror.asm", "cold.asm"]   # cold.asm: the front end (Kit 5)
+formats  = ["tap"]
+border   = 0
+paper    = 0
+ink      = 7
+
+[compile]
+opt = "speed"
+org = 0x7600
+heap = 0
+next = true          # zxc M7.1 optimisations (opt-in per game)
+
+[kit]
+path    = "../kit"
+modules = ["core", "screen", "bg", "sprites", "input", "sound", "util", "frame", "sprites2", "bank", "input2", "replay", "hiscore", "scene", "ui", "save", "front"]
+glyphs  = 0xF800
+strip   = true
+spr_slots = 6
+spr_paint = "glyph_paint"
+xo_max  = 1
+pt_max  = 1
+hs_bytes = 3
+
+# Shown to the player by Ferrite's Controls panel (not used by the build).
+[controls]
+move   = "O left, P right, Q up, A down"
+flare  = "SPACE (costs glow; bursts nearby creatures)"
+pause  = "H"
+start  = "the title's menu"

@@ -1,0 +1,48 @@
+# U1-17: the mouse as the game's joystick (Kempston), in play mode. A
+# click on the picture takes the pointer (and does not fire); movement
+# steers and recentres; the left button fires; the back side button
+# rewinds while held; Alt opens the menus and the menu gets the mouse.
+wait 30
+click picture
+wait 2
+expect joystick none
+mouse move 15 0
+expect joystick right
+mouse move 15 -15
+expect joystick right+up
+wait 10
+expect joystick none
+mouse down left
+wait 1
+expect joystick fire
+mouse up left
+wait 1
+expect joystick none
+wait 20
+mark-frame
+mouse down back
+wait 10
+expect frame-back
+expect action "command:Rewind:true"
+mouse up back
+wait 2
+expect action "command:Rewind:false"
+key Alt
+wait 3
+expect text "Machine"
+expect mouse-blocked
+mouse move 20 0
+wait 1
+expect joystick none
+key Esc
+wait 3
+hover 300,10
+wait 3
+click "Machine"
+wait 3
+expect mouse-blocked
+mouse move 20 0
+mouse down left
+wait 1
+expect joystick none
+mouse up left

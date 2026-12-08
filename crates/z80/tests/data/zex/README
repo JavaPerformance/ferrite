@@ -1,0 +1,30 @@
+ZEXDOC / ZEXALL - Z80 instruction exercisers
+============================================
+
+Third-party TEST DATA (Z80 CP/M programs), written by Frank Cringle,
+distributed under the GNU GPL. They are executed only inside the emulator
+(tests/zex.c, built as tests/zexrun), never on the host.
+
+zexdoc.com tests the documented flag behaviour; zexall.com tests all flags,
+including the undocumented bits 3 and 5.
+
+Downloaded with curl on 2026-11-01.
+
+zexdoc.com
+  source: https://raw.githubusercontent.com/anotherlin/z80emu/master/testfiles/zexdoc.com
+  size:   8704 bytes
+  sha256: 34923a7ed82285d3038b2d54bd64899e12173eebb61f9d07b4fc72e78af2ae8f
+
+zexall.com
+  source: https://raw.githubusercontent.com/anotherlin/z80emu/master/testfiles/zexall.com
+  size:   8704 bytes
+  sha256: 6e2da55147a04f28d303d5da6a1e6b771557ac244653590a0f24a2d39c8537e8
+
+Cross-check: the copies at
+  https://raw.githubusercontent.com/agn453/ZEXALL/main/zexdoc.com
+  https://raw.githubusercontent.com/agn453/ZEXALL/main/zexall.com
+have identical sha256 sums. (Both builds print the banner
+"Z80 instruction exerciser"; the two files differ in 190 bytes, which are
+the flag masks and expected CRCs.)
+
+Run:  make -C .. zexdoc   /   make -C .. zexall

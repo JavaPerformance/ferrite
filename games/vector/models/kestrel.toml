@@ -1,0 +1,9 @@
+# Kestrel: a light swept dart, its tail a flat octagon.
+name = "kestrel"
+shift = 2
+hull = true
+vertices = [
+  [0, 0, 96],
+  [-72, -4, -44], [-24, 14, -44], [0, 20, -44], [24, 14, -44],
+  [72, -4, -44], [24, -12, -44], [0, -14, -44], [-24, -12, -44],
+]

@@ -1,0 +1,17 @@
+[package]
+name = "zx-sweep"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Compatibility sweep: loads every title of a local collection headless, plays it for a minute with a random-input bot, classifies the outcome (docs/compat/SWEEP.md)"
+
+[[bin]]
+name = "ferrite-sweep"
+path = "src/main.rs"
+
+[dependencies]
+zx = { path = "../zx" }
+# PNG output (zlib).
+miniz_oxide = "0.8"
+# results.jsonl rows and the JSON summary.
+serde_json = "1"

@@ -1,0 +1,45 @@
+# zxc benchmark baseline
+# The benchmark suite (crates/zxc/tests/bench.rs): T-states between the
+# two marker writes on the 48K, interrupts off; zxc release builds.
+# program            T-states  code-bytes
+bas/bm1                   40031     49
+bas/bm2                   39985     49
+bas/bm3                 1354902    121
+bas/bm4                  116013     84
+bas/bm5                  208017    113
+bas/bm6                  208017    130
+bas/bm7                  310019    151
+bas/bm8                76684431    162
+bas/entities            2656784    918
+bas/fib                  889880    218
+bas/floatloop            599650    450
+bas/garc               22816603    183
+bas/gcircle             6225755     74
+bas/gline               4014749    163
+bas/gplot               1738350     97
+bas/hist                1338057    226
+bas/line                5319158    719
+bas/mandel              6597410    840
+bas/print               1096770    147
+bas/sieve               4351950    207
+bas/sort                3012741    567
+bas/state               1745956    678
+bas/strings             1431715    303
+bas/tilemap             2050433    492
+c/blit                  1200460    292
+c/cmp8                   451135    206
+c/crc16                  649394    260
+c/entities              1985883    790
+c/fib                    864855    198
+c/fill                   557728    197
+c/line                  4631697    537
+c/mandel                6582762    718
+c/print                 1379495    299
+c/shifts                 384671    307
+c/sieve                 2528833    114
+c/sort_u16              1833262    427
+c/sort_u8               1413635    209
+c/state                  937981    341
+c/structs               1118811    838
+c/tilemap                873136    258
+c/xorshift              1230041    186

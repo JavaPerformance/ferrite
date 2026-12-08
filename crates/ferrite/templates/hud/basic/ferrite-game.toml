@@ -1,0 +1,28 @@
+# Gauges and a status display on the Ferrite Game Kit (Kit 2: maths,
+# pixel graphics, the frame scheduler). Build & Run in the Project tab
+# builds and loads it; save a file and live reload puts the change into
+# the running game.
+name     = "NAME"
+title    = "TITLE"
+author   = ""
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]
+source   = "main.bas"
+sources  = ["mirror.asm"]
+formats  = ["tap", "tzx"]
+turbo    = "3x"
+stripes  = true
+compress = true
+border   = 0
+paper    = 0
+ink      = 7
+
+[compile]
+opt = "speed"
+
+# The Game Kit (in kit/): the modules this program uses.
+[kit]
+path    = "kit"
+modules = ["core", "screen", "util", "maths", "pixel", "frame", "sched"]
+glyphs  = 0xF800

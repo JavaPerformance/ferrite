@@ -1,0 +1,12 @@
+[package]
+name = "zx-beta"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Beta 128 disk interface (TR-DOS): WD1793 controller, TRD/SCL images"
+
+[dependencies]
+
+[dev-dependencies]
+# A small Spectrum harness for the paging and real-ROM tests.
+z80 = { path = "../z80" }

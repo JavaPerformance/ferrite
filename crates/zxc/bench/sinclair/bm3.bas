@@ -1,0 +1,8 @@
+10 REM BM3: BM2 with A=K/K*K+K-K
+20 POKE 23728,1
+30 LET k=0
+40 LET k=k+1
+50 LET a=k/k*k+k-k
+60 IF k<1000 THEN GO TO 40
+70 POKE 23728,2
+80 PRINT k;" ";a

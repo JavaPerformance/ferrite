@@ -1,0 +1,38 @@
+# Rooms: Kit 4's demo, a flick-screen platformer in C on the Game Kit's
+# maps and rooms (map), platform physics (plat) and resources in banks
+# (bank, bankres).
+# Design: README.md. The world, its tiles and sprites: gfx/rooms.zxa (the
+# graphics studio's map editor), built into gen/ by ferrite_games::rooms
+# (and by the studio's save).
+name     = "rooms"
+title    = "Rooms"
+author   = "Ferrite"
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]
+best     = "128k"
+source   = "main.c"
+sources  = ["mirror.asm", "cold.asm"]   # cold.asm: the front end (Kit 5)
+formats  = ["tap"]
+border   = 0
+paper    = 0
+ink      = 7
+
+[compile]
+opt = "speed"
+org = 0x7600
+heap = 0
+
+[kit]
+path    = "../kit"
+modules = ["core", "screen", "bg", "sprites", "input", "util", "frame", "sprites2", "bank", "bankres", "map", "plat", "input2", "replay", "hiscore", "scene", "ui", "save", "front"]
+glyphs  = 0xF800
+spr_slots = 8
+hs_bytes = 1                # the hi-scores: the sparks taken (2 digits)
+
+# The 128K-only rooms, ZX0-packed in RAM bank 1 (gen/world-bank1.bin:
+# the map export's bank image); a 48K loads the block into ROM, i.e.
+# not at all, and plays the 12 rooms in main memory.
+[[block]]
+file = "gen/world-bank1.bin"
+bank = 1

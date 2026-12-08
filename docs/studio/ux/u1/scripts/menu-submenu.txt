@@ -1,0 +1,23 @@
+# Play mode: a submenu opened by hover, an item picked in it; the menu
+# stays until then, the game gets no mouse input, the bar goes after.
+wait 120
+hover 300,10
+wait 2
+click "Machine"
+wait 3
+hover "Speed"
+wait 10
+expect text "200%"
+hover "200%"
+wait 10
+expect text "Reset"
+expect text "200%"
+expect mouse-blocked
+shot menu-submenu window half
+click "200%"
+wait 3
+expect action Speed(Double)
+expect no-text "200%"
+wait 40
+expect no-text "Machine"
+expect mouse-free

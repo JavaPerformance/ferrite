@@ -1,0 +1,22 @@
+[package]
+name = "zx-playtest"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The robot playtester (docs/studio/S5.md): plays a game many times with seeded input policies and reports overruns, stack depth, writes into code, beam races, clash, unreached rooms and crashes, each with a .fzr replay"
+
+[dependencies]
+zx = { path = "../zx" }
+# Replays of every finding (.fzr), who wrote a byte.
+zx-history = { path = "../zx-history" }
+# The sweep's run loop (Recorder), random bot and outcome classifier.
+zx-sweep = { path = "../zx-sweep" }
+# K4 maps: rooms, exits and reachability for "unreached rooms".
+zx-assets = { path = "../zx-assets" }
+# findings.json.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# The planted-bug fixtures are assembled in the tests.
+z80-asm = { path = "../z80-asm" }

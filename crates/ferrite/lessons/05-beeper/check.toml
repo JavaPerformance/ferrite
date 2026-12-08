@@ -1,0 +1,8 @@
+# Lesson 5's check: the program run for three seconds, listening.
+
+[[run]]
+name = "a beep when scoring"
+frames = 150
+expect_sound = "beeper"
+expect_text = "SCORE"
+hint = "Add  BEEP 0.05, 24  inside SUB scored (before END SUB)."

@@ -1,0 +1,8 @@
+[package]
+name = "zx-romfp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The ZX Spectrum ROM's 5-byte floating point, bit-exact (split out of zx-basic; no LLVM)"
+
+[dependencies]

@@ -1,0 +1,10 @@
+[package]
+name = "z80"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Cycle-exact Zilog Z80 CPU core (bus-owns-the-clock design)"
+
+[dependencies]
+
+[dev-dependencies]

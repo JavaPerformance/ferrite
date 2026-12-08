@@ -1,0 +1,22 @@
+format 2
+# U5.6 demo: a title screen as vector drawing commands (the vector
+# studio's 2D pictures; vp_draw in games/kit/vecpic.asm draws them).
+vector castle picture
+~ ink 6 paper 1 bright 1
+~ # the hills behind the tower and the castle
+~ line 0 130 40 110 70 120
+~ line 86 125 96 128
+~ line 168 120 210 100 255 115
+~ # the castle, its door and battlements
+~ poly 96 150 96 80 112 80 112 92 124 92 124 80 140 80 140 92 152 92 152 80 168 80 168 150
+~ poly 120 150 120 122 132 112 144 122 144 150
+~ fill 104 100
+~ # the tower and its roof
+~ poly 70 150 70 60 86 60 86 150
+~ line 66 60 78 40 90 60
+~ fill 78 100
+~ # the moon
+~ poly 210 30 220 26 228 34 226 46 216 50 222 40 220 32
+~ fill 224 38
+~ text 64 168 "THE SALT CASTLE"
+~ text 72 180 "PRESS ANY KEY"

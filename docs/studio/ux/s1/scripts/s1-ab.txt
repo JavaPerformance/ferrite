@@ -1,0 +1,27 @@
+# S1: A/B compare on a program with no Game Kit (slowloop, run-s1.sh):
+# the game loop found (its HALT, the updates timed there), the session
+# replayed with the profiler and pinned as the baseline, then the same
+# inputs on build B (one more routine called each update): "No, it made
+# it slower", the cadence histograms A over B, the routine that changed.
+wait 100
+tab stats
+wait 10
+# A taller bottom dock.
+drag 960,778 960,120 20
+wait 10
+click "Investigate"
+wait 5
+click "Find the game loop"
+wait 20
+expect text "% confidence"
+wait 300
+click "Profile the session"
+wait 10
+expect text "\"the session\""
+click "Pin as baseline"
+wait 5
+click "Compare with the current build"
+wait 10
+expect text "No, it made it slower"
+expect text "extra"
+shot s1-01-ab-compare dock:bottom

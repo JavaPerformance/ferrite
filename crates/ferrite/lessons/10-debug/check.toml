@@ -1,0 +1,17 @@
+# Lesson 10's checks: addPoints called with a score near 255.
+
+[[test]]
+name = "250 + 10 is 260"
+function = "addPoints"
+args = [10]
+memory = [{ address = "_score", value = 250, size = 2 }]
+expect_memory = [{ address = "_score", value = 260, size = 2 }]
+hint = "score is a byte (UByte, 0 to 255), so 250 + 10 wraps round to 4: declare it  DIM score AS UInteger"
+
+[[test]]
+name = "small scores still add up"
+function = "addPoints"
+args = [10]
+memory = [{ address = "_score", value = 30, size = 2 }]
+expect_memory = [{ address = "_score", value = 40 }]
+hint = "addPoints should add points to score:  score = score + points"

@@ -1,0 +1,14 @@
+10 REM BM6: BM5 with DIM M(5) and an empty inner FOR loop of 1 to 5
+20 POKE 23728,1
+15 DIM m(5)
+30 LET k=0
+40 LET k=k+1
+50 LET a=k/2*3+4-5
+60 GO SUB 900
+62 FOR l=1 TO 5
+64 NEXT l
+70 IF k<1000 THEN GO TO 40
+80 POKE 23728,2
+90 PRINT k;" ";a;" ";l
+100 STOP
+900 RETURN

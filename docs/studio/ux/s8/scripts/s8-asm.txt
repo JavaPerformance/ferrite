@@ -1,0 +1,23 @@
+# S8: "Why did it crash?" on bar (run-s8.sh), assembly: draw_bar keeps
+# its screen pointer with PUSH HL and never pops it, so three seconds in
+# its RET jumps into the screen. The detector notices after the frame
+# and the banner asks; the walk-back answers from the session history
+# with no model: the RET, the PUSH that left its value there, the line.
+wait-until "Why did it crash?" 1500
+wait 10
+expect text "Dismiss"
+shot s8-01-crash-banner window
+click "Why did it crash?"
+wait 10
+expect text "push hl"
+expect text "Evidence"
+shot s8-02-why-did-it-crash window
+# The line's link: the Editor at main.asm:22.
+click "main.asm:22  push hl" 1
+wait 20
+expect text "draw_bar"
+shot s8-04-the-line-in-the-editor window
+# The last instructions before the crash, opened.
+click "The last"
+wait 30
+shot s8-03-the-last-instructions window

@@ -1,0 +1,15 @@
+# Lesson 7's checks: the program run for a second, then the colours of
+# the bird's row looked at.
+
+[[run]]
+name = "the sky stays blue around the bird"
+frames = 50
+expect_attrs = [{ col = 0, row = 5, w = 32, h = 1, value = 0x08, mask = 0x38 }]
+hint = "Print the bird with PAPER 1 (the sky's blue) instead of PAPER 0."
+
+[[run]]
+name = "all the sky stays blue while it flies"
+frames = 50
+expect_attrs = [{ col = 0, row = 0, w = 32, h = 12, value = 0x08, mask = 0x38 }]
+expect_changes = "x"
+hint = "Every cell of rows 0 to 11 should keep PAPER 1: print the bird and the space behind it with PAPER 1, and keep it moving (x = x + 1)."

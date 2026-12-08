@@ -1,0 +1,25 @@
+two
+one2
+two2
+one
+two
+three
+one3
+two3
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 1982 Sinclair Research Ltd
+border 7

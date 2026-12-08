@@ -1,0 +1,14 @@
+# The Library's catalogue source before the catalogue is downloaded: the
+# catalogue row says "Get the catalogue", the banner offers the download
+# (27 MB, from ZXDB on GitHub; only on a click). Nothing is downloaded.
+# Run with an isolated HOME/XDG and an empty --library-cache.
+wait 30
+tab library
+wait 60
+# Make the bottom dock tall: drag its top edge up.
+drag 900,647 900,60 30
+wait 30
+click "📚 Catalogue"
+wait 60
+expect text "Download the catalogue"
+shot library-zxdb-01-before-catalogue dock:bottom

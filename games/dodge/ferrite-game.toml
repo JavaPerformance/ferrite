@@ -1,0 +1,14 @@
+# Dodge: a small game in Boriel ZX BASIC, compiled by zxc (milestone M2).
+name     = "dodge"
+title    = "Dodge (BASIC)"
+author   = "Ferrite"
+year     = 2026
+model    = "48k"
+source   = "main.bas"
+formats  = ["tap"]
+border   = 0
+paper    = 0
+ink      = 7
+
+[compile]
+opt = "balanced"

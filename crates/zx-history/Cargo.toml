@@ -1,0 +1,14 @@
+[package]
+name = "zx-history"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Whole-session time travel for Ferrite: input plus keyframes, seek anywhere, reverse execution, who-wrote searches and replay files (docs/studio/S4.md)"
+
+[dependencies]
+zx = { path = "../zx" }
+
+[dev-dependencies]
+z80-asm = { path = "../z80-asm" }
+# Determinism on real programs (tests/games.rs): Glimmerwood and the Kit demos.
+ferrite-games = { path = "../ferrite-games" }

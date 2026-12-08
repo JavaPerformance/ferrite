@@ -1,0 +1,24 @@
+# The Library on a local ZXDB catalogue: its date and size, a search
+# ("horace") answered locally, then a title's details with its files.
+# Run with an isolated HOME/XDG, offline, and a --library-cache seeded
+# with `cargo run -p zx-library --example zxdb_index -- ZIP CACHE`
+# (no download).
+wait 30
+tab library
+wait 60
+# Make the bottom dock tall: drag its top edge up.
+drag 900,647 900,60 30
+wait 30
+click "📚 Catalogue"
+wait-until "ZXDB of" 600
+click "Search titles"
+type "horace"
+key Enter
+wait-until "Horace Goes Skiing" 600
+wait 30
+shot library-zxdb-02-search-results dock:bottom
+click "Horace Goes Skiing"
+wait-until "Availability" 600
+wait 30
+expect text "HoraceGoesSkiing.tzx.zip"
+shot library-zxdb-03-details-files dock:bottom

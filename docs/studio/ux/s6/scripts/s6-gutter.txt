@@ -1,0 +1,33 @@
+# S6: the Editor's bytes column (the toolbar's ▦ Bytes, without the
+# T-states) on Saltglass's main.c after a build (run-s6.sh): each line's
+# bytes; hover a function's first line for its total, the file's is in
+# the column's header. The Editor is in the bottom dock, made taller.
+wait 30
+tab project
+wait 20
+click "📝 main.c"
+wait 10
+wait-until "✔ no problems" 3000
+rclick "Editor"
+wait 5
+click "Move to the bottom dock"
+wait 20
+drag 960,779 960,300 20
+wait 10
+click "▦ Bytes"
+wait 5
+tab project
+wait 5
+click "🔨 Build"
+wait 200
+tab assembler
+wait 10
+key Ctrl+G
+type "568"
+key Enter
+wait 30
+shot s6-08-gutter-bytes dock:bottom
+# move_enemies' first line: the function's total in the cell's tooltip.
+hover 457,905
+wait 40
+shot s6-09-gutter-function-total dock:bottom

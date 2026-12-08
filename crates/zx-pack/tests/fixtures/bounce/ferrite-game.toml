@@ -1,0 +1,24 @@
+# zx-pack sample game: a ball bouncing over a colour floor.
+name     = "bounce"
+title    = "Bounce"
+author   = "Ferrite zx-pack"
+year     = 2026
+model    = "48k"
+source   = "game.asm"
+screen   = "loading.scr"
+formats  = ["tap", "tzx"]
+turbo    = "3x"         # the .tzx loads its code at three times ROM speed
+stripes  = true
+compress = true
+border   = 0
+paper    = 0
+ink      = 7
+
+[[block]]
+at   = "start"          # the assembled code
+name = "bounce"
+
+[[block]]
+file = "level.bin"      # a level map, compressed, at $C000
+addr = 0xC000
+name = "level"

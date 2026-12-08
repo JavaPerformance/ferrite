@@ -1,0 +1,17 @@
+# A flick-screen platformer: K4's Rooms (games/rooms) as a template. The
+# Kit's maps and rooms (map), platform physics (plat) and resources in
+# 128K banks (bank, bankres); the world is gfx/world.zxa (the graphics
+# studio's map editor), the sprites gfx/sprites.anim.
+title   = "Flick-screen platformer"
+summary = "Rooms you walk, jump and climb through, one screen at a time: the Kit's maps, rooms and platform physics (variable jump, ladders, moving platforms), 24 rooms on the 128K and 12 on the 48K, and Kit 5's front end (title, menu, hi-scores, attract replay, saving), as in Rooms."
+order   = 25
+kit     = true
+
+[assets]
+glyphs = true
+anim   = "gfx/sprites.anim"
+map    = "gfx/world.zxa"            # gen/world.asm and the bank image, as the map editor's save writes them
+
+[notes]
+c     = "C on the Kit's map, plat and bank modules, Rooms' code (games/rooms); cold.asm holds the front end."
+basic = "Compiled BASIC: the same game and front end; the front end's record (rooms_game) is in cold.asm, naming the BASIC SUBs."

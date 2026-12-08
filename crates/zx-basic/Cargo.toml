@@ -1,0 +1,12 @@
+[package]
+name = "zx-basic"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Sinclair BASIC to native code compiler (LLVM), running against a ZX Spectrum's screen"
+
+[dependencies]
+zx = { path = "../zx" }
+# The ROM's 5-byte floating point (re-exported as `zx_basic::romfp`).
+zx-romfp = { path = "../zx-romfp" }
+inkwell = { version = "0.11", features = ["llvm22-1"] }

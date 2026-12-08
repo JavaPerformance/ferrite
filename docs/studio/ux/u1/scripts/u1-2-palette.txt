@@ -1,0 +1,9 @@
+# U1-2: the command palette (Alt+P anywhere, Ctrl+Shift+P in a tool):
+# every menu item, tab and command by name. Run with
+# --open-window command-palette (or press Alt+P in the script).
+wait 30
+expect text "⏶⏷ choose · Enter runs · Esc closes"
+type "mem"
+wait 5
+expect text "🔍 Memory graphics (tab)"
+shot u1-2-palette

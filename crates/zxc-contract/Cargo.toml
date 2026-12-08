@@ -1,0 +1,10 @@
+[package]
+name = "zxc-contract"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite compilers: machine-readable ;@ routine contracts (parser, register model, static checker)"
+
+[dependencies]
+# The checker follows assembled code through the Z80 disassembler.
+z80 = { path = "../z80" }

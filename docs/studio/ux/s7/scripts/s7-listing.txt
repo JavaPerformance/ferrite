@@ -1,0 +1,7 @@
+# S7: the labelled listing, at the line where Glimmerwood loses a life:
+# the user's name (lose_life) and comment come from the side file and
+# survived the re-analysis; idiom comments on the right.
+wait 20
+expect text "lose_life"
+expect text "Save note"
+shot s7-02-listing window

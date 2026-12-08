@@ -1,0 +1,267 @@
+{
+ "_index": "zxinfo-20261101-195238",
+ "_id": "0000507",
+ "_version": 1,
+ "_seq_no": 9262,
+ "_primary_term": 3,
+ "found": true,
+ "_source": {
+  "contentType": "SOFTWARE",
+  "zxinfoVersion": "1.0.243",
+  "title": "Benny Hill's Madcap Chase!",
+  "alsoKnownAs": null,
+  "originalYearOfRelease": 1986,
+  "originalMonthOfRelease": null,
+  "originalDayOfRelease": null,
+  "machineType": "ZX-Spectrum 48K",
+  "numberOfPlayers": 1,
+  "multiplayerMode": null,
+  "multiplayerType": null,
+  "xrated": 0,
+  "genre": "Arcade Game: Action",
+  "genreType": "Arcade Game",
+  "genreSubType": "Action",
+  "isbn": null,
+  "language": "English",
+  "originalPublication": "DK'Tronics Ltd",
+  "originalPrice": {
+   "amount": "6.95",
+   "currency": "£",
+   "prefix": 1
+  },
+  "availability": "Available",
+  "score": {
+   "score": 7.83,
+   "votes": 54
+  },
+  "controls": [
+   {
+    "control": "Cursor"
+   },
+   {
+    "control": "Interface 2 (right)"
+   },
+   {
+    "control": "Kempston Joystick"
+   },
+   {
+    "control": "Redefineable keys"
+   }
+  ],
+  "remarks": null,
+  "hardwareBlurb": null,
+  "knownErrors": null,
+  "publishers": [
+   {
+    "publisherSeq": 1,
+    "name": "DK'Tronics Ltd",
+    "country": "UK",
+    "labelType": "Company: Publisher/Manager",
+    "notes": []
+   }
+  ],
+  "authors": [
+   {
+    "type": "Creator",
+    "authorSeq": 1,
+    "name": "Don Priestley",
+    "country": "UK",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": []
+   },
+   {
+    "type": "Creator",
+    "authorSeq": 2,
+    "name": "Steve Jerrard",
+    "country": "UK",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": []
+   }
+  ],
+  "releases": [
+   {
+    "releaseSeq": 0,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "DK'Tronics Ltd",
+      "country": "UK",
+      "labelType": "Company: Publisher/Manager"
+     }
+    ],
+    "releaseTitles": [],
+    "yearOfRelease": 1986,
+    "releasePrice": {
+     "amount": "6.95",
+     "currency": "£",
+     "prefix": 1
+    },
+    "code": null,
+    "barcode": null,
+    "dl": null,
+    "files": [
+     {
+      "path": "/pub/sinclair/games/b/BennyHillsMadcapChase.tap.zip",
+      "size": 28366,
+      "type": "Tape image",
+      "format": "Tape (TAP)",
+      "origin": null,
+      "comments": null,
+      "encodingScheme": "Undetermined"
+     },
+     {
+      "path": "/pub/sinclair/games/b/BennyHillsMadcapChase.tzx.zip",
+      "size": 70049,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Original release (O)",
+      "comments": null,
+      "encodingScheme": "Unspecified custom loader"
+     }
+    ]
+   }
+  ],
+  "copyright": [],
+  "features": [
+   {
+    "name": "AY Sound"
+   }
+  ],
+  "featuresZX81": [],
+  "competition": [],
+  "themedGroup": [],
+  "unsortedGroup": [],
+  "demoParty": [],
+  "graphicalView": [
+   {
+    "name": "Side-view 2D Graphics"
+   }
+  ],
+  "programmingLanguage": [],
+  "screenMovement": [],
+  "sport": [],
+  "otherSystems": [],
+  "licensed": [
+   {
+    "name": "Thames Television",
+    "country": "UK",
+    "type": "TV show",
+    "originalName": "The Benny Hill Show"
+   }
+  ],
+  "compilationContents": [],
+  "authoring": [],
+  "editorOf": [],
+  "editBy": [],
+  "requiresHardware": [],
+  "requiredByHardware": [],
+  "addOnDependsOn": [],
+  "addOnAvailable": [],
+  "runsWith": [],
+  "requiredToRun": [],
+  "derivedFrom": [],
+  "originOf": [],
+  "bundledWith": [],
+  "bundleContent": [],
+  "duplicateOf": [],
+  "duplicatedBy": [],
+  "inBook": [],
+  "bookContents": [],
+  "additionalDownloads": [
+   {
+    "path": "/zxdb/sinclair/entries/0000507/BennyHillsMadcapChase.jpg",
+    "size": 219621,
+    "type": "Inlay - Front",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0000507/BennyHillsMadcapChase_Back.jpg",
+    "size": 247443,
+    "type": "Inlay - Back",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/screens/load/b/scr/BennyHillsMadcapChase.scr",
+    "size": 6912,
+    "type": "Loading screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/screens/in-game/b/BennyHillsMadcapChase.gif",
+    "size": 4243,
+    "type": "Running screen",
+    "format": "Picture (GIF)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-info/b/BennyHillsMadcapChase.txt",
+    "size": 3059,
+    "type": "Instructions",
+    "format": "Document (TXT)",
+    "language": "English"
+   },
+   {
+    "path": "/pub/sinclair/games-info/b/BennyHillsMadcapChase.html.zip",
+    "size": 41886,
+    "type": "Instructions",
+    "format": "Webpage (HTML)",
+    "language": "English"
+   },
+   {
+    "path": "/pub/sinclair/games-maps/b/BennyHillsMadcapChase.gif",
+    "size": 48521,
+    "type": "Game map",
+    "format": "Picture (GIF)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/pokes/b/Benny Hill's Madcap Chase! (1985)(DK'Tronics).pok",
+    "size": 33,
+    "type": "POK pokes file",
+    "format": "Pokes (POK)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0000507/BennyHillsMadcapChase_Media.jpg",
+    "size": 101779,
+    "type": "Media scan",
+    "format": "Picture (JPG)",
+    "language": null
+   }
+  ],
+  "screens": [
+   {
+    "entry_id": 507,
+    "release_seq": "0",
+    "filename": "BennyHillsMadcapChase-load.png",
+    "url": "/zxscreens/0000507/BennyHillsMadcapChase-load.png",
+    "scrUrl": "/pub/sinclair/screens/load/b/scr/BennyHillsMadcapChase.scr",
+    "size": 4651,
+    "type": "Loading screen",
+    "format": "Picture",
+    "title": ""
+   },
+   {
+    "entry_id": 507,
+    "release_seq": 0,
+    "filename": "BennyHillsMadcapChase.gif",
+    "url": "/pub/sinclair/screens/in-game/b/BennyHillsMadcapChase.gif",
+    "size": 4243,
+    "type": "Running screen",
+    "format": "Picture (GIF)",
+    "title": null
+   }
+  ]
+ }
+}

@@ -1,0 +1,46 @@
+# Folders and the catalogue (both local, offline): folder results, a
+# folder title's details, no results with near matches, the keyboard's
+# focused card, catalogue results and a catalogue title's details.
+wait 30
+tab library
+wait 120
+click "Search titles"
+type "dizzy"
+wait 90
+shot library-w@W@-02-folder-results dock:bottom
+# The keyboard: Enter leaves the search for the results, arrows move the
+# focused card (the pointer is away from the pane).
+key Enter
+wait 5
+key Right
+key Right
+mouse move 5 5
+wait 20
+shot library-w@W@-03-keyboard-focus dock:bottom
+key Space
+wait 120
+shot library-w@W@-04-folder-details dock:bottom
+key Escape
+wait 10
+click "dizzy"
+key End
+type " magik"
+wait 30
+expect text "No matches"
+shot library-w@W@-05-no-results dock:bottom
+key Escape
+wait 10
+#narrow click "☰ Sources"
+#narrow wait 10
+click "📚 Catalogue"
+wait-until "Catalogue of" 600
+click "Search titles"
+type "horace"
+key Enter
+wait-until "Horace Goes Skiing" 600
+wait 60
+shot library-w@W@-06-catalogue-results dock:bottom
+click "Horace Goes Skiing"
+wait-until "Availability" 600
+wait 60
+shot library-w@W@-09-catalogue-details dock:bottom

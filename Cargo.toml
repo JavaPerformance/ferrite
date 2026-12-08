@@ -1,0 +1,61 @@
+# Ferrite: a ZX Spectrum emulator in Rust with a Vulkan frontend.
+#
+# The emulation crates (CPU, machine, sound, tape, disk, assembler) form this
+# workspace and have no platform dependencies. z80-jit and zx-basic use LLVM
+# and are only built when asked for (-p, or --workspace). The desktop application `crates/ferrite` is its own
+# workspace (it pulls in winit/ash/cpal/egui) and depends on `zx` by path.
+[workspace]
+resolver = "3"
+members = [
+    "crates/z80", "crates/zx", "crates/zx-sound", "crates/zx-tape", "crates/zx-fdc", "crates/z80-asm",
+    "crates/zx-divmmc", "crates/zx-beta", "crates/zx-peripherals", "crates/zx-netplay",
+    "crates/zx-pack", "crates/zx-gfx", "crates/zx-music", "crates/zx-unit", "crates/ferrite-games",
+    # The graphics studio's asset model (docs/studio/U5.md).
+    "crates/zx-assets",
+    # Whole-session time travel (docs/studio/S4.md).
+    "crates/zx-history",
+    # Why did it crash? The crash walk-back (docs/studio/S8.md).
+    "crates/zx-crash",
+    # The compilers (docs/compilers/DESIGN.md): pure Rust, built by default.
+    "crates/zx-romfp", "crates/zxc", "crates/zxc-ir", "crates/zxc-z80", "crates/zxc-c", "crates/zxc-rt",
+    "crates/zxc-contract", "crates/zxc-debug", "crates/zxc-basic", "crates/zxdb",
+    # The studio's language service (docs/studio/UPLAN.md, U7.3): no UI.
+    "crates/zx-lang",
+    # The language service over LSP for other editors (UPLAN.md, U7.5).
+    "crates/zx-lang-lsp",
+    # The compatibility sweep (docs/compat/SWEEP.md): not built by default.
+    "crates/zx-sweep",
+    # The robot playtester (docs/studio/S5.md): not built by default.
+    "crates/zx-playtest",
+    # Play it and tell me: the play report (docs/studio/S8.md): not built by default.
+    "crates/zx-playreport",
+    # Learning from the masters: studies of a game (docs/studio/S7.md): not built by default.
+    "crates/zx-study",
+    # The game library talks to the network (ZXInfo API): not built by default.
+    "crates/zx-library",
+    # The AI game designer (MCP server + Claude API client): not built by default.
+    "crates/ferrite-ai",
+    # Need LLVM 22 installed (see .cargo/config.toml): not built by default.
+    "crates/z80-jit", "crates/zx-basic",
+]
+default-members = [
+    "crates/z80", "crates/zx", "crates/zx-sound", "crates/zx-tape", "crates/zx-fdc", "crates/z80-asm",
+    "crates/zx-divmmc", "crates/zx-beta", "crates/zx-peripherals", "crates/zx-netplay",
+    "crates/zx-pack", "crates/zx-gfx", "crates/zx-music", "crates/zx-unit", "crates/zx-assets",
+    "crates/zx-history", "crates/zx-crash",
+    # The compilers (docs/compilers/DESIGN.md): pure Rust, built by default.
+    "crates/zx-romfp", "crates/zxc", "crates/zxc-ir", "crates/zxc-z80", "crates/zxc-c", "crates/zxc-rt",
+    "crates/zxc-contract", "crates/zxc-debug", "crates/zxc-basic", "crates/zxdb",
+]
+exclude = ["crates/ferrite"]
+
+# The emulator must run full speed in debug builds too.
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+debug = "line-tables-only"

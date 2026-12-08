@@ -1,0 +1,27 @@
+[package]
+name = "ferrite-esp32"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite ZX Spectrum on the LilyGO T-Display-S3 AMOLED (ESP-IDF, std)"
+
+[lib]
+crate-type = ["staticlib"]
+path = "src/lib.rs"
+
+[dependencies]
+zx = { path = "../../../crates/zx" }
+
+# Its own workspace (it lives inside the ferrite tree but is not a member).
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = "line-tables-only"
+
+[profile.dev]
+opt-level = 3
+panic = "abort"

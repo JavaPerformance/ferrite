@@ -1,0 +1,8 @@
+# U1-7: the designer's file change as a diff with its size; Accept,
+# Reject, Allow edits for this chat. Run with --open-window
+# designer-approval (a fake conversation: no model is called).
+wait 60
+expect text "+ BAT_SPEED equ 3"
+expect text "main.asm: 17 lines, now 19 (+4 −2)"
+expect text "Allow edits for this chat"
+shot u1-7-approval dock:right

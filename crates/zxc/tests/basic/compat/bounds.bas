@@ -1,0 +1,3 @@
+' LBOUND and UBOUND.
+DIM a(2 TO 7) AS UByte
+PRINT LBOUND(a, 1); " "; UBOUND(a, 1)

@@ -1,0 +1,291 @@
+# U5.3's demo (made by make-demo.py): original art.
+format 2
+target 48k
+
+image moth_0 16 16 hot 8 8 box -6 -6 12 12 shifts 8 outline
+|                |
+|#    #    #    #|
+|###   #  #   ###|
+| #.## #### ##.# |
+| #...#.##.#...# |
+| ##..........## |
+|   #........#   |
+|    #......#    |
+|     #....#     |
+|      #..#      |
+|      #..#      |
+|      #..#      |
+|      ####      |
+|                |
+|                |
+|                |
+image moth_1 16 16 hot 8 8 box -6 -6 12 12 shifts 8 outline
+|                |
+|     #    #     |
+|      #  #      |
+|      ####      |
+|   ###.##.###   |
+|###..........###|
+|#..............#|
+| #............# |
+| #............# |
+| #####....##### |
+|      #..#      |
+|      #..#      |
+|      ####      |
+|                |
+|                |
+|                |
+image moth_2 16 16 hot 8 8 box -6 -6 12 12 shifts 8 outline
+|                |
+|     #    #     |
+|      #  #      |
+|      ####      |
+|      ####      |
+|     #....#     |
+|    #......#    |
+|   #........#   |
+|  #..........#  |
+| #............# |
+|#....#....#....#|
+|#...# #..# #...#|
+| #.#  ####  #.# |
+| ##          ## |
+| #            # |
+|                |
+image moth_3 16 16 hot 8 8 box -6 -6 12 12 shifts 8 outline
+|                |
+|     #    #     |
+|      #  #      |
+|      ####      |
+|   ###.##.###   |
+|###..........###|
+|#..............#|
+| #............# |
+| #............# |
+| #####....##### |
+|      #..#      |
+|      #..#      |
+|      ####      |
+|                |
+|                |
+|                |
+image kid_0 16 16 hot 8 15 box -5 -15 10 15 shifts 8 outline
+|      ####      |
+|     #....#     |
+|     #.#.##     |
+|     #....#     |
+|      ####      |
+|    ########    |
+|   #........#   |
+|   #.#....#.#   |
+|   ##......##   |
+|    #......#    |
+|     ######     |
+|     #.##.#     |
+|     #.##.#     |
+|     #.##.#     |
+|    ##.##.##    |
+|    ###  ###    |
+image kid_1 16 16 hot 8 15 box -5 -15 10 15 shifts 8 outline
+|      ####      |
+|     #....#     |
+|     #.#.##     |
+|     #....#     |
+|      ####      |
+|    ########    |
+|   #........#   |
+|   #.#....#.#   |
+|   ##......##   |
+|    #......#    |
+|     ######     |
+|    #.#  #.#    |
+|   #.#    #.#   |
+|   #.#    #.#   |
+|  ##.#    #.##  |
+|  ###      ###  |
+image kid_2 16 16 hot 8 15 box -5 -15 10 15 shifts 8 outline
+|      ####      |
+|     #....#     |
+|     #.#.##     |
+|     #....#     |
+|      ####      |
+|    ########    |
+|   #........#   |
+|   #.#....#.#   |
+|   ##......##   |
+|    #......#    |
+|     ######     |
+|     #.##.#     |
+|      #..#      |
+|      #..#      |
+|     ##..##     |
+|     ######     |
+image kid_3 16 16 hot 8 15 box -5 -15 10 15 shifts 8 outline
+|      ####      |
+|     #....#     |
+|     #.#.##     |
+|     #....#     |
+|      ####      |
+|    ########    |
+|   #........#   |
+|   #.#....#.#   |
+|   ##......##   |
+|    #......#    |
+|     ######     |
+|    #.#  #.#    |
+|    #.#  #.#    |
+|   #.#    #.#   |
+|  ##.#    #.##  |
+|  ###      ###  |
+image kid_4 16 16 hot 8 15 box -5 -15 10 15 shifts 8 outline
+|                |
+|      ####      |
+|     #....#     |
+|     #.#.##     |
+|     #....#     |
+|    ##########  |
+|   #........#   |
+|   #.#....#.#   |
+|   ##......##   |
+|    #......#    |
+|     ######     |
+|      #..#      |
+|      #..#      |
+|     ##..##     |
+|     ######     |
+|                |
+
+anim moth_fly fps 50
+show moth_0 3
+show moth_1 3
+show moth_2 3
+show moth_1 3
+loop 0
+track swoop path
+track tint colour
+key 0 13 hold
+key 60 14 hold
+key 120 15 hold
+
+anim kid_idle fps 25
+show kid_0 12
+show kid_2 12
+loop 0
+track breathe y
+key 0 0 inout
+key 12 -1 inout
+key 23 0 hold
+
+anim kid_walk fps 25
+show kid_0 4
+show kid_1 4
+show kid_2 4
+show kid_3 4
+loop 0
+track step x
+key 0 0 linear
+key 15 30 linear
+track bob y
+key 0 0 out
+key 4 -1 in
+key 8 0 out
+key 12 -1 in
+key 15 0 linear
+
+anim kid_jump fps 25
+show kid_4 4
+show kid_2 24
+show kid_4 4
+stop
+track arc y
+key 0 0 out
+key 16 -24 in
+key 31 0 hold
+track drift x
+key 0 0 cubic 42 0 58 100
+key 31 20 hold
+
+anim kid_attack fps 25
+show kid_0 3
+show kid_1 3
+show kid_4 6
+stop
+track lunge x
+key 0 0 cubic 20 0 30 100
+key 6 4 inout
+key 11 0 hold
+
+anim kid_die fps 25
+show kid_4 16
+hide
+track blink visible
+key 0 1 hold
+key 2 0 hold
+key 4 1 hold
+key 6 0 hold
+key 8 1 hold
+key 10 0 hold
+key 12 1 hold
+key 14 0 hold
+track fade colour
+key 0 7 hold
+key 8 2 hold
+
+path swoop
+~ node -12 24 out 70 10
+~ node 96 132 in -40 -20 out 40 20
+~ node 176 112 in 0 40 out 0 -40
+~ node 120 56 in 40 0
+~ speed 0 3
+~ speed 60 2
+~ speed 100 1.25
+~ tolerance 0.2
+~ end home 56
+~ formation 8 spacing 6 mirror type 1
+
+rig bot
+~ size 24 24 origin 12 15
+~ part head 8 8
+~ | ..####..
+~ | .#....#.
+~ | #.#..#.#
+~ | #......#
+~ | #..##..#
+~ | .#....#.
+~ | ..####..
+~ | ...##...
+~ part torso 8 8
+~ | ..####..
+~ | .######.
+~ | ########
+~ | ##.##.##
+~ | ########
+~ | .######.
+~ | .######.
+~ | ..####..
+~ part arm 2 6
+~ | ##
+~ | ##
+~ | ##
+~ | ##
+~ | ##
+~ | ##
+~ part leg 3 6
+~ | ###
+~ | ###
+~ | ###
+~ | ###
+~ | ###
+~ | ####
+~ bone torso torso pivot 4 7 at 0 0
+~ bone head head pivot 4 7 at 0 -7 parent torso
+~ bone arm_l arm pivot 1 0 at -4 -5 parent torso
+~ bone arm_r arm pivot 0 0 at 4 -5 parent torso
+~ bone leg_l leg pivot 1 0 at -2 0 parent torso
+~ bone leg_r leg pivot 1 0 at 2 0 parent torso
+~ pose 0 arm_l 30 arm_r -30 leg_l -25 leg_r 25 head 0
+~ pose 4 arm_l 0 arm_r 0 leg_l 0 leg_r 0 head 5
+~ pose 8 arm_l -30 arm_r 30 leg_l 25 leg_r -25 head 0
+~ pose 12 arm_l 0 arm_r 0 leg_l 0 leg_r 0 head -5
+~ cycle 16

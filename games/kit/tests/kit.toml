@@ -1,0 +1,153 @@
+# Unit tests of the Ferrite Game Kit's routines (core, screen, util).
+#
+# They work in any project built on the kit: new kit projects get a copy
+# in tests/kit.toml. Run them from the Project tab (Tests > Run all), with
+# `ferrite --test-project DIR`, or ask the AI designer (run_tests).
+# Each test starts from the same clean state: the game loaded and stopped
+# at its entry point, the screen cleared, then [setup] below.
+# Scratch buffers live in the screen's bottom third ($5000-$57FF): it
+# exists in every project and nothing else uses it during a test.
+
+[setup]
+call = "kit_init"               # kit variables cleared, scr_hi = $40 (screen 0)
+
+# ---- 128K paging --------------------------------------------------------
+# Port $7FFD = bank_port OR bank_scr, written with interrupts on (they
+# never go off: games/kit/README.md, "Paging and interrupts"). The tests
+# set machine = 1 so the 128K path runs on any model (a 48K ignores the
+# OUT); tests/paging.rs in ferrite-games checks the real port on every
+# 128K model with the frame interrupt arriving at every instruction.
+
+[[test]]
+name = "page_c000: bank 3 keeps the screen bit, interrupts on"
+routine = "page_c000"
+interrupts = true
+memory = [{ address = "machine", value = 1 }, { address = "bank_scr", value = 8 }]
+registers = { A = 3, BC = 0x1234 }
+expect = { BC = 0x1234 }                            # only AF changes
+expect_memory = [{ address = "bank_port", value = 0x13 }, { address = "bank_scr", value = 8 }]
+max_cost = 175
+
+[[test]]
+name = "page_c000: a 48K only keeps the bank in bank_port"
+routine = "page_c000"
+memory = [{ address = "machine", value = 0 }]
+registers = { A = 7 }
+expect_memory = [{ address = "bank_port", value = 0x17 }]
+max_cost = 55
+
+[[test]]
+name = "show_screen: screen 1 keeps the bank, interrupts on"
+routine = "show_screen"
+interrupts = true
+memory = [{ address = "machine", value = 1 }, { address = "bank_port", value = 0x17 }]
+registers = { A = 1 }
+expect_memory = [{ address = "bank_scr", value = 8 }, { address = "bank_port", value = 0x17 }]
+max_cost = 190
+
+[[test]]
+name = "page_out: writes the port once when nothing changes"
+routine = "page_out"
+interrupts = true
+memory = [{ address = "machine", value = 1 }, { address = "bank_port", value = 0x10 }]
+registers = { BC = 0x5678 }
+expect = { BC = 0x5678 }
+max_cost = 126
+
+# ---- screen addresses -------------------------------------------------
+
+[[test]]
+name = "cell_pix: column 5, row 10"
+routine = "cell_pix"
+registers = { B = 5, C = 10 }
+expect = { HL = 0x4845 }        # third 1, pixel line 0, character row 2
+max_cost = 77                   # T-states from the first instruction to the RET (as README.md's table)
+
+[[test]]
+name = "cell_pix: the last cell"
+routine = "cell_pix"
+registers = { B = 31, C = 23 }
+expect = { HL = 0x50FF }
+max_cost = 77
+
+[[test]]
+name = "cell_attr: column 5, row 10"
+routine = "cell_attr"
+registers = { B = 5, C = 10 }
+expect = { HL = 0x5945 }        # $5800 + 10*32 + 5
+max_cost = 88
+
+[[test]]
+name = "print_glyph: K at 3,2, bright white on black"
+routine = "print_glyph"
+registers = { A = "'K'", B = 3, C = 2, E = 0x47 }
+expect = { B = 3, C = 2, E = 0x47 }                 # kept, as the header says
+expect_text = { row = 2, equals = "   K", glyphs = "GLYPHS" }
+expect_screen = { x = 3, y = 2, w = 1, h = 1, attrs = 0x47 }
+max_cost = 386
+
+# ---- maths ------------------------------------------------------------
+
+[[test]]
+name = "mul8: 7 x 6"
+routine = "mul8"
+registers = { A = 7, E = 6 }
+expect = { HL = 42 }
+
+[[test]]
+name = "mul8: 255 x 255"
+routine = "mul8"
+registers = { A = 255, E = 255 }
+expect = { HL = 0xFE01 }
+
+[[test]]
+name = "bcd_add: 000999 + 1 = 001000"
+routine = "bcd_add"
+memory = [{ address = 0x5000, hex = "00 09 99" }, { address = 0x5010, hex = "00 00 01" }]
+registers = { HL = 0x5002, DE = 0x5012, B = 3 }     # the last (least significant) bytes
+expect = { flags = "NC" }
+expect_memory = [{ address = 0x5000, hex = "00 10 00" }]
+
+[[test]]
+name = "bcd_add: 999999 + 1 overflows"
+routine = "bcd_add"
+memory = [{ address = 0x5000, hex = "99 99 99" }, { address = 0x5010, hex = "00 00 01" }]
+registers = { HL = 0x5002, DE = 0x5012, B = 3 }
+expect = { flags = "C" }
+expect_memory = [{ address = 0x5000, hex = "00 00 00" }]
+
+[[test]]
+name = "bcd_cmp: 000999 < 001000"
+routine = "bcd_cmp"
+memory = [{ address = 0x5000, hex = "00 09 99" }, { address = 0x5010, hex = "00 10 00" }]
+registers = { HL = 0x5000, DE = 0x5010, B = 3 }
+expect = { flags = "C NZ" }
+
+[[test]]
+name = "bcd_cmp: equal"
+routine = "bcd_cmp"
+memory = [{ address = 0x5000, hex = "12 34 56" }, { address = 0x5010, hex = "12 34 56" }]
+registers = { HL = 0x5000, DE = 0x5010, B = 3 }
+expect = { flags = "Z" }
+
+# ---- random numbers and memory ----------------------------------------
+
+[[test]]
+name = "rand: the sequence from seed 1"
+routine = "rand"
+memory = [{ address = "rnd_seed", value = 1, size = 2 }]
+expect = { A = 0x81, HL = 0x8181 }
+expect_memory = [{ address = "rnd_seed", value = 0x8181, size = 2 }]
+max_cost = 102
+
+[[test]]
+name = "srand: seed 0 becomes 1"
+routine = "srand"
+registers = { HL = 0 }
+expect_memory = [{ address = "rnd_seed", value = 1, size = 2 }]
+
+[[test]]
+name = "memset: 16 bytes"
+routine = "memset"
+registers = { HL = 0x5000, BC = 16, A = 0xAA }
+expect_memory = [{ address = 0x5000, hex = "AA AA AA AA AA AA AA AA AA AA AA AA AA AA AA AA 00" }]

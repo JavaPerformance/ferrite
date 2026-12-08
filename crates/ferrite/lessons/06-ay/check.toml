@@ -1,0 +1,15 @@
+# Lesson 6's checks: the program run on a 128K for a second.
+
+[[run]]
+name = "channel A plays"
+model = "128k"
+frames = 50
+expect_sound = "ay"
+hint = "In startNote: ay(7, 62) turns tone A on and ay(8, 15) gives it a volume."
+
+[[run]]
+name = "the pitch is an A"
+model = "128k"
+frames = 50
+expect_ay = [{ reg = 0, value = 254 }, { reg = 1, value = 0 }]
+hint = "Set channel A's period to 254:  ay(0, 254)  and  ay(1, 0)."

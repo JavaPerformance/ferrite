@@ -1,0 +1,19 @@
+[package]
+name = "zx-assets"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The graphics studio's core (U5.0): one asset model, text format, typed undoable operations, proposals, per-machine previews, cost and critique, shared by the egui editors and the AI tools"
+
+[dependencies]
+# Sprites, screens, fonts, tiles, the Sprites 2 frame format (.anim format 1).
+zx-gfx = { path = "../zx-gfx" }
+# ZX0, for the cost bar's packed size.
+zx-pack = { path = "../zx-pack" }
+# The Game Kit's `;@ cost` contracts, for draw costs.
+zxc-contract = { path = "../zxc-contract" }
+
+[dev-dependencies]
+# The per-machine previews are checked against the emulator's own ULA.
+zx = { path = "../zx" }
+z80-asm = { path = "../z80-asm" }

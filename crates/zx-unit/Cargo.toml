@@ -1,0 +1,27 @@
+[package]
+name = "zx-unit"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Z80 unit tests for Ferrite game projects: call one routine on an emulated Spectrum, check registers, flags, memory, screen and T-states"
+
+[dependencies]
+zx = { path = "../zx" }
+z80-asm = { path = "../z80-asm" }
+# Manifests and the tape packaging.
+zx-pack = { path = "../zx-pack" }
+# Builds the project (asm and C, `include` expanded, packaged by zx-pack)
+# through the compilers' driver, like the studio and the AI tools.
+zxc = { path = "../zxc", default-features = false }
+# Screen crops: rendering screen memory and PNG snapshots.
+zx-gfx = { path = "../zx-gfx" }
+# Routine headers: the `;@` contract lines (routines.rs).
+zxc-contract = { path = "../zxc-contract" }
+# Calling compiled functions by name (function.rs): their IR signature and
+# debug info.
+zxc-ir = { path = "../zxc-ir" }
+zxc-debug = { path = "../zxc-debug" }
+# Test files are TOML; registers and memory use the same JSON-shaped
+# vocabulary as the AI designer's call_routine tool.
+toml = "1"
+serde_json = "1"

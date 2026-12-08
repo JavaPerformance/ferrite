@@ -1,0 +1,78 @@
+# Scoreboard references: zxbc 1.19.0 at -O2 / -O3 (zxbc2/, zxbc3/), the 48K ROM's BASIC (rom/)
+# The benchmark suite (crates/zxc/tests/bench.rs): T-states between the
+# two marker writes on the 48K, interrupts off; zxc release builds.
+# program            T-states  code-bytes
+rom/bm1                15097464      0
+rom/bm2                28169518      0
+rom/bm3                69393582      0
+rom/bm4                66475945      0
+rom/bm5                79533528      0
+rom/bm6               185513725      0
+rom/bm7               268230456      0
+rom/bm8                80928976      0
+rom/garc               95278392      0
+rom/gcircle           112366928      0
+rom/gline              15239032      0
+rom/gplot              54154104      0
+zxbc2/bm1                 98010      0
+zxbc2/bm2                 93941      0
+zxbc2/bm3               2366899      0
+zxbc2/bm4               1021397      0
+zxbc2/bm5               1049289      0
+zxbc2/bm6               1636453      0
+zxbc2/bm7               4521088      0
+zxbc2/bm8              77794936      0
+zxbc2/entities         13206152      0
+zxbc2/fib               1026738      0
+zxbc2/floatloop        12145294      0
+zxbc2/garc             72895376      0
+zxbc2/gcircle           7574399      0
+zxbc2/gline             6883376      0
+zxbc2/gplot             2042885      0
+zxbc2/hist              8566538      0
+zxbc2/line             19506932      0
+zxbc2/mandel           22804778      0
+zxbc2/print             2110293      0
+zxbc2/sieve            20754781      0
+zxbc2/sort             24316370      0
+zxbc2/state             3432032      0
+zxbc2/strings           8560597      0
+zxbc2/tilemap          14632335      0
+zxbc3/bm1                 98010      0
+zxbc3/bm2                 77941      0
+zxbc3/bm3               2366899      0
+zxbc3/bm4               1021397      0
+zxbc3/bm5               1049289      0
+zxbc3/bm6               1636453      0
+zxbc3/bm7               4521088      0
+zxbc3/bm8              77794936      0
+zxbc3/entities         13146640      0
+zxbc3/fib               1026738      0
+zxbc3/floatloop        12145294      0
+zxbc3/garc             72895376      0
+zxbc3/gcircle           7574399      0
+zxbc3/gline             6883376      0
+zxbc3/gplot             2042885      0
+zxbc3/hist              8566538      0
+zxbc3/line             18468835      0
+zxbc3/mandel           22751210      0
+zxbc3/print             2110293      0
+zxbc3/sieve            20685193      0
+zxbc3/sort             24316370      0
+zxbc3/state             3382293      0
+zxbc3/strings           8560597      0
+zxbc3/tilemap          14303368      0
+# Published-style figures: seconds at 3.5 MHz between the markers with the
+# ROM's IM 1 interrupt running (T-states / 3 500 000).
+# seconds bm1   rom    4.370  zxbc-O2  0.0280  zxbc-O3  0.0280  zxc  0.0114
+# seconds bm2   rom    8.160  zxbc-O2  0.0268  zxbc-O3  0.0223  zxc  0.0114
+# seconds bm3   rom   19.995  zxbc-O2  0.6763  zxbc-O3  0.6763  zxc  0.3920
+# seconds bm4   rom   19.247  zxbc-O2  0.2918  zxbc-O3  0.2918  zxc  0.0334
+# seconds bm5   rom   23.026  zxbc-O2  0.2998  zxbc-O3  0.2998  zxc  0.0602
+# seconds bm6   rom   53.720  zxbc-O2  0.4676  zxbc-O3  0.4676  zxc  0.0602
+# seconds bm7   rom   77.655  zxbc-O2  1.2918  zxbc-O3  1.2918  zxc  0.0896
+# seconds bm8   rom   23.431  zxbc-O2 22.2269  zxbc-O3 22.2269  zxc 22.2019
+# seconds garc  rom   27.584  zxbc-O2 20.8270  zxbc-O3 20.8270  zxc  6.6043
+# seconds gcircle rom   32.531  zxbc-O2  2.1640  zxbc-O3  2.1640  zxc  1.8018
+# seconds gline rom    4.412  zxbc-O2  1.9668  zxbc-O3  1.9668  zxc  1.1619
+# seconds gplot rom   15.674  zxbc-O2  0.5840  zxbc-O3  0.5840  zxc  0.5033

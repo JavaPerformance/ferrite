@@ -1,0 +1,23 @@
+# U1.3 screenshots: a layout like the user's (left dock: Project and
+# Library; right: the AI designer and the Editor; bottom: build output,
+# debugger and statistics), in the studio.
+[ui.layout]
+mode = "studio"
+
+[ui.layout.left]
+tabs = ["project", "library"]
+active = "project"
+size = 0.0
+expanded = true
+
+[ui.layout.right]
+tabs = ["designer", "assembler"]
+active = "assembler"
+size = 0.0
+expanded = true
+
+[ui.layout.bottom]
+tabs = ["output", "debugger", "stats"]
+active = "output"
+size = 220.0
+expanded = true

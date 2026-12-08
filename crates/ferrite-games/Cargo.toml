@@ -1,0 +1,29 @@
+[package]
+name = "ferrite-games"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Builds and play-tests the Ferrite Game Kit and the showcase game (sources in games/)"
+
+[dependencies]
+z80-asm = { path = "../z80-asm" }
+zx-pack = { path = "../zx-pack" }
+# The project build (asm and C): the compilers' driver.
+zxc = { path = "../zxc", default-features = false }
+zx-gfx = { path = "../zx-gfx" }
+# Swarm's .anim through the graphics studio's reader (U5.0).
+zx-assets = { path = "../zx-assets" }
+zx-music = { path = "../zx-music" }
+zx = { path = "../zx" }
+
+[dev-dependencies]
+zx-tape = { path = "../zx-tape" }
+# The Z80 unit tests in games/*/tests/*.toml (tests/unit.rs).
+zx-unit = { path = "../zx-unit" }
+# The Kit's `;@` routine contracts: parsed and checked against the
+# assembled demo (tests/kit_contracts.rs).
+zxc-contract = { path = "../zxc-contract" }
+# Saltglass's tests: the C code's time by source line, and the robot
+# playtester (tests/saltglass.rs).
+zxc-debug = { path = "../zxc-debug" }
+zx-playtest = { path = "../zx-playtest" }

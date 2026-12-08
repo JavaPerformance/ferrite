@@ -1,0 +1,17 @@
+# Tricks gallery: Kit 2's K9 trick add-ons, one page each (keys 1-7):
+# the 8x2 multicolour band, b2_ beeper music in idle time, AY envelope
+# bass, the Kempston mouse pointer, the ULAplus palette, a TurboSound
+# six-voice tune and digital drums. Every page says what hardware it
+# found and what it fell back to. All music and art are our own.
+name     = "tricks"
+title    = "Ferrite Tricks Gallery"
+author   = "Ferrite"
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k", "plus3", "pentagon"]
+source   = "main.asm"
+formats  = ["tap"]
+border   = 0
+paper    = 0
+ink      = 7
+entry    = "start"

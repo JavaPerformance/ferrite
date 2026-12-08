@@ -1,0 +1,10 @@
+# Crawler: a salt-mining hauler gone feral, a tracked hull with a long
+# sloped glacis and a high cab, taller than the tank's eye. Saltglass's
+# own design.
+name = "crawler"
+shift = 2
+hull = true
+vertices = [
+  [-34, 0, -48], [34, 0, -48], [34, 0, 50], [-34, 0, 50],
+  [-22, 40, -40], [22, 40, -40], [-18, 40, 8], [18, 40, 8],
+]

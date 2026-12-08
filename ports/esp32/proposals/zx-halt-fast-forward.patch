@@ -1,0 +1,80 @@
+diff -ru -x '*.orig' crates.orig/zx/src/bus.rs crates/zx/src/bus.rs
+--- a/crates/zx/src/bus.rs	2026-11-03 13:26:08.404181367 +0100
++++ b/crates/zx/src/bus.rs	2026-11-03 13:26:25.455212823 +0100
+@@ -558,6 +558,35 @@
+         t
+     }
+ 
++    /// /INT as the CPU samples it now (`z80::Bus::int_line` without `&mut`).
++    #[inline]
++    pub fn int_asserted(&self) -> bool {
++        self.t < self.timing.int_len * self.turbo && self.scld & 0x40 == 0
++    }
++
++    /// A halted CPU's NOP M1 cycles at `pc` until the clock reaches `end`, in
++    /// one go: exactly what `fetch` does for each of them (contention, M1
++    /// count), without the instruction loop around it. Returns the number of
++    /// cycles. Only for a bus where no M1 observer is attached (DivMMC,
++    /// Interface 1, Beta 128) and no watchpoint / access tracking is active.
++    pub fn halt_until(&mut self, pc: u16, end: u32) -> u32 {
++        let slot = (pc >> 14) as usize;
++        let mut n = 0;
++        if self.contended[slot] {
++            while self.t < end {
++                let d = self.delay[self.t as usize] as u32;
++                self.t += d + 4;
++                self.contention_t += d;
++                n += 1;
++            }
++        } else if self.t < end {
++            n = (end - self.t).div_ceil(4);
++            self.t += 4 * n;
++        }
++        self.m1 += n;
++        n
++    }
++
+     /// Whether an access to `addr` would be contended, including no-MREQ
+     /// cycles (false on the +2A/+3, where those never are).
+     pub fn internal_contended(&self, addr: u16) -> bool {
+diff -ru -x '*.orig' crates.orig/zx/src/machine.rs crates/zx/src/machine.rs
+--- a/crates/zx/src/machine.rs	2026-11-03 13:26:08.404181367 +0100
++++ b/crates/zx/src/machine.rs	2026-11-03 13:26:25.455617552 +0100
+@@ -331,6 +331,17 @@
+                     self.accelerate_ld_sample();
+                 }
+             }
++            if !debug && !any_bp && self.cpu.halted && self.halt_skippable() {
++                // Halted until the next interrupt, which cannot come before
++                // the frame ends: run the HALT's M1 cycles in one go.
++                let n = self.bus.halt_until(self.cpu.pc, frame_len);
++                let c = &mut self.cpu;
++                c.r = (c.r & 0x80) | (c.r.wrapping_add(n as u8) & 0x7F);
++                c.q = 0;
++                c.ld_a_ir = false;
++                self.instructions += n as u64;
++                continue;
++            }
+             if debug {
+                 if self.debug_step() {
+                     self.mid_frame = true;
+@@ -350,6 +361,19 @@
+         FrameStatus { breakpoint: false, tape_loading: loading }
+     }
+ 
++    /// A halted CPU will only do HALT M1 cycles until the frame ends: no NMI
++    /// or interrupt can be accepted at this boundary (the INT window only
++    /// opens at the start of a frame, and IFF1 cannot change while halted),
++    /// and nothing observes M1 cycles.
++    fn halt_skippable(&self) -> bool {
++        let c = &self.cpu;
++        !c.nmi_pending
++            && !(c.iff1 && !c.ei_pending && self.bus.int_asserted())
++            && self.bus.divmmc.is_none()
++            && self.bus.if1.is_none()
++            && self.bus.beta.is_none()
++    }
++
+     fn debug_active(&self) -> bool {
+         self.bus.access.is_some()
+             || self.bus.watches.any

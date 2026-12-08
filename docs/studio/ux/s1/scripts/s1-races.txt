@@ -1,0 +1,17 @@
+# S1: beam races at their T-states in the frame timeline (Debug > Frame
+# budget): a program that fills the screen by LDIR as the beam draws it
+# (tearing, run-s1.sh); each race is an × in the strip at its T-state.
+# The point picked (--open-window timeline-pick) opens its instruction's
+# source line in the Editor.
+wait 500
+tab budget
+wait 10
+drag 960,778 960,120 20
+wait 200
+expect text "beam race"
+expect text "Open in the Editor"
+shot s1-07-race-marks-in-the-timeline dock:bottom
+click "Open in the Editor"
+wait 20
+expect text "main.asm"
+shot s1-08-timeline-point-in-the-editor window

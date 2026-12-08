@@ -1,0 +1,6 @@
+10 REM BM1: an empty FOR loop, 1000 times
+20 POKE 23728,1
+30 FOR k=1 TO 1000
+40 NEXT k
+50 POKE 23728,2
+60 PRINT k

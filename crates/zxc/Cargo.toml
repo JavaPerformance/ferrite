@@ -1,0 +1,27 @@
+[package]
+name = "zxc"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite compilers: the driver (projects, C/asm builds, .fdbg) and the zxc command-line tool"
+
+[features]
+default = ["run"]
+# `zxc run` and the headless helpers: runs builds on an emulated Spectrum.
+run = ["dep:zx"]
+
+[dependencies]
+zxc-ir = { path = "../zxc-ir" }
+zxc-z80 = { path = "../zxc-z80" }
+zxc-c = { path = "../zxc-c" }
+zxc-basic = { path = "../zxc-basic" }
+zxc-rt = { path = "../zxc-rt" }
+zxc-contract = { path = "../zxc-contract" }
+zxc-debug = { path = "../zxc-debug" }
+z80-asm = { path = "../z80-asm" }
+zx-pack = { path = "../zx-pack" }
+zx = { path = "../zx", optional = true }
+
+[dev-dependencies]
+z80 = { path = "../z80" }
+zx-romfp = { path = "../zx-romfp" }

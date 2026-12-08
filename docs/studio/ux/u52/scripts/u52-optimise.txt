@@ -1,0 +1,18 @@
+# U5.2c: the optimiser on the recorded session: up to three plans with
+# less clash, each with its changes and the worst frame before and after.
+wait 40
+click 243,40
+wait 3
+click "⏫"
+wait 3
+click "🔨 Build"
+wait-until "Built swarm" 900
+click "⏺ Record 60 s"
+wait-until "Replayed" 3000
+click "Optimise"
+wait 3
+click "✨ Minimise clash"
+wait-until "plans scored" 100000
+wait 3
+expect text "✔ Apply plan 1"
+shot u52-optimise window

@@ -1,0 +1,15 @@
+[package]
+name = "zxc-rt"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite compilers: the runtime library (Z80 asm modules with ;@ contracts) and the C headers"
+
+[dependencies]
+zxc-contract = { path = "../zxc-contract" }
+
+[dev-dependencies]
+z80-asm = { path = "../z80-asm" }
+z80 = { path = "../z80" }
+zxc-ir = { path = "../zxc-ir" }
+zx-romfp = { path = "../zx-romfp" }

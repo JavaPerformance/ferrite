@@ -1,0 +1,15 @@
+# U2: the Project tab's Release button. Run with a game project as the
+# file (a Minimal project here): it makes the TAP, TZX, WAV, +3 and TR-DOS
+# disks, the web page, the DivMMC folder and the cassette inlay (the
+# checkboxes under the button), loads each in the emulator and lists the
+# checks.
+wait 30
+expect text "Cassette inlay"
+click "📦 Release"
+# The release runs on a thread: wait for it (frames are quick headless).
+wait-until "checks passed" 200000
+click "Files and checks (11)"
+wait 5
+expect text "README.txt"
+expect text "web/index.html"
+shot u2-release dock:left

@@ -1,0 +1,11 @@
+10 REM BM5: BM4 with a GO SUB to an empty subroutine
+20 POKE 23728,1
+30 LET k=0
+40 LET k=k+1
+50 LET a=k/2*3+4-5
+60 GO SUB 900
+70 IF k<1000 THEN GO TO 40
+80 POKE 23728,2
+90 PRINT k;" ";a
+100 STOP
+900 RETURN

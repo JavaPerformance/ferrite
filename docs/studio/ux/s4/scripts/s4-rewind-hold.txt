@@ -1,0 +1,19 @@
+# S4: hold Rewind (the bound mouse back button) back through 30 s of the
+# session history, in play mode. The timeline shows while rewinding (and
+# for a second after), then hides: play mode stays uncluttered.
+# Past the loading (about 100 s), then 30 s of play.
+wait 6500
+shot s4-01-play-before-rewind window
+expect no-text "/ 0:"
+mouse down back
+wait 3
+wait 250
+shot s4-02-rewinding-10s-back window
+expect text "/ 2:1"
+wait 500
+shot s4-03-rewound-30s-back window
+mouse up back
+wait 3
+wait 120
+shot s4-04-playing-on-bar-hidden window
+expect no-text "/ 0:"

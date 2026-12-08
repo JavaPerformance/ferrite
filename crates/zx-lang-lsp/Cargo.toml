@@ -1,0 +1,15 @@
+[package]
+name = "zx-lang-lsp"
+version = "0.1.0"
+edition = "2024"
+description = "zx-lang-server: the studio's language service (asm, C, BASIC) for VS Code, Zed, Neovim, Helix and Emacs over LSP 3.17 on stdio (U7.5)"
+
+[[bin]]
+name = "zx-lang-server"
+path = "src/main.rs"
+
+[dependencies]
+zx-lang = { path = "../zx-lang" }
+zx-pack = { path = "../zx-pack" }
+# JSON-RPC by hand: serde_json's Value, nothing else.
+serde_json = "1"

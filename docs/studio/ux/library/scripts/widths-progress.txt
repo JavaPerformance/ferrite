@@ -1,0 +1,7 @@
+# The catalogue being opened: the cache holds the dump but no index, so
+# it is read and indexed again (as after an update). The banner shows the
+# stage with a bar, and the folders stay usable meanwhile.
+tab library
+wait 20
+expect text "the catalogue"
+shot library-w@W@-12-catalogue-progress dock:bottom

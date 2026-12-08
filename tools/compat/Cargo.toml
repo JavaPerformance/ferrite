@@ -1,0 +1,21 @@
+# Real-software compatibility sweep: picks titles from ZXDB (only those whose
+# distribution is permitted), downloads them through zx-library, runs them
+# headless and classifies the result. Its own workspace (not built by the
+# emulator's `cargo test`). Usage: src/main.rs.
+[package]
+name = "ferrite-compat"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+zx = { path = "../../crates/zx" }
+zx-library = { path = "../../crates/zx-library" }
+miniz_oxide = "0.8"
+serde_json = "1"
+
+[workspace]
+
+[profile.release]
+lto = "thin"
+debug = "line-tables-only"

@@ -1,0 +1,9 @@
+# U5.1 demo style: a loading screen, a font, tiles and a sprite in one file.
+target 48k
+sprite 16x16
+outline mask
+light top-left
+paper 0
+ink 7
+budget draw 5%
+budget bytes 12288

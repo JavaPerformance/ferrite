@@ -1,0 +1,21 @@
+[package]
+name = "zx-crash"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Why did it crash? (docs/studio/S8.md): notices a crash (a reset, DI+HALT, a jump into memory that is not code), walks back through the session history to the bad control transfer, traces its target to the write that put it there and names that write's source line. Deterministic: no model involved"
+
+[dependencies]
+zx = { path = "../zx" }
+z80 = { path = "../z80" }
+# The session history (S4): the last instructions, who wrote a byte.
+zx-history = { path = "../zx-history" }
+# Source lines, functions and variables of the build (.fdbg).
+zxc-debug = { path = "../zxc-debug" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+# The constructed crashes are built from C and asm in the tests.
+zxc = { path = "../zxc", default-features = false }
+z80-asm = { path = "../z80-asm" }
+serde_json = "1"

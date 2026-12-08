@@ -1,0 +1,16 @@
+# U5.2a: the clash studio's plan page on a copy of Swarm: colours.asm
+# (the file the game assembles), its regions (HUD rows, the playfield's
+# PAPER and INK), the sprite classes from the build's frames with their
+# INK and ownership, and the locks.
+wait 40
+# Fold the Project dock (opened with the project) for room.
+click 243,40
+wait 3
+# The bottom dock full height (the Spectrum picture folds).
+click "⏫"
+wait 3
+click "🔨 Build"
+wait-until "Built swarm" 900
+expect text "colours.asm"
+expect text "keeper"
+shot u52-plan window

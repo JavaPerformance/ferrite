@@ -1,0 +1,16 @@
+# S5: a session's results (--open-window playtest:SESSION, a Rooms
+# session of 100 runs): the findings ranked, the room map, the runs.
+wait 30
+# A taller bottom dock.
+drag 960,696 960,300 20
+wait 5
+expect text "Findings ("
+expect text "Room never reached"
+shot s5-03-findings window
+click "Rooms"
+wait 5
+expect text "rooms entered"
+shot s5-04-rooms dock:bottom
+click "Runs ("
+wait 5
+shot s5-05-runs dock:bottom

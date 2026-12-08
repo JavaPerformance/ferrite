@@ -1,0 +1,36 @@
+# U4.1 D9 and D12: Video > Picture settings > Motion: black frame insertion and
+# the rolling scan, off by default; the flicker warning the first time;
+# then why it is off (headless: no display sync). A click in the menu
+# closes it, so it is opened again after each.
+wait 30
+click "Video"
+wait 4
+hover "Picture settings"
+wait 8
+expect text "Motion clarity (100 Hz and faster displays)"
+click "Rolling scan (beam simulator)"
+wait 4
+click "Video"
+wait 4
+hover "Picture settings"
+wait 8
+expect text "Flicker warning"
+shot u41-motion-warning window
+click "I understand: turn it on"
+wait 4
+click "Video"
+wait 4
+hover "Picture settings"
+wait 8
+expect text "needs display sync"
+expect text "Brightness (gain)"
+shot u41-motion-off-rule window
+# D12: the bezel's settings (shown in play mode and full screen only).
+click "Family TV"
+wait 4
+click "Video"
+wait 4
+hover "Picture settings"
+wait 8
+expect text "Ambient light"
+shot u41-bezel-settings window

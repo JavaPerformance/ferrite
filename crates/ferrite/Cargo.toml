@@ -1,0 +1,125 @@
+[package]
+name = "ferrite"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+description = "Ferrite: a ZX Spectrum emulator with a Vulkan frontend"
+build = "build.rs"
+
+# The desktop application is its own workspace so that its (heavy) platform
+# dependencies and its Cargo.lock stay separate from the emulation crates.
+[workspace]
+
+[[bin]]
+name = "ferrite"
+path = "src/main.rs"
+
+[dependencies]
+zx = { path = "../zx" }
+# The LLVM recompiler for turbo mode (optional: needs LLVM 22, see README).
+z80-jit = { path = "../z80-jit", optional = true }
+# Native BASIC (compiles the Spectrum's BASIC program with LLVM on RUN).
+zx-basic = { path = "../zx-basic", optional = true }
+
+# Windowing, Vulkan, UI.
+winit = "0.30.13"
+ash = { version = "0.38", default-features = false, features = ["loaded", "debug", "std"] }
+ash-window = "0.13"
+raw-window-handle = "0.6"
+egui = { version = "0.37", features = ["default_fonts", "monochrome_emoji_fonts"] }
+egui-winit = { version = "0.37", default-features = false, features = ["wayland", "x11", "links", "clipboard"] }
+
+# Audio, gamepads, dialogs, files.
+cpal = "0.18"
+gilrs = "0.11"
+rfd = "0.17"
+png = "0.18"
+gif = "0.14"
+# The built-in Z80 assembler (no dependencies).
+z80-asm = { path = "../z80-asm" }
+# Graphics studio: image conversion, sprites, tiles, fonts, export.
+zx-gfx = { path = "../zx-gfx" }
+# The graphics studio's core (U5.0): asset files, undoable operations,
+# per-machine previews, cost and critique (ui/gfx/).
+zx-assets = { path = "../zx-assets" }
+# Music studio: AY tracker (PT3), Z80 player, beeper effects.
+zx-music = { path = "../zx-music" }
+# Game project: build pipeline (ZX0, TAP/TZX, turbo loader).
+zx-pack = { path = "../zx-pack" }
+# Tapes as audio: File > Export > Tape as audio (WAV), --to-wav.
+zx-tape = { path = "../zx-tape" }
+# Game project builds (asm and C sources, .fdbg debug info): the compilers'
+# driver, the one build path of the studio, the AI tools and the tests.
+zxc = { path = "../zxc", default-features = false }
+# The .fdbg model (the performance view reads the Kit's telemetry records).
+zxc-debug = { path = "../zxc-debug" }
+# The source-level debugger engine (the Source tab, compilers M5).
+zxdb = { path = "../zxdb" }
+# The Editor's language service (U7.3: hover, completion, live errors,
+# T-states, go to definition, references, rename), on a worker thread.
+zx-lang = { path = "../zx-lang" }
+# Z80 unit tests of game projects (the Project tab's Tests, --test-project).
+zx-unit = { path = "../zx-unit" }
+# The Game Kit's generated assets (font, sprites, note tables) for new
+# projects made from its template.
+ferrite-games = { path = "../ferrite-games" }
+zx-library = { path = "../zx-library", optional = true }
+# The Library's local folders: TOSEC names and title grouping (zx-sweep's catalogue).
+zx-sweep = { path = "../zx-sweep", optional = true }
+# AI game designer (Claude API agent loop, or the user's Claude Code / Codex CLI, with Ferrite's tools).
+ferrite-ai = { path = "../ferrite-ai", optional = true }
+# The API key in the OS keyring (Secret Service / Keychain / Credential Manager).
+keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"], optional = true }
+# JSON: the library, the AI panel and the DAP server (`--dap`, U7.6).
+serde_json = "1"
+# JPEG import in the graphics studio (pure Rust).
+jpeg-decoder = { version = "0.3", default-features = false }
+# Unzipping instruction texts from the library.
+miniz_oxide = "0.8"
+# The Editor's find and replace with regular expressions (U7.1; no dependencies).
+regex-lite = "0.1"
+# Rollback netplay over UDP.
+zx-netplay = { path = "../zx-netplay" }
+# Whole-session time travel: history, reverse debugging, replay files (docs/studio/S4.md).
+zx-history = { path = "../zx-history" }
+# S8: "Why did it crash?", the walk-back (docs/studio/S8.md).
+zx-crash = { path = "../zx-crash" }
+# S8: "Play it and tell me", the play report (docs/studio/S8.md).
+zx-playreport = { path = "../zx-playreport" }
+# The robot playtester: the Playtest tab and --playtest (docs/studio/S5.md).
+zx-playtest = { path = "../zx-playtest" }
+# S7: learning from the masters, the Study panel and --study (docs/studio/S7.md).
+zx-study = { path = "../zx-study" }
+
+# Configuration, command line, logging.
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+directories = "6"
+clap = { version = "4.6", features = ["derive"] }
+log = "0.4"
+env_logger = { version = "0.11", default-features = false, features = ["auto-color"] }
+
+[features]
+default = ["library", "ai"]
+# The game library browser (ZXDB via ZXInfo; HTTPS with rustls).
+library = ["dep:zx-library", "dep:zx-sweep"]
+# The AI game designer panel (ferrite-ai: tokio, reqwest with rustls/ring, the
+# same TLS stack as the library). Nothing is sent until the user presses Send.
+ai = ["dep:ferrite-ai", "dep:keyring"]
+# "Engine: LLVM (warp)" in the CPU speed menu.
+llvm = ["dep:z80-jit", "dep:zx-basic"]
+
+[target.'cfg(windows)'.dependencies]
+# AttachConsole for release builds (already in the tree via winit/cpal).
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+debug = "line-tables-only"

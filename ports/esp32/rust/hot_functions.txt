@@ -1,0 +1,16 @@
+# Functions placed in internal instruction RAM by place_hot.py (substrings of demangled
+# names). Chosen from the QEMU instruction profile (qemu/profile.sh): together they run
+# most of the emulator's instructions. Everything else executes from PSRAM (XIP).
+<z80::Z80>::step_impl::<zx::bus::Bus>
+<z80::Z80>::exec::<zx::bus::Bus, 0>
+<z80::Z80>::exec_prefix::<zx::bus::Bus>
+<z80::Z80>::exec_xycb::<zx::bus::Bus,
+<z80::Z80>::exec_cb::<zx::bus::Bus>
+<z80::Z80>::accept_int::<zx::bus::Bus>
+<zx::video::Video>::draw_until
+<zx::machine::Machine>::end_frame
+<zx::bus::Bus>::read_port
+<zx::bus::Bus>::write_port
+<zx::bus::Bus>::update_speaker
+ferrite_esp32::app::run_frame
+<zx::machine::Machine>::run_frame

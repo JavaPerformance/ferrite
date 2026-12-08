@@ -1,0 +1,81 @@
+# Low Orbit's sprites and their animations (the studio's animation
+# editor opens this file; ferrite_games::loworbit builds the frames).
+# Rows: # ink, . paper (opaque), space transparent; `outline` makes the
+# mask from the ink with a one-pixel border. All of it Low Orbit's own.
+
+format 1
+image skimmer 16 7 hot 8 3 box -7 -3 14 7 shifts 4 outline
+|#               |
+|###       ##    |
+| ####   ######  |
+|  ############# |
+| ###########..  |
+|###    ##       |
+|#               |
+image skimmer_l mirror skimmer
+
+image harvester_a 16 11 hot 8 5 box -6 -5 12 10 shifts 4 outline
+|     ######     |
+|   ##########   |
+|  ###..##..###  |
+|  ############  |
+|   ##########   |
+|    # #  # #    |
+|    #  # #  #   |
+|   #   #  #  #  |
+|   #  #    # #  |
+|    # #   #  #  |
+|    #  #   #    |
+image harvester_b 16 11 hot 8 5 box -6 -5 12 10 shifts 4 outline
+|     ######     |
+|   ##########   |
+|  ###..##..###  |
+|  ############  |
+|   ##########   |
+|    # #  # #    |
+|   #  #  #  #   |
+|   #  #   #  #  |
+|    #  #  #  #  |
+|    #  #   # #  |
+|     #  #  #    |
+
+image lancer 16 5 hot 8 2 box -7 -2 14 5 shifts 4 outline
+|     ###        |
+|##########      |
+|###############.|
+|##########      |
+|     ###        |
+image lancer_l mirror lancer
+
+image spinner_a 16 10 hot 8 5 box -6 -5 12 10 shifts 4 outline
+|      ####      |
+|       ##       |
+|       ##       |
+|  #   ####   #  |
+|  #####..#####  |
+|  #####..#####  |
+|  #   ####   #  |
+|       ##       |
+|       ##       |
+|      ####      |
+image spinner_b 16 10 hot 8 5 box -6 -5 12 10 shifts 4 outline
+|  ##        ##  |
+|   ##      ##   |
+|    ##    ##    |
+|     ######     |
+|      #..#      |
+|      #..#      |
+|     ######     |
+|    ##    ##    |
+|   ##      ##   |
+|  ##        ##  |
+
+anim harvester_pulse
+show harvester_a 6
+show harvester_b 6
+loop 0
+
+anim spinner_turn
+show spinner_a 4
+show spinner_b 4
+loop 0

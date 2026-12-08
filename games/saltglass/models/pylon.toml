@@ -1,0 +1,8 @@
+# Pylon: an old survey mast, a tall square needle (cover, a landmark).
+name = "pylon"
+shift = 3
+hull = true
+vertices = [
+  [-11, 0, -11], [11, 0, -11], [11, 0, 11], [-11, 0, 11],
+  [0, 124, 0],
+]

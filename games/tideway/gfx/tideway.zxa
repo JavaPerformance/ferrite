@@ -1,0 +1,67 @@
+# Tideway (games/tideway): Kit 10's course for the studio's course
+# editor (K10). Made by ferrite_games::course::tideway_zxa from the
+# game's data.asm; the game builds from that (the editor's Export
+# writes the same records as asm).
+road tideway course
+~ seg 16 0 0 44 $00 0 0 0
+~ seg 14 4 0 44 $00 0 0 0
+~ seg 10 0 0 44 $00 0 0 0
+~ seg 14 -4 0 44 $00 0 0 0
+~ seg 8 0 -1 40 $00 1 58 4
+~ seg 8 0 1 40 $00 1 -58 4
+~ seg 30 2 0 40 $00 1 58 4
+~ seg 20 -2 0 40 $00 1 -58 4
+~ seg 8 0 1 40 $00 1 58 4
+~ seg 8 0 -1 40 $00 1 -58 4
+~ seg 12 0 0 44 $00 2 -64 12
+~ seg 6 0 1 44 $00 0 0 0
+~ seg 6 0 -1 44 $00 0 0 0
+~ seg 16 0 0 40 $01 0 0 0
+~ seg 6 0 -1 44 $00 0 0 0
+~ seg 6 0 1 44 $00 0 0 0
+~ seg 12 -5 0 44 $00 0 0 0
+~ seg 8 0 -1 38 $00 1 -58 4
+~ seg 8 0 1 38 $00 1 58 4
+~ seg 24 -3 0 38 $00 1 -58 4
+~ seg 16 3 0 38 $00 1 58 4
+~ seg 8 0 1 38 $00 1 -58 4
+~ seg 8 0 -1 38 $00 1 58 4
+~ seg 10 0 0 44 $00 2 64 10
+~ seg 12 5 0 44 $00 0 0 0
+~ seg 8 0 0 44 $00 0 0 0
+~ seg 12 -3 0 44 $00 0 0 0
+~ jump-alt sands
+~ seg 12 0 0 40 $20 0 0 0
+~ seg 2 0 0 40 $40 0 0 0
+~ seg 9 2 0 40 $70 1 -58 8
+~ seg 10 3 1 40 $00 1 -58 8
+~ seg 10 -2 -1 40 $00 1 58 8
+~ seg 16 -4 0 40 $00 1 -58 8
+~ seg 14 4 0 40 $00 1 58 8
+~ seg 10 0 -1 40 $00 1 -58 8
+~ seg 10 0 1 40 $00 1 58 8
+~ seg 9 0 0 40 $90 0 0 0
+~ seg 16 0 0 40 $E0 0 0 0
+~ jump joined
+~ label sands
+~ seg 12 0 0 40 $E0 0 0 0
+~ seg 2 0 0 40 $C0 0 0 0
+~ seg 9 0 -1 36 $90 1 56 4
+~ seg 9 0 1 36 $00 1 -56 4
+~ seg 20 1 0 36 $02 1 56 4
+~ seg 10 -1 0 36 $02 1 -56 4
+~ seg 9 0 1 36 $00 1 56 4
+~ seg 9 0 -1 36 $00 1 -56 4
+~ seg 9 0 0 40 $70 0 0 0
+~ seg 16 0 0 40 $20 0 0 0
+~ label joined
+~ seg 10 0 0 44 $00 2 -64 10
+~ seg 16 -4 0 44 $00 0 0 0
+~ seg 10 4 0 44 $00 0 0 0
+~ seg 8 0 -1 40 $00 1 58 4
+~ seg 8 0 1 40 $00 1 -58 4
+~ seg 30 0 0 40 $00 1 58 4
+~ seg 8 0 1 40 $00 1 -58 4
+~ seg 8 0 -1 40 $00 1 58 4
+~ seg 10 0 0 44 $00 2 -64 10
+~ end

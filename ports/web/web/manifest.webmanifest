@@ -1,0 +1,33 @@
+{
+  "name": "Ferrite ZX Spectrum",
+  "short_name": "Ferrite",
+  "description": "A cycle-exact ZX Spectrum emulator: 16K, 48K, 128K, +2, +2A, +3, Pentagon and Timex TC2048. Runs offline.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
+  "orientation": "any",
+  "background_color": "#0e0f13",
+  "theme_color": "#14151b",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/ferrite-48.png", "sizes": "48x48", "type": "image/png", "purpose": "any" },
+    { "src": "icons/ferrite-64.png", "sizes": "64x64", "type": "image/png", "purpose": "any" },
+    { "src": "icons/ferrite-128.png", "sizes": "128x128", "type": "image/png", "purpose": "any" },
+    { "src": "icons/ferrite-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "icons/ferrite-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/ferrite-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/ferrite-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/octet-stream": [".tap", ".tzx", ".pzx", ".csw", ".sna", ".z80", ".szx", ".rzx", ".dsk", ".trd", ".scl", ".scr"],
+        "application/zip": [".zip"]
+      }
+    }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" }
+}

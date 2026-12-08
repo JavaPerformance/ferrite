@@ -1,0 +1,14 @@
+# S8: the play report on a copy of Swarm (run-s8.sh), from Tools > Play
+# report…: robot players (S5's playtester) play two seeded one-minute
+# runs a machine; the report is written to the project's
+# tmp/play-report/report.md and shown. No model: the player's view says
+# it was not written.
+wait 30
+expect text "Play and write the report"
+click "Play and write the report"
+wait 2
+expect text "Playing…"
+wait-until "Headline" 40000
+wait 5
+expect text "Time to first death"
+shot s8-07-play-report window

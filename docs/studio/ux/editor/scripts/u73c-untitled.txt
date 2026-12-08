@@ -1,0 +1,28 @@
+# U7.3c: an untitled tab holding the Kit demo's C (restored from the old
+# single buffer, assembler.asm; run-u73c.sh): detected as C (colours,
+# folding, the C check: one clear diagnostic, the generated headers an
+# untitled text can't read), the status line's language menu, then Z80
+# assembler chosen: the flood guard (the first few marked, one hint).
+#   ferrite --headless --no-audio --ui-mode studio --size 1920x1080 \
+#     --script u73c-untitled.txt --script-out OUT PROJECT
+wait 30
+tab assembler
+wait 20
+wait-until "C (detected) ⏷" 3000
+wait-until "✖ 1  ⚠ 0" 3000
+wait 30
+shot u73c-01-untitled-c dock:right
+click "C (detected) ⏷"
+wait 10
+shot u73c-02-language-menu dock:right
+click "Z80 assembler"
+wait 10
+wait-until "Many errors: is this Z80 assembler? Choose the language" 3000
+wait 30
+shot u73c-03-flood-guard dock:right
+click "Many errors: is this Z80 assembler? Choose the language"
+wait 10
+shot u73c-04-hint-opens-menu dock:right
+click "Detect from the text"
+wait 10
+wait-until "C (detected) ⏷" 3000

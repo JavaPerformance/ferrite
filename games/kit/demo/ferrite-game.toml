@@ -1,0 +1,17 @@
+# Ferrite Game Kit demo: the kit's smallest complete program.
+name     = "kitdemo"
+title    = "Ferrite Game Kit demo"
+author   = "Ferrite"
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]   # runs on both (double buffered on the 128K)
+best     = "128k"         # best on the 128K (double buffered); its TZX tells emulators so
+source   = "main.asm"
+formats  = ["tap", "tzx"]
+turbo    = "3x"
+stripes  = true
+compress = true
+border   = 0
+paper    = 0
+ink      = 7
+entry    = "start"

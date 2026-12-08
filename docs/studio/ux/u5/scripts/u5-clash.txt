@@ -1,0 +1,16 @@
+# U5.0: the clash overlay (K): hatched outlines and a count badge, the
+# checks panel listing the cells; then the Timex 8x1 target, where the
+# same picture does not clash. Run with --open-window anim:PROJECT/gfx/hero.zxa.
+wait 40
+# Fold the Project dock (opened with the project) for room.
+click 243,40
+wait 3
+click "▣ Clash"
+click "Colours"
+wait 5
+expect text "clash cells"
+shot u5-clash window
+click "Timex 8×1"
+wait 5
+expect text "no clash"
+shot u5-clash-timex window

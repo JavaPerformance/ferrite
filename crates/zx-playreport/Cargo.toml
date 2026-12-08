@@ -1,0 +1,22 @@
+[package]
+name = "zx-playreport"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Play it and tell me (docs/studio/S8.md): a deterministic play report from seeded robot runs (S5) with the performance recording (S1): time to first death, deaths per area, difficulty over time, unreached rooms, overruns and where their time went, clash hot spots and crashes, as Markdown; the AI adds only the player's view"
+
+[dependencies]
+zx = { path = "../zx" }
+# The robot playtester: targets, policies, sessions (docs/studio/S5.md).
+zx-playtest = { path = "../zx-playtest" }
+# The sweep's run loop (the playtester's too).
+zx-sweep = { path = "../zx-sweep" }
+# Game variables and functions by name (.fdbg).
+zxc-debug = { path = "../zxc-debug" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+# Swarm, built in memory from a copy.
+ferrite-games = { path = "../ferrite-games" }
+zxc = { path = "../zxc", default-features = false }

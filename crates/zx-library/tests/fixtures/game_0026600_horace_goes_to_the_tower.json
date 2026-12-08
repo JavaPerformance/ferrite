@@ -1,0 +1,204 @@
+{
+ "_index": "zxinfo-20261101-195238",
+ "_id": "0026600",
+ "_version": 1,
+ "_seq_no": 38700,
+ "_primary_term": 3,
+ "found": true,
+ "_source": {
+  "contentType": "SOFTWARE",
+  "zxinfoVersion": "1.0.243",
+  "title": "Horace Goes to the Tower",
+  "alsoKnownAs": null,
+  "originalYearOfRelease": 2011,
+  "originalMonthOfRelease": null,
+  "originalDayOfRelease": null,
+  "machineType": "ZX-Spectrum 48K",
+  "numberOfPlayers": 1,
+  "multiplayerMode": null,
+  "multiplayerType": null,
+  "xrated": 0,
+  "genre": "Arcade Game: Platform",
+  "genreType": "Arcade Game",
+  "genreSubType": "Platform",
+  "isbn": null,
+  "language": "English",
+  "originalPublication": "The Mojon Twins",
+  "originalPrice": null,
+  "availability": "Available",
+  "score": {
+   "score": 7.35,
+   "votes": 22
+  },
+  "controls": [
+   {
+    "control": "Interface 2 (right)"
+   },
+   {
+    "control": "Kempston Joystick"
+   }
+  ],
+  "remarks": null,
+  "hardwareBlurb": null,
+  "knownErrors": null,
+  "publishers": [
+   {
+    "publisherSeq": 1,
+    "name": "The Mojon Twins",
+    "country": "Spain",
+    "labelType": "Company",
+    "notes": []
+   }
+  ],
+  "authors": [
+   {
+    "type": "Creator",
+    "authorSeq": 1,
+    "name": "na_th_an",
+    "country": "Spain",
+    "labelType": "Nickname",
+    "roles": [],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": []
+   }
+  ],
+  "releases": [
+   {
+    "releaseSeq": 0,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "The Mojon Twins",
+      "country": "Spain",
+      "labelType": "Company"
+     }
+    ],
+    "releaseTitles": [],
+    "yearOfRelease": 2011,
+    "code": null,
+    "barcode": null,
+    "dl": null,
+    "files": [
+     {
+      "path": "/pub/sinclair/games/h/HoraceGoesToTheTower.tap.zip",
+      "size": 15418,
+      "type": "Tape image",
+      "format": "Tape (TAP)",
+      "origin": null,
+      "comments": null,
+      "encodingScheme": "Undetermined"
+     },
+     {
+      "path": "/pub/sinclair/games/h/HoraceGoesToTheTower.tzx.zip",
+      "size": 15518,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Original release (O)",
+      "comments": null,
+      "encodingScheme": "None"
+     }
+    ]
+   }
+  ],
+  "copyright": [
+   {
+    "name": "Freeware (free but copyrighted)"
+   }
+  ],
+  "features": [],
+  "featuresZX81": [],
+  "competition": [],
+  "themedGroup": [],
+  "unsortedGroup": [
+   {
+    "name": "Horace family"
+   }
+  ],
+  "demoParty": [],
+  "graphicalView": [],
+  "programmingLanguage": [],
+  "screenMovement": [],
+  "sport": [],
+  "otherSystems": [],
+  "compilationContents": [],
+  "authoring": [],
+  "editorOf": [],
+  "editBy": [],
+  "requiresHardware": [],
+  "requiredByHardware": [],
+  "addOnDependsOn": [],
+  "addOnAvailable": [],
+  "runsWith": [],
+  "requiredToRun": [],
+  "derivedFrom": [],
+  "originOf": [],
+  "bundledWith": [],
+  "bundleContent": [],
+  "duplicateOf": [],
+  "duplicatedBy": [],
+  "inBook": [],
+  "bookContents": [],
+  "additionalDownloads": [
+   {
+    "path": "/pub/sinclair/screens/load/h/scr/HoraceGoesToTheTower.scr",
+    "size": 6912,
+    "type": "Loading screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/screens/in-game/h/HoraceGoesToTheTower.gif",
+    "size": 5051,
+    "type": "Running screen",
+    "format": "Picture (GIF)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-maps/h/HoraceGoesToTheTower.png",
+    "size": 37350,
+    "type": "Game map",
+    "format": "Picture (PNG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/pokes/h/Horace Goes to the Tower (2011)(The Mojon Twins).pok",
+    "size": 82,
+    "type": "POK pokes file",
+    "format": "Pokes (POK)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-extras/HoraceGoesToTheTower_SourceCode.zip",
+    "size": 64461,
+    "type": "Source code",
+    "format": "Source code package",
+    "language": null
+   }
+  ],
+  "screens": [
+   {
+    "entry_id": 26600,
+    "release_seq": "0",
+    "filename": "HoraceGoesToTheTower-load.png",
+    "url": "/zxscreens/0026600/HoraceGoesToTheTower-load.png",
+    "scrUrl": "/pub/sinclair/screens/load/h/scr/HoraceGoesToTheTower.scr",
+    "size": 4329,
+    "type": "Loading screen",
+    "format": "Picture",
+    "title": ""
+   },
+   {
+    "entry_id": 26600,
+    "release_seq": 0,
+    "filename": "HoraceGoesToTheTower.gif",
+    "url": "/pub/sinclair/screens/in-game/h/HoraceGoesToTheTower.gif",
+    "size": 5051,
+    "type": "Running screen",
+    "format": "Picture (GIF)",
+    "title": null
+   }
+  ]
+ }
+}

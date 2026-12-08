@@ -1,0 +1,36 @@
+# The M1 baseline (frozen: the code generator before M3)
+# The benchmark suite (crates/zxc/tests/bench.rs): T-states between the
+# two marker writes on the 48K, interrupts off; zxc release builds.
+# program            T-states  code-bytes
+bas/bm1                   95096     54
+bas/bm2                  100029     54
+bas/bm3                 2289075    152
+bas/bm4                  220029     87
+bas/bm5                  388029    130
+bas/bm6                  937031    168
+bas/bm7                 1717037    196
+bas/entities            3509394   1309
+bas/fib                 1122083    263
+bas/hist                2505094    290
+bas/line                9180211    745
+bas/mandel             17087661    919
+bas/print               3023828    149
+bas/sieve               6161359    192
+bas/sort                6225357    728
+bas/state               4025899    906
+bas/strings             2312091    291
+bas/tilemap             6016807    511
+c/blit                  3814194    531
+c/crc16                 2240789    168
+c/entities              3433172   1213
+c/fib                   1096856    225
+c/fill                  6322608    366
+c/line                  7979648    691
+c/mandel               15750745    805
+c/print                 4650101    444
+c/sieve                 5263649    168
+c/sort_u16              2187891    492
+c/sort_u8               4130965    364
+c/state                 2364867    609
+c/tilemap               5554004    521
+c/xorshift              2307091    247

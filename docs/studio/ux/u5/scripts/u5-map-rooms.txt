@@ -1,0 +1,15 @@
+# U5.4: the world view of games/rooms' world: the 24 rooms at their grid
+# places, the 48K's twelve badged [48K], the links between them (the
+# 128K's solid, the 48K's dashed beside them; an exit leading off the
+# grid is an arrow), the start; click a room to select it (Properties
+# shows its exits and where they lead on each machine), double-click to
+# edit it.
+# Run with games/rooms and --open-window anim:PROJECT/gfx/world.zxa.
+wait 40
+# Fold the Project dock (opened with the project) for room.
+click 243,40
+wait 3
+click "World"
+wait 5
+expect text "rooms (12 on the 48K)"
+shot u5-map-rooms window

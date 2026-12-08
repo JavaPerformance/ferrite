@@ -1,0 +1,20 @@
+# S6: the Memory budget tab on Saltglass (48K, C on the Game Kit), from
+# a build (run-s6.sh): the 64K by what each byte is, the totals and the
+# free space beside it, a compiled function's tooltip (its range, bytes
+# and the source line of the byte under the pointer).
+wait 30
+tab project
+wait 10
+click "🔨 Build"
+wait 120
+tab mem-budget
+wait 10
+# A taller bottom dock.
+drag 960,778 960,330 20
+wait 10
+expect text "compiled code"
+expect text "Kit modules"
+shot s6-01-map-48k window
+hover 700,705
+wait 40
+shot s6-02-map-48k-hover dock:bottom

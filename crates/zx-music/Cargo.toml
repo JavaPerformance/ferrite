@@ -1,0 +1,18 @@
+[package]
+name = "zx-music"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "AY music tracker (PT3-compatible) with a Z80 player, and beeper sound effects, for Spectrum games"
+
+[dependencies]
+zx-sound = { path = "../zx-sound" }
+# The export helpers assemble the Z80 player, the beeper engine and the
+# demo program into binaries and a .tap. Part of this workspace,
+# dependency-free.
+z80-asm = { path = "../z80-asm" }
+# U6.1: songs played by the real Z80 player on an emulated machine
+# (`studio::run_song`): the T-states per frame, the machine's own audio.
+zx = { path = "../zx" }
+# The meters' compressed song size (ZX0, as the game builds pack data).
+zx-pack = { path = "../zx-pack" }

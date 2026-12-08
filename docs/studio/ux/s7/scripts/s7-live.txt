@@ -1,0 +1,10 @@
+# S7: a live session: Glimmerwood (a copy of our tape) loads and plays
+# its title with the history on; Alt+M marks a moment, then "Study this
+# session" saves the session to the studies folder and studies it.
+wait 900
+key Alt+M
+wait 100
+click "Study this session"
+wait-until "Studied into" 60000
+wait 10
+shot s7-05-live-session window

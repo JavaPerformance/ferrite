@@ -1,0 +1,10 @@
+[package]
+name = "zx-tape"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "ZX Spectrum tape images (TAP, TZX, CSW, PZX, WAV) played back as EAR pulses"
+
+[dependencies]
+# CSW v2 Z-RLE compression and TZX block 0x18 (CSW recording).
+miniz_oxide = "0.8"

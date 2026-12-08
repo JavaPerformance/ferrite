@@ -1,0 +1,15 @@
+10 REM BM7: BM6 storing A into M(L) in the inner loop
+20 POKE 23728,1
+15 DIM m(5)
+30 LET k=0
+40 LET k=k+1
+50 LET a=k/2*3+4-5
+60 GO SUB 900
+62 FOR l=1 TO 5
+63 LET m(l)=a
+64 NEXT l
+70 IF k<1000 THEN GO TO 40
+80 POKE 23728,2
+90 PRINT k;" ";a;" ";m(5)
+100 STOP
+900 RETURN

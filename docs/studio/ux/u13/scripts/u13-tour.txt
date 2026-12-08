@@ -1,0 +1,54 @@
+# U1.3: swap the screen and the Editor. Run by run-u13.sh on a copy of
+# games/dodge with the built-in demo game running, at 1920x1080 and
+# 1366x768.
+wait 30
+tab project
+wait 10
+click "main.bas"
+wait 15
+expect visible assembler
+# (The built-in demo game, Glimmerwood, runs in the machine:
+# --play-glimmerwood; it loads in play mode, the tab above went to the
+# studio.)
+wait 3500
+shot u13-01-before window
+# Ctrl+`: the Editor in the centre, the screen at the top of the left dock.
+key Ctrl+`
+wait 10
+expect focus tool
+expect visible assembler
+type "' typed in the Editor"
+wait 5
+expect no-spectrum-key
+shot u13-02-swapped window
+# A click on the mini-view: the game has the keys (the accent outline).
+click picture
+wait 10
+expect focus spectrum
+type "p"
+expect spectrum-key P
+shot u13-03-game-has-the-keys window
+shot u13-03b-game-has-the-keys-crop dock:left
+# Esc: the Editor has them again.
+key Esc
+wait 5
+expect focus tool
+# The mini-view's menu (right-click).
+rclick picture
+wait 5
+expect text "Widen the dock to 1x"
+shot u13-04-mini-view-menu window
+key Esc
+wait 5
+# Play mode shows the screen in the centre; back in the studio, swapped.
+key F1
+wait 20
+expect mode play
+shot u13-05-play-mode window
+key F1
+wait 20
+expect mode studio
+# Ctrl+` again: back exactly as before.
+key Ctrl+`
+wait 15
+shot u13-06-swapped-back window

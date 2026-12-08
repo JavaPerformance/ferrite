@@ -1,0 +1,13 @@
+[package]
+name = "z80-jit"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "LLVM recompiler for the Z80: a fast engine (z80::fast::Engine) for warp mode"
+
+[dependencies]
+z80 = { path = "../z80" }
+inkwell = { version = "0.11", features = ["llvm22-1"] }
+
+[dev-dependencies]
+zx = { path = "../zx" }

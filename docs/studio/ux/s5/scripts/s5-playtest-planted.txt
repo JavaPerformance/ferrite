@@ -1,0 +1,10 @@
+# S5: a planted bug found (--open-window playtest:SESSION, the crash
+# fixture's session from tests/planted.rs): the crash on down + fire and
+# the inputs just before it.
+wait 30
+# A taller bottom dock.
+drag 960,696 960,300 20
+wait 5
+expect text "wild-pc"
+expect text "down+left+fire"
+shot s5-07-planted-crash dock:bottom

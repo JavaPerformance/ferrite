@@ -1,0 +1,134 @@
+# Rooms' sprites: Pip (the player, 8 x 14 like its body in the physics),
+# the crawler and the bat (enemies), the lift (a moving platform). The
+# studio's animation editor opens this file; ferrite_games::rooms builds
+# the Sprites 2 frames from it (gen/sprites.asm, in the mirror region).
+# Rows: # ink, . paper (opaque), space transparent; `outline` makes the
+# mask from the ink with a one-pixel border. Left-facing frames are
+# build-time mirrors (drawn at full speed).
+
+format 1
+image pip_stand 8 14 hot 0 0 box 0 0 8 14 shifts 4 outline
+|  ####  |
+| ###### |
+| ###.#.#|
+| ###### |
+|  ####  |
+|   ##   |
+| ###### |
+|# #### #|
+|# #### #|
+|  ####  |
+|  #  #  |
+|  #  #  |
+|  #  #  |
+|  ## ## |
+image pip_walk1 8 14 hot 0 0 box 0 0 8 14 shifts 4 outline
+|  ####  |
+| ###### |
+| ###.#.#|
+| ###### |
+|  ####  |
+|   ##   |
+| ###### |
+|# #### #|
+| ###### |
+|  ####  |
+|  #  #  |
+| #    # |
+| #    # |
+|##    ##|
+image pip_walk2 8 14 hot 0 0 box 0 0 8 14 shifts 4 outline
+|  ####  |
+| ###### |
+| ###.#.#|
+| ###### |
+|  ####  |
+|   ##   |
+| ###### |
+|  ####  |
+| ###### |
+|  ####  |
+|   ##   |
+|   ##   |
+|  # #   |
+|  ## ## |
+image pip_jump 8 14 hot 0 0 box 0 0 8 14 shifts 4 outline
+|  ####  |
+| ###### |
+| ###.#.#|
+| ###### |
+|# #### #|
+|#  ##  #|
+| ###### |
+|  ####  |
+|  ####  |
+|  ####  |
+| #    # |
+|#      #|
+|        |
+|        |
+image pip_climb 8 14 hot 0 0 box 0 0 8 14 shifts 4 outline
+|  ####  |
+| ###### |
+| ###### |
+| ###### |
+|# #### #|
+|#  ##  #|
+|  ####  |
+|  ####  |
+|  ####  |
+|  ####  |
+|  #  #  |
+|  #  #  |
+|  #  ## |
+|  #     |
+image pip_stand_l mirror pip_stand
+image pip_walk1_l mirror pip_walk1
+image pip_walk2_l mirror pip_walk2
+image pip_jump_l mirror pip_jump
+image pip_climb_l mirror pip_climb
+image crawler_a 8 8 hot 0 0 box 0 2 8 6 shifts 4 outline
+|        |
+|        |
+|  ####  |
+| #.##.# |
+|########|
+|# #### #|
+| # ## # |
+|#  ##  #|
+image crawler_b 8 8 hot 0 0 box 0 2 8 6 shifts 4 outline
+|        |
+|        |
+|  ####  |
+| #.##.# |
+|########|
+|# #### #|
+|# #  # #|
+| #    # |
+image crawler_a_l mirror crawler_a
+image crawler_b_l mirror crawler_b
+image bat_a 8 8 hot 0 0 box 0 1 8 6 shifts 4 outline
+|#      #|
+|##    ##|
+|### ####|
+|########|
+| #.##.# |
+|  ####  |
+|   ##   |
+|        |
+image bat_b 8 8 hot 0 0 box 0 1 8 6 shifts 4 outline
+|        |
+|        |
+|   ##   |
+| #.##.# |
+|########|
+|### ####|
+|##    ##|
+|#      #|
+image lift 16 6 hot 0 0 box 0 0 16 6 shifts 4 outline
+|################|
+|#.#..#..#..#..#.|
+|################|
+| #            # |
+| #            # |
+|##            ##|

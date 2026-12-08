@@ -1,0 +1,10 @@
+# Tortoise: a slow freighter, a wide hull under a narrower deck, a
+# blunt prow.
+name = "tortoise"
+shift = 2
+hull = true
+vertices = [
+  [-56, -26, -70], [56, -26, -70], [56, -26, 60], [-56, -26, 60],
+  [-36, 24, -56], [36, 24, -56], [36, 24, 44], [-36, 24, 44],
+  [-24, -12, 84], [24, -12, 84],
+]

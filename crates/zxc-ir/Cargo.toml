@@ -1,0 +1,10 @@
+[package]
+name = "zxc-ir"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite compilers: typed SSA IR with block parameters, text form, verifier, reference interpreter, passes"
+
+[dependencies]
+# Source locations and debug types share the .fdbg model.
+zxc-debug = { path = "../zxc-debug" }

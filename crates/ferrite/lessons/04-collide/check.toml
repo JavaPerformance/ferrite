@@ -1,0 +1,36 @@
+# Lesson 4's checks: hit called with boxes that touch and boxes that do not.
+
+[[test]]
+name = "overlapping boxes touch"
+function = "hit"
+args = [10, 10, 14, 12]
+expect = { result = 1 }
+hint = "hit(10, 10, 14, 12) should be 1: dx = 4 and dy = 2 are both less than 8."
+
+[[test]]
+name = "a box to the left touches"
+function = "hit"
+args = [20, 20, 13, 20]
+expect = { result = 1 }
+hint = "hit(20, 20, 13, 20) should be 1: when ax is bigger, dx = ax - bx (7)."
+
+[[test]]
+name = "a box above touches"
+function = "hit"
+args = [50, 50, 50, 43]
+expect = { result = 1 }
+hint = "hit(50, 50, 50, 43) should be 1: when ay is bigger, dy = ay - by (7)."
+
+[[test]]
+name = "8 pixels apart do not touch"
+function = "hit"
+args = [10, 10, 18, 10]
+expect = { result = 0 }
+hint = "hit(10, 10, 18, 10) should be 0: dx = 8 is not less than 8 (use <, not <=)."
+
+[[test]]
+name = "far below does not touch"
+function = "hit"
+args = [10, 10, 12, 100]
+expect = { result = 0 }
+hint = "hit(10, 10, 12, 100) should be 0: they are close across but far apart down; both must be close."

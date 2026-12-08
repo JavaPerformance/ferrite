@@ -1,0 +1,216 @@
+{
+  "name": "ferrite-zx",
+  "displayName": "Ferrite: ZX Spectrum asm, C and BASIC",
+  "description": "Ferrite's language service (zx-lang-server: T-states per line, ;@ contracts on hover, live errors, rename across asm, C and BASIC) and debugger (ferrite --dap) for ZX Spectrum game projects.",
+  "version": "0.1.0",
+  "publisher": "ferrite",
+  "private": true,
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Debuggers"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "workspaceContains:**/ferrite-game.toml",
+    "onLanguage:c",
+    "onLanguage:cpp",
+    "onDebug"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "zx-asm",
+        "aliases": [
+          "Z80 assembler (Ferrite)",
+          "zx-asm"
+        ],
+        "extensions": [
+          ".asm",
+          ".z80s",
+          ".z80"
+        ],
+        "configuration": "./language-configuration-asm.json"
+      },
+      {
+        "id": "zx-basic",
+        "aliases": [
+          "ZX BASIC (Ferrite)",
+          "zx-basic"
+        ],
+        "extensions": [
+          ".bas",
+          ".bi"
+        ],
+        "configuration": "./language-configuration-basic.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "zx-asm",
+        "scopeName": "source.zx-asm",
+        "path": "./syntaxes/zx-asm.tmLanguage.json"
+      },
+      {
+        "language": "zx-basic",
+        "scopeName": "source.zx-basic",
+        "path": "./syntaxes/zx-basic.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "ferrite.restartServer",
+        "title": "Ferrite: Restart the language server"
+      }
+    ],
+    "configuration": {
+      "title": "Ferrite",
+      "properties": {
+        "ferrite.server.path": {
+          "type": "string",
+          "default": "zx-lang-server",
+          "markdownDescription": "The language server: `zx-lang-server` on the `PATH`, or its full path (`cargo build --release -p zx-lang-lsp` makes `target/release/zx-lang-server`)."
+        },
+        "ferrite.debugger.path": {
+          "type": "string",
+          "default": "ferrite",
+          "markdownDescription": "The Ferrite program whose `--dap` is the debug adapter (`docs/studio/DAP.md`)."
+        },
+        "ferrite.c.everywhere": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Serve every C file. Off: only C files and headers in a folder with `ferrite-game.toml` above them, so your other C keeps its own extensions."
+        },
+        "ferrite.buildOnSave": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Build the project (in memory, nothing written) on each save: link and layout errors, and the C and BASIC T-states per line."
+        },
+        "ferrite.tstates": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "T-states per line as inlay hints (asm from the emulator's Z80 core; C and BASIC from the last build)."
+        }
+      }
+    },
+    "breakpoints": [
+      {
+        "language": "zx-asm"
+      },
+      {
+        "language": "zx-basic"
+      },
+      {
+        "language": "c"
+      },
+      {
+        "language": "cpp"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "ferrite",
+        "label": "Ferrite (ZX Spectrum)",
+        "languages": [
+          "zx-asm",
+          "zx-basic",
+          "c"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "A game project folder (or its ferrite-game.toml), a .tap/.tzx tape, or a .z80/.sna/.szx snapshot.",
+                "default": "${workspaceFolder}"
+              },
+              "machine": {
+                "type": "string",
+                "description": "48k, 128k, +2, +2A, +3, pentagon (or 16k, tc2048). Default: the project's model."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Stop at the program's first instruction.",
+                "default": true
+              },
+              "fdbg": {
+                "type": "string",
+                "description": "The debug info for a tape or snapshot (default: beside it, same name)."
+              },
+              "sourceRoot": {
+                "type": "string",
+                "description": "Where the debug info's project-relative paths are (default: the project folder)."
+              },
+              "entry": {
+                "type": "string",
+                "description": "For tapes: the address or symbol where the program starts."
+              },
+              "pacing": {
+                "type": "string",
+                "enum": [
+                  "realtime",
+                  "fast"
+                ],
+                "description": "realtime (50 frames a second) or fast.",
+                "default": "realtime"
+              },
+              "noWrite": {
+                "type": "boolean",
+                "description": "Do not write the build's outputs into the project's build/ folder.",
+                "default": false
+              },
+              "window": {
+                "type": "boolean",
+                "description": "Show the machine in a window (not available yet: the adapter runs headless and says so).",
+                "default": false
+              },
+              "cwd": {
+                "type": "string",
+                "description": "The folder relative paths start from.",
+                "default": "${workspaceFolder}"
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "ferrite",
+            "request": "launch",
+            "name": "Debug the game (Ferrite)",
+            "program": "${workspaceFolder}",
+            "stopOnEntry": true
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Ferrite: debug a game project",
+            "description": "Build the project and debug it on the emulator",
+            "body": {
+              "type": "ferrite",
+              "request": "launch",
+              "name": "Debug the game (Ferrite)",
+              "program": "^\"\\${workspaceFolder}\"",
+              "stopOnEntry": true
+            }
+          },
+          {
+            "label": "Ferrite: debug a tape or snapshot",
+            "description": "A .tap/.tzx or .z80/.sna with its .fdbg",
+            "body": {
+              "type": "ferrite",
+              "request": "launch",
+              "name": "Debug a tape (Ferrite)",
+              "program": "^\"\\${workspaceFolder}/build/game.tap\"",
+              "machine": "128k"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

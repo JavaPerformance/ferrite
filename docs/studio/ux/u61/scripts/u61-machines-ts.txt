@@ -1,0 +1,3 @@
+# U6.1: machines-ts
+wait 40
+shot u61-machines-ts window

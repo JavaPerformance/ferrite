@@ -1,0 +1,12 @@
+[package]
+name = "z80-asm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Z80 assembler (all documented and undocumented instructions) for the built-in editor"
+
+[dependencies]
+
+[dev-dependencies]
+z80 = { path = "../z80" }
+zx = { path = "../zx" }

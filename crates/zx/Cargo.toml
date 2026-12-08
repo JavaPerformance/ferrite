@@ -1,0 +1,17 @@
+[package]
+name = "zx"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "ZX Spectrum machines: 16K/48K/128K/+2/+2A/+3/Pentagon, cycle-exact ULA, snapshots, tape"
+
+[dependencies]
+z80 = { path = "../z80" }
+zx-sound = { path = "../zx-sound" }
+zx-tape = { path = "../zx-tape" }
+zx-fdc = { path = "../zx-fdc" }
+zx-divmmc = { path = "../zx-divmmc" }
+zx-beta = { path = "../zx-beta" }
+zx-peripherals = { path = "../zx-peripherals" }
+# SZX snapshots store memory pages zlib-compressed.
+miniz_oxide = "0.8"

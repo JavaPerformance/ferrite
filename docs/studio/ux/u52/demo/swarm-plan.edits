@@ -1,0 +1,77 @@
+# U5.2: the edits that make a copy of Swarm read its colour plan (colours.asm).
+# Each edit: '@@ old', the text, '@@ new', its replacement, '@@ end'. Every old text
+# appears once in games/swarm/main.c. Read by scripts/make-swarm-copy.py and by the
+# tests (crates/ferrite/src/ui/gfx/clash_tests.rs, crates/ferrite-ai/tests/clash.rs).
+@@ old
+static const uint8_t row_ink[4] = { KIT_INK_MAGENTA, KIT_INK_CYAN, KIT_INK_GREEN, KIT_INK_YELLOW };
+@@ new
+static const uint8_t row_ink[4] = { KIT_INK_MAGENTA, KIT_INK_CYAN, KIT_INK_GREEN, KIT_INK_YELLOW };
+
+/* The colour plan (colours.asm: Ferrite's clash studio edits it, U5.2).
+   A sprite's ownership mask and INK ($FF: the game's own choice). */
+static void plan_paint(uint8_t slot, uint8_t own, uint8_t ink, uint8_t game_ink)
+{
+    kit_spr_paint(&kit_spr[slot], own, own == 0xFF ? 0 : (ink == 0xFF ? game_ink : ink));
+}
+
+/* A background cell's colours: the HUD's rows, else the playfield's PAPER
+   and INK (or the game's own INK). */
+static uint8_t plan_cell(uint8_t row, uint8_t game)
+{
+    if (row < CP_HUD_TOP || row >= CP_HUD_BOTTOM)
+        return CP_HUD;
+    return ((CP_FIELD_INK == 0xFF ? game : CP_FIELD_INK) & 0x47) | (CP_FIELD_PAPER << 3);
+}
+
+/* Locked cells keep their colours in the background. */
+static void plan_locks(void)
+{
+    for (const uint8_t *l = cp_locks; *l != 0xFF; l += 3)
+        kit_bg_attr[l[1]][l[0]] = l[2];
+}
+@@ end
+@@ old
+        uint8_t ink = row_ink[r] | KIT_BRIGHT;
+@@ new
+        uint8_t ink = plan_cell(3 + r * 2, row_ink[r] | KIT_BRIGHT);
+@@ end
+@@ old
+            a[c] = ink;
+    }
+    kit_bg_refresh_attrs();
+@@ new
+            a[c] = ink;
+    }
+    plan_locks();
+    kit_bg_refresh_attrs();
+@@ end
+@@ old
+        attr[i] = i < 32 ? KIT_INK_WHITE : (r & 1 ? KIT_INK_BLUE | KIT_BRIGHT : KIT_INK_WHITE);
+@@ new
+        attr[i] = plan_cell(i >> 5, r & 1 ? KIT_INK_BLUE | KIT_BRIGHT : KIT_INK_WHITE);
+@@ end
+@@ old
+        kit_spr_ink(slot, row_ink[cell >> 3] | KIT_BRIGHT);
+@@ new
+        plan_paint(slot, cell_kind(cell) == HORNET ? CP_OWN_HORNET : CP_OWN_MITE, cell_kind(cell) == HORNET ? CP_INK_HORNET : CP_INK_MITE, row_ink[cell >> 3] | KIT_BRIGHT);
+@@ end
+@@ old
+        kit_spr_ink(n + 1, row_ink[cell >> 3] | KIT_BRIGHT);
+@@ new
+        plan_paint(n + 1, kind == HORNET ? CP_OWN_HORNET : CP_OWN_MITE, kind == HORNET ? CP_INK_HORNET : CP_INK_MITE, row_ink[cell >> 3] | KIT_BRIGHT);
+@@ end
+@@ old
+    kit_spr_ink(n + 1, KIT_BRIGHT | KIT_INK_RED);
+@@ new
+    plan_paint(n + 1, CP_OWN_WARDEN, CP_INK_WARDEN, KIT_BRIGHT | KIT_INK_RED);
+@@ end
+@@ old
+        kit_spr_ink(KEEPER, (hurt & 4) ? KIT_INK_RED | KIT_BRIGHT : KIT_INK_WHITE | KIT_BRIGHT);
+@@ new
+        plan_paint(KEEPER, CP_OWN_KEEPER, (hurt & 4) ? KIT_INK_RED | KIT_BRIGHT : CP_INK_KEEPER, KIT_INK_WHITE | KIT_BRIGHT);
+@@ end
+@@ old
+    kit_spr_ink(KEEPER, KIT_BRIGHT | KIT_INK_WHITE);
+@@ new
+    plan_paint(KEEPER, CP_OWN_KEEPER, CP_INK_KEEPER, KIT_BRIGHT | KIT_INK_WHITE);
+@@ end

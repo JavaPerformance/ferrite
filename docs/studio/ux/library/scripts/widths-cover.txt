@@ -1,0 +1,34 @@
+# Covers, with a MADE-UP cover picture (invented for the screenshot and
+# placed in the isolated image cache; not the real inlay): a folder title
+# matched to the catalogue shows the catalogue's cover and facts, and the
+# catalogue's cards show covers when "Covers" is chosen.
+wait 30
+tab library
+wait 120
+click "Search titles"
+type "prince of the"
+wait 90
+click "Dizzy 6 - Dizzy, Prince of the YolkFolk"
+wait 120
+expect text "In the catalogue as"
+shot library-w@W@-10-folder-cover-madeup dock:bottom
+key Escape
+wait 10
+click "prince of the"
+key Escape
+wait 10
+#narrow click "☰ Sources"
+#narrow wait 10
+click "📚 Catalogue"
+wait-until "Catalogue of" 600
+click "Search titles"
+type "dizzy prince"
+key Enter
+wait 60
+#tiny click "…"
+#tiny wait 10
+#notiny click "Loading screens"
+#notiny wait 10
+click "Covers"
+wait 120
+shot library-w@W@-11-catalogue-covers-madeup dock:bottom

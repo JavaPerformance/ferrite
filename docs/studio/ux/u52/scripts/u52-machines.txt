@@ -1,0 +1,20 @@
+# U5.2d: the worst frame on each machine's colour hardware (48K, 8x2
+# multicolour, Timex 8x1 hi-colour, ULAplus, GigaScreen) with clash,
+# bytes and T-states; then the ULAplus palette editor.
+wait 40
+click 243,40
+wait 3
+click "⏫"
+wait 3
+click "🔨 Build"
+wait-until "Built swarm" 900
+click "⏺ Record 60 s"
+wait-until "Replayed" 3000
+click "Machines"
+wait 5
+expect text "GigaScreen"
+shot u52-machines window
+# The ULAplus tab (the Machines page also has a "ULAplus" title).
+click 460,183
+wait 5
+shot u52-ulaplus window

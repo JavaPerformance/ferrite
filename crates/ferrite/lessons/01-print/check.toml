@@ -1,0 +1,13 @@
+# Lesson 1's checks: the program run for half a second.
+
+[[run]]
+name = "HELLO is on row 10"
+frames = 25
+expect_text = { contains = "HELLO", row = 10 }
+hint = "Add the line  PRINT AT 10, 12; \"HELLO\"  after CLS (row 10 first, then column 12)."
+
+[[run]]
+name = "a point in the middle"
+frames = 25
+expect_pixels = [{ x = 128, y = 95 }]
+hint = "Add the line  PLOT 128, 96  after CLS: x 128 is half way across, y 96 half way up (0 is the bottom, 191 the top)."

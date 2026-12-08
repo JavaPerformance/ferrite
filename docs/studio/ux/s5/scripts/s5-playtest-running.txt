@@ -1,0 +1,8 @@
+# S5: a playtest running (started by --open-window playtest-run:PATH:
+# 2 runs of half a minute on each machine): the progress, the newest
+# run, Stop.
+drag 960,696 960,300 20
+wait-until "Runs 1 of 4" 30000
+wait 2
+shot s5-02-playtest-running dock:bottom
+expect text "Stop"

@@ -1,0 +1,29 @@
+# Lesson 2's checks: the program run, then moveShip called on its own
+# (before the program's POKE, CHR$(144) is the Spectrum's own first UDG,
+# a letter A: its second line is 0x3C).
+
+[[run]]
+name = "the ship moves"
+frames = 20
+expect_changes = "x"
+hint = "In moveShip, add 1 to x each time:  x = x + 1"
+
+[[run]]
+name = "it comes back on the left"
+frames = 100
+expect_memory = [{ address = "x", max = 31 }]
+hint = "x must stay between 0 and 31 (the columns): add  IF x > 31 THEN x = 0  after  x = x + 1"
+
+[[test]]
+name = "it rubs out the old picture"
+function = "moveShip"
+memory = [{ address = "_x", value = 5 }, { address = 0x4845, hex = "FF" }]
+expect_memory = [{ address = 0x4845, value = 0 }]
+hint = "Before moving, print a space where the ship was:  PRINT AT 10, x; \" \""
+
+[[test]]
+name = "it draws the ship in the new place"
+function = "moveShip"
+memory = [{ address = "_x", value = 5 }]
+expect_memory = [{ address = 0x4946, value = 0x3C }]
+hint = "After moving, print the ship at the new column:  PRINT AT 10, x; CHR$(144)"

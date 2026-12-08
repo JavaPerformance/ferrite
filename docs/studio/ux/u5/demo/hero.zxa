@@ -1,0 +1,106 @@
+# U5.0's demo for the screenshots: a hero with coloured layers (a red
+# body, a bright cyan visor, a yellow belt): it clashes on the 48K and
+# not with the Timex's 8x1 cells.
+format 2
+target 48k
+
+image hero 16 14 hot 8 7 box -6 -6 12 13 shifts 8 ink 2
+|     ######     |
+|    #......#    |
+|   #.######.#   |
+|   #.#....#.#   |
+|   #.######.#   |
+|    #......#    |
+|  ############  |
+| #.##########.# |
+| #.#........#.# |
+| #.##########.# |
+|  ############  |
+|    ##    ##    |
+|   ###    ###   |
+|  ####    ####  |
+layer visor ink 13
+|                |
+|                |
+|                |
+|   ##########   |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+layer belt ink 6
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+| ############## |
+|                |
+|                |
+|                |
+|                |
+|                |
+
+image hero_step 16 14 hot 8 7 box -6 -6 12 13 shifts 8 ink 2
+|     ######     |
+|    #......#    |
+|   #.######.#   |
+|   #.#....#.#   |
+|   #.######.#   |
+|    #......#    |
+|  ############  |
+| #.##########.# |
+| #.#........#.# |
+| #.##########.# |
+|  ############  |
+|    ##   ##     |
+|   ###    ##    |
+|  ####     ###  |
+layer visor ink 13
+|                |
+|                |
+|                |
+|   ##########   |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+layer belt ink 6
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+|                |
+| ############## |
+|                |
+|                |
+|                |
+|                |
+|                |
+
+anim walk fps 25
+show hero 6
+show hero_step 6
+loop 0
+track bob y
+key 0 0 inout
+key 6 -1 inout
+key 12 0 inout

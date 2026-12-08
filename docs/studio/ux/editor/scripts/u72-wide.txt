@@ -1,0 +1,68 @@
+# U7.2 in a wide pane (the Editor moved to the bottom dock): the minimap,
+# Ctrl+Shift+L (a cursor on every "ld"), a column selection, folds, and
+# side by side split views. See run-u72.sh.
+wait 30
+tab project
+wait 20
+click "📝 main.c"
+wait 8
+click "📝 util.asm"
+wait 10
+rclick "Editor"
+wait 5
+click "Move to the bottom dock"
+wait 20
+# A taller bottom dock (its top edge dragged up).
+drag 960,779 960,300 20
+wait 10
+click "util.asm"
+wait 5
+key Ctrl+G
+wait 3
+type "23"
+key Enter
+wait 5
+key Ctrl+Right
+key Left
+key Ctrl+Shift+L
+wait 5
+shot u72-01-cursors dock:bottom
+key Escape
+wait 3
+drag alt+shift "ld hl,(rnd_seed)" "rra" 12
+wait 5
+shot u72-02-column dock:bottom
+key Escape
+wait 3
+key Ctrl+Shift+-
+wait 8
+shot u72-03-folded-asm dock:bottom
+key Ctrl+Shift+=
+wait 3
+# The minimap: the whole file small, the box of the lines on screen;
+# the find matches marked on its right edge.
+key Ctrl+F
+wait 3
+type "rand"
+wait 8
+shot u72-06-minimap dock:bottom
+key Escape
+wait 3
+key Ctrl+G
+wait 3
+type "1"
+key Enter
+wait 5
+key Ctrl+\
+wait 8
+key Ctrl+G
+wait 3
+type "57"
+key Enter
+wait 8
+shot u72-07-split-same dock:bottom
+click "rand:"
+wait 5
+click "main.c"
+wait 10
+shot u72-08-split-two dock:bottom

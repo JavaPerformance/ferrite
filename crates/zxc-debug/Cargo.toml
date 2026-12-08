@@ -1,0 +1,10 @@
+[package]
+name = "zxc-debug"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite compilers: the debug-info model and the .fdbg reader/writer (line table, scopes, typed variables, unwind, call sites)"
+
+[dependencies]
+# Float (ROM 5-byte) values are formatted exactly as PRINT shows them.
+zx-romfp = { path = "../zx-romfp" }

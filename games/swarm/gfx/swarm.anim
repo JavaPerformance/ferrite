@@ -1,0 +1,142 @@
+# Swarm's sprites and their animations (the studio's animation editor
+# opens this file; ferrite_games::swarm builds the frames from it).
+# Rows: # ink, . paper (opaque), space transparent; `outline` makes the
+# mask from the ink with a one-pixel border.
+
+format 1
+image keeper 16 12 hot 8 6 box -7 -4 14 10 shifts 8 outline
+|       ##       |
+|      #..#      |
+|      #..#      |
+|     ##..##     |
+|  #  ######  #  |
+|  #.########.#  |
+| ############## |
+|###..######..###|
+|################|
+|## ##  ##  ## ##|
+|#   ##    ##   #|
+|     #    #     |
+
+image mite_a 16 8 hot 8 4 box -6 -3 12 7 shifts 4 outline
+|##            ##|
+| ##   ####   ## |
+|  ## #....# ##  |
+|   ##.#..#.##   |
+|    #.#..#.#    |
+|     #....#     |
+|      ####      |
+|       ##       |
+
+image mite_b 16 8 hot 8 4 box -6 -3 12 7 shifts 4 outline
+|                |
+|      ####      |
+|   ##.#..#.##   |
+| ####.#..#.#### |
+|## ##.#..#.## ##|
+|     #....#     |
+|      ####      |
+|       ##       |
+
+image hornet_a 16 8 hot 8 4 box -6 -3 12 7 shifts 4 outline
+|#     #..#     #|
+|##    #..#    ##|
+| ###  ####  ### |
+|  ####.##.####  |
+|   ###.##.###   |
+|     ######     |
+|     #.##.#     |
+|      #..#      |
+
+image hornet_b 16 8 hot 8 4 box -6 -3 12 7 shifts 4 outline
+|      #..#      |
+|      #..#      |
+|      ####      |
+|#####.####.#####|
+| ####.#..#.#### |
+|  ###.####.###  |
+|     #.##.#     |
+|      #..#      |
+
+image hornet_r_a 16 10 hot 8 5 box -7 -2 14 5 shifts 4 outline
+|    ##          |
+|   ####         |
+|    ####        |
+|     ###  ##    |
+|#  #######.###  |
+|######..####.###|
+|#  #######.###  |
+|     #  #       |
+|    #    #      |
+|                |
+
+image hornet_r_b 16 10 hot 8 5 box -7 -2 14 5 shifts 4 outline
+|                |
+|                |
+|                |
+|          ##    |
+|#  #######.###  |
+|######..####.###|
+|#  #######.###  |
+|    #####       |
+|   ####         |
+|    ##          |
+
+image hornet_l_a mirror hornet_r_a
+image hornet_l_b mirror hornet_r_b
+
+image warden_a 24 16 hot 12 8 box -10 -6 20 13 shifts 4 outline
+|         ######         |
+|       ##########       |
+|     ###..####..###     |
+|    ####..####..####    |
+|   ##################   |
+|  ####.##########.####  |
+| #####.##########.##### |
+|########################|
+|##  ##.##.####.##.##  ##|
+|#    #.##.####.##.#    #|
+|     ##############     |
+|      #..######..#      |
+|     ##  #    #  ##     |
+|    ##   #    #   ##    |
+|   ##    ##  ##    ##   |
+|         #    #         |
+
+image warden_b 24 16 hot 12 8 box -10 -6 20 13 shifts 4 outline
+|         ######         |
+|       ##########       |
+|     ###..####..###     |
+|    ####..####..####    |
+|   ##################   |
+|  ####.##########.####  |
+| #####.##########.##### |
+|########################|
+|##  ##.##.####.##.##  ##|
+|#    #.##.####.##.#    #|
+|     ##############     |
+|      #..######..#      |
+|      ## #    # ##      |
+|      #  #    #  #      |
+|      #  ##  ##  #      |
+|         #    #         |
+
+anim mite_flap
+show mite_a 4
+show mite_b 4
+loop 0
+
+anim hornet_right
+show hornet_r_a 3
+show hornet_r_b 3
+loop 0
+
+anim hornet_left
+show hornet_l_a 3
+show hornet_l_b 3
+loop 0
+
+anim warden_walk
+show warden_a 8
+show warden_b 8
+loop 0

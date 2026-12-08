@@ -1,0 +1,17 @@
+{
+  "name": "ZX BASIC (Ferrite)",
+  "scopeName": "source.zx-basic",
+  "patterns": [
+    { "name": "comment.line.apostrophe.zx-basic", "match": "'.*$" },
+    { "name": "comment.line.rem.zx-basic", "match": "(?i)\\bREM\\b.*$" },
+    { "name": "string.quoted.double.zx-basic", "begin": "\"", "end": "\"|$" },
+    { "name": "meta.preprocessor.zx-basic", "match": "^\\s*#\\s*\\w+.*$" },
+    { "name": "constant.numeric.line-number.zx-basic", "match": "^\\s*[0-9]+\\b" },
+    { "begin": "(?i)^\\s*ASM\\b", "end": "(?i)^\\s*END\\s+ASM\\b", "name": "meta.embedded.block.zx-asm", "patterns": [{ "include": "source.zx-asm" }] },
+    { "name": "keyword.control.zx-basic", "match": "(?i)\\b(IF|THEN|ELSE|ELSEIF|END|FOR|TO|STEP|NEXT|WHILE|WEND|DO|LOOP|UNTIL|EXIT|CONTINUE|GOTO|GOSUB|RETURN|SELECT|CASE|SUB|FUNCTION|DECLARE|BYREF|BYVAL|FASTCALL|STDCALL|STOP)\\b" },
+    { "name": "storage.type.zx-basic", "match": "(?i)\\b(DIM|CONST|AS|TYPE|PTR|UBYTE|BYTE|UINTEGER|INTEGER|ULONG|LONG|FIXED|FLOAT|STRING|BOOLEAN)\\b" },
+    { "name": "keyword.operator.zx-basic", "match": "(?i)\\b(AND|OR|NOT|XOR|MOD|SHL|SHR|bAND|bOR|bXOR|bNOT)\\b" },
+    { "name": "support.function.zx-basic", "match": "(?i)\\b(PRINT|INPUT|LET|POKE|PEEK|BORDER|PAPER|INK|BRIGHT|FLASH|INVERSE|OVER|CLS|PLOT|DRAW|CIRCLE|BEEP|PAUSE|RANDOMIZE|RND|INKEY|CODE|CHR|STR|VAL|LEN|ABS|INT|SGN|SQR|SIN|COS|TAN|AT|TAB|USR|IN|OUT|LOAD|SAVE|DATA|READ|RESTORE)\\b\\$?" },
+    { "name": "constant.numeric.zx-basic", "match": "(\\$|0x)[0-9A-Fa-f]+\\b|%[01]+\\b|\\b[0-9]+(\\.[0-9]+)?([eE][-+]?[0-9]+)?\\b" }
+  ]
+}

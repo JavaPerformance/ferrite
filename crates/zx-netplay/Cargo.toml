@@ -1,0 +1,9 @@
+[package]
+name = "zx-netplay"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Rollback netplay for two players over UDP, built on Ferrite's deterministic machine and save states"
+
+[dependencies]
+zx = { path = "../zx" }

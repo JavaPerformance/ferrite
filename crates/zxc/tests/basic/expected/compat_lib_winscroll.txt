@@ -1,0 +1,25 @@
+   ABCDEFGHIJKL
+QRSTUVWXYZ[\ ^_`
+abc defhijklmnop
+qrs tuvxyzABCDEF
+GHIKLM NOPQRSTUV
+WXY[\] ^_`abcdef
+ghizABCnopqrstuv
+wxyPQRSDEFGHIJKL
+MNO    T     Z[\
+]^_`abcdUVWXYjkl
+mnopqrstefghizAB
+CDEFGHIJKLMNOPQR
+
+
+
+
+
+
+
+
+done
+
+
+
+border 7

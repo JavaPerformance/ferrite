@@ -1,0 +1,192 @@
+{
+ "_index": "zxinfo-20261101-195238",
+ "_id": "0009457",
+ "_version": 1,
+ "_seq_no": 10485,
+ "_primary_term": 3,
+ "found": true,
+ "_source": {
+  "contentType": "SOFTWARE",
+  "zxinfoVersion": "1.0.243",
+  "title": "Acheton",
+  "alsoKnownAs": null,
+  "originalYearOfRelease": 1988,
+  "originalMonthOfRelease": null,
+  "originalDayOfRelease": null,
+  "machineType": "ZX-Spectrum 128 +3",
+  "numberOfPlayers": 1,
+  "multiplayerMode": null,
+  "multiplayerType": null,
+  "xrated": 0,
+  "genre": "Adventure Game: Text-Only",
+  "genreType": "Adventure Game",
+  "genreSubType": "Text-Only",
+  "isbn": null,
+  "language": "English",
+  "originalPublication": "Topologika",
+  "originalPrice": null,
+  "availability": "Available",
+  "score": {
+   "score": null,
+   "votes": null
+  },
+  "controls": [],
+  "remarks": "+3 disk only",
+  "hardwareBlurb": null,
+  "knownErrors": null,
+  "publishers": [
+   {
+    "publisherSeq": 1,
+    "name": "Topologika",
+    "country": "UK",
+    "labelType": "Company",
+    "notes": []
+   }
+  ],
+  "authors": [
+   {
+    "type": "Creator",
+    "authorSeq": 1,
+    "name": "Jonathan Partington",
+    "country": "UK",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": []
+   },
+   {
+    "type": "Creator",
+    "authorSeq": 2,
+    "name": "David Seal",
+    "country": "UK",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": []
+   },
+   {
+    "type": "Creator",
+    "authorSeq": 3,
+    "name": "Jon Thackray",
+    "country": "UK",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": []
+   }
+  ],
+  "releases": [
+   {
+    "releaseSeq": 0,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "Topologika",
+      "country": "UK",
+      "labelType": "Company"
+     }
+    ],
+    "releaseTitles": [],
+    "yearOfRelease": 1988,
+    "diskPrice": {
+     "amount": "9.95",
+     "currency": "£",
+     "prefix": 1
+    },
+    "code": null,
+    "barcode": null,
+    "dl": null,
+    "files": [
+     {
+      "path": "/zxdb/sinclair/entries/0009457/Acheton(SideA).dsk.zip",
+      "size": 128845,
+      "type": "Disk image",
+      "format": "+3 disk (DSK)",
+      "origin": null,
+      "comments": null,
+      "encodingScheme": "None"
+     },
+     {
+      "path": "/zxdb/sinclair/entries/0009457/Acheton(SideB).dsk.zip",
+      "size": 11244,
+      "type": "Disk image",
+      "format": "+3 disk (DSK)",
+      "origin": null,
+      "comments": null,
+      "encodingScheme": "None"
+     }
+    ]
+   }
+  ],
+  "copyright": [],
+  "features": [],
+  "featuresZX81": [],
+  "competition": [],
+  "themedGroup": [],
+  "unsortedGroup": [],
+  "demoParty": [],
+  "graphicalView": [],
+  "programmingLanguage": [],
+  "screenMovement": [],
+  "sport": [],
+  "otherSystems": [
+   {
+    "name": "BBC Micro",
+    "url": "https://bbcmicro.co.uk/game.php?id=2020"
+   }
+  ],
+  "compilationContents": [],
+  "authoring": [],
+  "editorOf": [],
+  "editBy": [],
+  "requiresHardware": [],
+  "requiredByHardware": [],
+  "addOnDependsOn": [],
+  "addOnAvailable": [],
+  "runsWith": [],
+  "requiredToRun": [],
+  "derivedFrom": [],
+  "originOf": [],
+  "bundledWith": [],
+  "bundleContent": [],
+  "duplicateOf": [],
+  "duplicatedBy": [],
+  "inBook": [],
+  "bookContents": [],
+  "additionalDownloads": [
+   {
+    "path": "/zxdb/sinclair/entries/0009457/0009457-run-1.scr",
+    "size": 6912,
+    "type": "Running screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0009457/Acheton_Media.jpg",
+    "size": 171069,
+    "type": "Media scan",
+    "format": "Picture (JPG)",
+    "language": null
+   }
+  ],
+  "screens": [
+   {
+    "entry_id": 9457,
+    "release_seq": "0",
+    "filename": "0009457-run-1.png",
+    "url": "/zxscreens/0009457/0009457-run-1.png",
+    "scrUrl": "/zxdb/sinclair/entries/0009457/0009457-run-1.scr",
+    "size": 4432,
+    "type": "Running screen",
+    "format": "Picture",
+    "title": ""
+   }
+  ]
+ }
+}

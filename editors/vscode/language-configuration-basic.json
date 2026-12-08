@@ -1,0 +1,16 @@
+{
+  "comments": { "lineComment": "'" },
+  "brackets": [["(", ")"], ["{", "}"]],
+  "autoClosingPairs": [
+    { "open": "(", "close": ")" },
+    { "open": "{", "close": "}" },
+    { "open": "\"", "close": "\"", "notIn": ["string", "comment"] }
+  ],
+  "surroundingPairs": [["(", ")"], ["\"", "\""]],
+  "wordPattern": "[A-Za-z_][A-Za-z0-9_]*\\$?",
+  "indentationRules": {
+    "increaseIndentPattern": "^\\s*(SUB|FUNCTION|IF\\b.*\\bTHEN\\s*$|FOR|WHILE|DO|TYPE|SELECT|ELSE|CASE)\\b",
+    "decreaseIndentPattern": "^\\s*(END|NEXT|WEND|LOOP|ELSE|CASE)\\b"
+  },
+  "folding": { "markers": { "start": "^\\s*(SUB|FUNCTION|TYPE)\\b", "end": "^\\s*END\\s+(SUB|FUNCTION|TYPE)\\b" } }
+}

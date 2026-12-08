@@ -1,0 +1,90 @@
+//! The Z80 unit tests in games/kit/tests/kit.toml (run against the kit
+//! demo), games/kit/tests/kit2.toml (Kit 2's modules, run against
+//! Gauges), games/kit/tests/kit3.toml (Kit 3's, run against Swarm),
+//! games/kit/tests/kit4.toml (Kit 4's, run against Rooms) and
+//! games/showcase/tests/*.toml (Glimmerwood), through zx-unit:
+//! the same runner as the Project tab, `ferrite --test-project` and the AI
+//! designer's run_tests. The generated assets (`gen/...`) are served from
+//! memory, as the builds here do.
+//!
+//! `FERRITE_UPDATE_SNAPSHOTS=1 cargo test -p ferrite-games --test unit`
+//! rewrites the PNG snapshots the tests compare with.
+
+use ferrite_games::{demo, games_dir, showcase};
+use zx_unit::{DirProject, Options};
+
+fn run(p: ferrite_games::project::Project, extra: &[(&str, &str)]) -> zx_unit::Report {
+    let mut d = DirProject::new(&p.dir);
+    d.overlay = p.generated;
+    for (as_path, file) in extra {
+        d.overlay.insert(as_path.to_string(), std::fs::read(games_dir().join(file)).unwrap());
+    }
+    let opts = Options { update_snapshots: std::env::var_os("FERRITE_UPDATE_SNAPSHOTS").is_some(), ..Default::default() };
+    let r = zx_unit::run_project(&d, &opts);
+    println!("{}", r.text(usize::MAX));
+    r
+}
+
+#[test]
+fn kit_routines() {
+    // The demo has no tests of its own: the kit's file, as a kit project
+    // created by Ferrite has it.
+    let r = run(demo::project(), &[("tests/kit.toml", "kit/tests/kit.toml")]);
+    assert!(r.ok(), "{}", r.text(0));
+    assert!(r.passed() >= 12, "{}", r.text(0));
+}
+
+/// Kit 2's modules (games/kit/tests/kit2.toml) on Gauges, which includes
+/// them all.
+#[test]
+fn kit2_routines() {
+    let r = run(ferrite_games::gauges::project(), &[("tests/kit2.toml", "kit/tests/kit2.toml")]);
+    assert!(r.ok(), "{}", r.text(0));
+    assert!(r.passed() >= 60, "{}", r.text(0));
+}
+
+/// Kit 3's modules (games/kit/tests/kit3.toml) on Swarm, which includes
+/// them all: every public routine of sprites2, collide and actor.
+#[test]
+fn kit3_routines() {
+    let r = run(ferrite_games::swarm::project(), &[("tests/kit3.toml", "kit/tests/kit3.toml")]);
+    assert!(r.ok(), "{}", r.text(0));
+    assert!(r.passed() >= 39, "{}", r.text(0));
+}
+
+/// Kit 4's modules (games/kit/tests/kit4.toml) on Rooms, which includes
+/// them all: every public routine of bankres, map and plat.
+#[test]
+fn kit4_routines() {
+    let r = run(ferrite_games::rooms::project(), &[("tests/kit4.toml", "kit/tests/kit4.toml")]);
+    assert!(r.ok(), "{}", r.text(0));
+    assert!(r.passed() >= 20, "{}", r.text(0));
+}
+
+/// Kit 6's modules (games/kit/tests/kit6.toml) on Low Orbit, which
+/// includes them all.
+#[test]
+fn kit6_routines() {
+    let r = run(ferrite_games::loworbit::project(), &[("tests/kit6.toml", "kit/tests/kit6.toml")]);
+    assert!(r.ok(), "{}", r.text(0));
+    assert!(r.passed() >= 8, "{}", r.text(0));
+}
+
+/// Kit 8's isometric rooms (games/kit/tests/kit8.toml) on Cogwhistle,
+/// which includes them: every public routine of iso.
+#[test]
+fn kit8_routines() {
+    let r = run(ferrite_games::cogwhistle::project(), &[("tests/kit8.toml", "kit/tests/kit8.toml")]);
+    assert!(r.ok(), "{}", r.text(0));
+    assert!(r.passed() >= 15, "{}", r.text(0));
+}
+
+#[test]
+fn glimmerwood_routines() {
+    let r = run(showcase::project(), &[]);
+    assert!(r.ok(), "{}", r.text(0));
+    assert!(r.passed() >= 14, "{}", r.text(0));
+    // The HUD redraw is in the frame loop: its cost is part of the test.
+    let hud = r.results.iter().find(|t| t.name.starts_with("hud_digits: draws")).unwrap();
+    assert!(hud.tstates.is_some_and(|t| t < 3500), "{:?}", hud.tstates);
+}

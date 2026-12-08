@@ -1,0 +1,19 @@
+# S6: "What would moving this to a bank save?" on Glimmerwood 2: bank 1's
+# hot play logic (M10b's contention hint) to bank 4, with the level data
+# it reads (--open-window mem-budget:move=hot1:4; run-s6.sh).
+wait 30
+tab project
+wait 10
+click "🔨 Build"
+wait 150
+tab mem-budget
+wait 10
+drag 960,778 960,330 20
+wait 20
+expect text "25 functions and 27 variables"
+shot s6-06-move-hot-code dock:bottom
+# The code alone: level_setup reads bank 1's level data.
+click "with its banked data"
+wait 20
+expect text "not allowed"
+shot s6-07-move-without-data dock:bottom

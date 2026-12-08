@@ -1,0 +1,12 @@
+[package]
+name = "zx-divmmc"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "DivMMC (esxDOS) interface: automapping memory, SPI SD card"
+
+[dependencies]
+
+[dev-dependencies]
+# Only for the Z80 harness that boots real firmware (tests/esxdos.rs).
+z80 = { path = "../z80" }

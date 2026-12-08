@@ -1,0 +1,44 @@
+# The arcade shooter's sprites and animations (Sprites 2). The graphics
+# studio's animation editor opens this file. Rows: # ink, . paper
+# (opaque), space transparent; `outline` makes the mask from the ink with
+# a one-pixel border. New projects make gen/sprites.asm from it.
+
+format 1
+image ship 16 12 hot 8 6 box -7 -4 14 10 shifts 8 outline
+|       ##       |
+|      #..#      |
+|      #..#      |
+|     ##..##     |
+|  #  ######  #  |
+|  #.########.#  |
+| ############## |
+|###..######..###|
+|################|
+|## ##  ##  ## ##|
+|#   ##    ##   #|
+|     #    #     |
+
+image bug_a 16 8 hot 8 4 box -6 -3 12 7 shifts 4 outline
+|##            ##|
+| ##   ####   ## |
+|  ## #....# ##  |
+|   ##.#..#.##   |
+|    #.#..#.#    |
+|     #....#     |
+|      ####      |
+|       ##       |
+
+image bug_b 16 8 hot 8 4 box -6 -3 12 7 shifts 4 outline
+|                |
+|      ####      |
+|   ##.#..#.##   |
+| ####.#..#.#### |
+|## ##.#..#.## ##|
+|     #....#     |
+|      ####      |
+|       ##       |
+
+anim bug_flap
+show bug_a 4
+show bug_b 4
+loop 0

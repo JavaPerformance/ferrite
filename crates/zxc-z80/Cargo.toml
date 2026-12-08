@@ -1,0 +1,17 @@
+[package]
+name = "zxc-z80"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite compilers: the Z80 backend (instruction selection, register cache, frames, contract calls, cost table, debug records)"
+
+[dependencies]
+zxc-ir = { path = "../zxc-ir" }
+zxc-contract = { path = "../zxc-contract" }
+zxc-debug = { path = "../zxc-debug" }
+# The runtime routines' contracts (IPRA: what a call of one changes).
+zxc-rt = { path = "../zxc-rt" }
+
+[dev-dependencies]
+z80-asm = { path = "../z80-asm" }
+z80 = { path = "../z80" }

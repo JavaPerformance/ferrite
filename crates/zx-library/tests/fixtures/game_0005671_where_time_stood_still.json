@@ -1,0 +1,461 @@
+{
+ "_index": "zxinfo-20261101-195238",
+ "_id": "0005671",
+ "_version": 1,
+ "_seq_no": 8868,
+ "_primary_term": 3,
+ "found": true,
+ "_source": {
+  "contentType": "SOFTWARE",
+  "zxinfoVersion": "1.0.243",
+  "title": "Where Time Stood Still",
+  "alsoKnownAs": "The Land That Time Forgot;;Tibet",
+  "originalYearOfRelease": 1988,
+  "originalMonthOfRelease": null,
+  "originalDayOfRelease": null,
+  "machineType": "ZX-Spectrum 128K",
+  "numberOfPlayers": 1,
+  "multiplayerMode": null,
+  "multiplayerType": null,
+  "xrated": 0,
+  "genre": "Adventure Game: Graphic",
+  "genreType": "Adventure Game",
+  "genreSubType": "Graphic",
+  "isbn": null,
+  "language": "English",
+  "originalPublication": "Ocean Software Ltd",
+  "originalPrice": {
+   "amount": "7.95",
+   "currency": "£",
+   "prefix": 1
+  },
+  "availability": "Available",
+  "score": {
+   "score": 8.48,
+   "votes": 194
+  },
+  "controls": [
+   {
+    "control": "Cursor"
+   },
+   {
+    "control": "Interface 2 (right)"
+   },
+   {
+    "control": "Kempston Joystick"
+   },
+   {
+    "control": "Redefineable keys"
+   }
+  ],
+  "remarks": "According to <A HREF=\"page.php?issue_id=1030&page=8\">Crash</A>, \"Ocean's brilliant arcade adventure 128K-only Where Time Stood Still has been crammed into 48K!\", but no evidence of this feat seems to exist.",
+  "hardwareBlurb": null,
+  "knownErrors": null,
+  "publishers": [
+   {
+    "publisherSeq": 1,
+    "name": "Ocean Software Ltd",
+    "country": "UK",
+    "labelType": "Company: Publisher/Manager",
+    "notes": [
+     {
+      "text": "1st Best Software House - 1987 Crash Readers Awards.",
+      "noteType": "A"
+     },
+     {
+      "text": "1st Best Software House - 1989 Crash Readers Awards.",
+      "noteType": "A"
+     },
+     {
+      "text": "1st Best Software House - 1990 Crash Readers Awards.",
+      "noteType": "A"
+     },
+     {
+      "text": "2nd Best Software House - 1986 Crash Readers Awards.",
+      "noteType": "A"
+     }
+    ]
+   }
+  ],
+  "authors": [
+   {
+    "type": "Creator",
+    "authorSeq": 1,
+    "name": "John Heap",
+    "country": "UK",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": "Denton Designs",
+    "groupCountry": "UK",
+    "groupType": "Company: Publisher/Manager",
+    "notes": []
+   },
+   {
+    "type": "Creator",
+    "authorSeq": 2,
+    "name": "Fred Gray",
+    "country": "UK",
+    "labelType": "Person",
+    "roles": [],
+    "groupName": "Denton Designs",
+    "groupCountry": "UK",
+    "groupType": "Company: Publisher/Manager",
+    "notes": []
+   },
+   {
+    "type": "Contributor",
+    "authorSeq": 3,
+    "name": "Bob Wakelin",
+    "country": null,
+    "labelType": "Person",
+    "roles": [
+     {
+      "roleType": "A",
+      "roleName": "Inlay/Poster Art"
+     }
+    ],
+    "groupName": null,
+    "groupCountry": null,
+    "groupType": null,
+    "notes": []
+   }
+  ],
+  "releases": [
+   {
+    "releaseSeq": 0,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "Ocean Software Ltd",
+      "country": "UK",
+      "labelType": "Company: Publisher/Manager"
+     }
+    ],
+    "releaseTitles": [
+     "The Land That Time Forgot",
+     "Tibet"
+    ],
+    "yearOfRelease": 1988,
+    "releasePrice": {
+     "amount": "7.95",
+     "currency": "£",
+     "prefix": 1
+    },
+    "diskPrice": {
+     "amount": "14.95",
+     "currency": "£",
+     "prefix": 1
+    },
+    "code": null,
+    "barcode": null,
+    "dl": null,
+    "files": [
+     {
+      "path": "/pub/sinclair/games/w/WhereTimeStoodStill.dsk.zip",
+      "size": 82476,
+      "type": "Disk image",
+      "format": "+3 disk (DSK)",
+      "origin": "Original release (O)",
+      "comments": null,
+      "encodingScheme": "None"
+     },
+     {
+      "path": "/pub/sinclair/games/w/WhereTimeStoodStill.tap.zip",
+      "size": 74895,
+      "type": "Tape image",
+      "format": "Tape (TAP)",
+      "origin": null,
+      "comments": null,
+      "encodingScheme": "Undetermined"
+     },
+     {
+      "path": "/pub/sinclair/games/w/WhereTimeStoodStill.tzx.zip",
+      "size": 81719,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Original release (O)",
+      "comments": null,
+      "encodingScheme": "SpeedLock 7"
+     },
+     {
+      "path": "/zxdb/sinclair/entries/0005671/WhereTimeStoodStill(Fixed).dsk.zip",
+      "size": 82773,
+      "type": "Disk image",
+      "format": "+3 disk (DSK)",
+      "origin": null,
+      "comments": "Fixed: added suitable second copy of  3 Speedlock weak sector",
+      "encodingScheme": "None"
+     },
+     {
+      "path": "/zxdb/sinclair/entries/0005671/WhereTimeStoodStill.mdr.zip",
+      "size": 85560,
+      "type": "Disk image",
+      "format": "Microdrive cartridge (MDR)",
+      "origin": null,
+      "comments": "Unofficial - Created by Redgatemodels (09/24)",
+      "encodingScheme": "None"
+     }
+    ]
+   },
+   {
+    "releaseSeq": 1,
+    "publishers": [
+     {
+      "publisherSeq": 1,
+      "name": "Erbe Software S.A.",
+      "country": "Spain",
+      "labelType": "Company"
+     }
+    ],
+    "releaseTitles": [],
+    "yearOfRelease": 1988,
+    "releasePrice": {
+     "amount": "875",
+     "currency": "Ptas",
+     "prefix": 0
+    },
+    "code": "SE339",
+    "barcode": null,
+    "dl": "M-34360-1987",
+    "files": [
+     {
+      "path": "/pub/sinclair/games/w/WhereTimeStoodStill(ErbeSoftwareS.A.).tap.zip",
+      "size": 75156,
+      "type": "Tape image",
+      "format": "Tape (TAP)",
+      "origin": "Re-release (R)",
+      "comments": null,
+      "encodingScheme": "None"
+     },
+     {
+      "path": "/pub/sinclair/games/w/WhereTimeStoodStill(ErbeSoftwareS.A.).tzx.zip",
+      "size": 77358,
+      "type": "Tape image",
+      "format": "Perfect tape (TZX)",
+      "origin": "Re-release (R)",
+      "comments": null,
+      "encodingScheme": "None"
+     }
+    ]
+   }
+  ],
+  "copyright": [],
+  "features": [
+   {
+    "name": "AY Sound"
+   }
+  ],
+  "featuresZX81": [],
+  "competition": [],
+  "themedGroup": [
+   {
+    "name": "Dinosaurs"
+   }
+  ],
+  "unsortedGroup": [],
+  "demoParty": [],
+  "graphicalView": [
+   {
+    "name": "Isometric 3D Graphics"
+   }
+  ],
+  "programmingLanguage": [],
+  "screenMovement": [
+   {
+    "name": "Multi-directional Scrolling"
+   }
+  ],
+  "sport": [],
+  "otherSystems": [
+   {
+    "name": "PC/DOS",
+    "url": "http://www.abandonia.com/games/921"
+   },
+   {
+    "name": "Amiga",
+    "url": "https://www.lemonamiga.com/games/details.php?id=3658"
+   },
+   {
+    "name": "Atari ST",
+    "url": "https://www.atarilegend.com/games/games_detail.php?game_id=138"
+   }
+  ],
+  "compilationContents": [],
+  "authoring": [],
+  "editorOf": [],
+  "editBy": [],
+  "requiresHardware": [],
+  "requiredByHardware": [],
+  "addOnDependsOn": [],
+  "addOnAvailable": [],
+  "runsWith": [],
+  "requiredToRun": [],
+  "derivedFrom": [],
+  "originOf": [],
+  "bundledWith": [],
+  "bundleContent": [],
+  "duplicateOf": [],
+  "duplicatedBy": [],
+  "inBook": [],
+  "bookContents": [],
+  "additionalDownloads": [
+   {
+    "path": "/zxdb/sinclair/entries/0005671/WhereTimeStoodStill.jpg",
+    "size": 823106,
+    "type": "Inlay - Front",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0005671/WhereTimeStoodStill_Back.jpg",
+    "size": 674952,
+    "type": "Inlay - Back",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/screens/load/w/scr/WhereTimeStoodStill.scr",
+    "size": 6912,
+    "type": "Loading screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0005671/0005671-run-1.scr",
+    "size": 6912,
+    "type": "Running screen",
+    "format": "Screen dump (SCR)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-info/w/WhereTimeStoodStill.pdf",
+    "size": 757688,
+    "type": "Instructions",
+    "format": "Document (PDF)",
+    "language": "English"
+   },
+   {
+    "path": "/pub/sinclair/games-info/w/WhereTimeStoodStill.txt",
+    "size": 11308,
+    "type": "Instructions",
+    "format": "Document (TXT)",
+    "language": "English"
+   },
+   {
+    "path": "/pub/sinclair/games-maps/w/WhereTimeStoodStill.jpg",
+    "size": 424319,
+    "type": "Game map",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-maps/w/WhereTimeStoodStill_2.jpg",
+    "size": 622019,
+    "type": "Game map",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-maps/w/WhereTimeStoodStill_3.jpg",
+    "size": 729135,
+    "type": "Game map",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-maps/w/WhereTimeStoodStill_5.jpg",
+    "size": 1196787,
+    "type": "Game map",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-maps/w/WhereTimeStoodStill_4.png",
+    "size": 987096,
+    "type": "Game map",
+    "format": "Picture (PNG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/pokes/w/Where Time Stood Still (1988)(Ocean Software).pok",
+    "size": 92,
+    "type": "POK pokes file",
+    "format": "Pokes (POK)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-adverts/w/WhereTimeStoodStill.jpg",
+    "size": 266680,
+    "type": "Advertisement",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/zxdb/sinclair/entries/0005671/WhereTimeStoodStill_Media.jpg",
+    "size": 115417,
+    "type": "Media scan",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-extras/WhereTimeStoodStill_OriginalArtwork.jpg",
+    "size": 89978,
+    "type": "Original artwork",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/music/ay/games/w/WhereTimeStoodStill.ay.zip",
+    "size": 2113,
+    "type": "Ripped in-game/theme music in AY format",
+    "format": "Music (AY)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/music/mp3/WhereTimeStoodStill.mp3.zip",
+    "size": 1614762,
+    "type": "Sampled in-game/theme music in MP3 format",
+    "format": "Music (MP3)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-inlays/Rereleases/w/WhereTimeStoodStill(ErbeSoftwareS.A.).jpg",
+    "size": 70870,
+    "type": "Inlay - Front",
+    "format": "Picture (JPG)",
+    "language": null
+   },
+   {
+    "path": "/pub/sinclair/games-info/w/WhereTimeStoodStill(ErbeSoftwareS.A.).pdf",
+    "size": 69911,
+    "type": "Instructions",
+    "format": "Document (PDF)",
+    "language": "Spanish"
+   }
+  ],
+  "screens": [
+   {
+    "entry_id": 5671,
+    "release_seq": "0",
+    "filename": "WhereTimeStoodStill-load.png",
+    "url": "/zxscreens/0005671/WhereTimeStoodStill-load.png",
+    "scrUrl": "/pub/sinclair/screens/load/w/scr/WhereTimeStoodStill.scr",
+    "size": 6559,
+    "type": "Loading screen",
+    "format": "Picture",
+    "title": ""
+   },
+   {
+    "entry_id": 5671,
+    "release_seq": "0",
+    "filename": "0005671-run-1.png",
+    "url": "/zxscreens/0005671/0005671-run-1.png",
+    "scrUrl": "/zxdb/sinclair/entries/0005671/0005671-run-1.scr",
+    "size": 7111,
+    "type": "Running screen",
+    "format": "Picture",
+    "title": ""
+   }
+  ]
+ }
+}

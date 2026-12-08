@@ -1,0 +1,31 @@
+# Glimmerwood: the Ferrite Game Kit showcase.
+# Build: cargo test -p ferrite-games (or ferrite_games::showcase::project().build()).
+# The sources use `include` (expanded by ferrite-games before z80-asm sees
+# them); files under gen/ are generated assets (sprites, glyphs, levels,
+# music, the loading screen).
+name     = "glimmer"
+title    = "Glimmerwood"
+author   = "Ferrite Game Kit"
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]   # runs on both (the TZX hardware block says so)
+best     = "128k"            # AY music, double buffering: emulators pick the 128K
+source   = "main.asm"
+screen   = "gen/loading.scr"
+formats  = ["tap", "tzx"]
+turbo    = "3x"
+stripes  = true
+compress = true
+border   = 0
+paper    = 0
+ink      = 7
+entry    = "start"
+output   = "glimmerwood"
+
+# Shown to the player by Ferrite's Controls panel (not used by the build).
+[controls]
+move   = "O left, P right, Q up, A down"
+flare  = "SPACE (costs glow; bursts nearby creatures)"
+pause  = "H"
+start  = "ENTER or fire on the title screen"
+menu   = "K keyboard, J Kempston, S Sinclair 1, C cursor joystick, R redefine keys"

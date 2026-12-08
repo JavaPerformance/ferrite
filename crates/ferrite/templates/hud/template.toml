@@ -1,0 +1,15 @@
+# Instruments and a status display drawn by the Kit's task scheduler, the
+# way Gauges (games/gauges) is built: each gauge is a task with its own
+# rate, so a busy frame never draws everything at once.
+title   = "Gauges and HUD"
+summary = "An analogue dial with a moving needle, a bar gauge, a digital readout and a clock, each redrawn by its own task at its own rate (the frame scheduler), in line art at 50 fps."
+order   = 30
+kit     = true
+
+[assets]
+glyphs = true
+
+[notes]
+asm   = "Assembly calling the Kit's maths, pixel, frame and scheduler routines directly; the clock keeps minutes and seconds in two bytes."
+c     = "C on the Kit's maths, pixel, frame and scheduler modules."
+basic = "Compiled BASIC: the gauges are SUBs run as scheduler tasks."

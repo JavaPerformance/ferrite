@@ -1,0 +1,31 @@
+# Saltglass: a first-person vector tank game in C on the Game Kit's
+# wireframe module (wire.asm, w3_) for the 48K. Hunt feral mining
+# machines across a salt flat fused to glass, hide behind the cairns,
+# watch the radar. Design: README.md. The machines and the cover are
+# text models (models/*.toml) made into gen/models.asm by
+# ferrite_games::saltglass (make_model), which also writes gen/glyphs.asm
+# and gen/notes.asm; the copies in gen/ are what the studio builds.
+name     = "saltglass"
+title    = "Saltglass"
+author   = "Ferrite"
+year     = 2026
+model    = "48k"
+source   = "main.c"
+sources  = ["data.asm"]   # data.asm: the front end at $65C0, and from $C000 the rest
+formats  = ["tap"]
+border   = 0
+paper    = 0
+ink      = 7
+
+[compile]
+opt = "speed"
+org = 0x7600
+heap = 0
+
+[kit]
+path    = "../kit"
+modules = ["core", "screen", "input", "sound", "util", "frame", "maths", "pixel", "wire", "input2", "replay", "hiscore", "scene", "ui", "save", "front"]
+glyphs  = 0xF800
+w3_erase = 3
+strip   = true
+fe_cap  = 8                  # (an update is 6 frames; a replay keeps up to 8)

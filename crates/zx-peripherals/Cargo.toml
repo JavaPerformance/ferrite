@@ -1,0 +1,12 @@
+[package]
+name = "zx-peripherals"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Interface 1 + Microdrives (and RS232), ZX Printer / Alphacom 32, light guns"
+
+[dependencies]
+
+[dev-dependencies]
+# Only for the real-ROM tests (a small Spectrum harness around the CPU core).
+z80 = { path = "../z80" }

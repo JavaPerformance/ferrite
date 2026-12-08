@@ -1,0 +1,8 @@
+# U5.5: the isometric room editor, narrow (760 px, the Project dock
+# folded): the room view alone (Properties move to the toolbar's ⚙
+# popover), the landing, the cost bar wrapped.
+wait 40
+click 227,41
+wait 5
+expect text "Isometric editor"
+shot iso-narrow window

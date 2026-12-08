@@ -1,0 +1,49 @@
+# K10: the course editor on Tideway's course (games/tideway/gfx/
+# tideway.zxa), wide (1600 px; the Project dock and the picture folded).
+# The segment list, the plan, the profile and the Kit's road_ on a Z80
+# at the slot; the fork (the twins), the second branch (the low sands),
+# a tunnel, an edit and the export.
+wait 40
+click 243,40
+wait 3
+menu "View > Bottom dock full height (fold the picture)"
+wait 3
+expect text "Course editor"
+shot road-course-wide window
+# the fork: its jump record (Next fork); 3 slots on, the twins (they
+# part fast: at 10 the other road is off the view to the right)
+click "fork"
+wait 3
+click "+1"
+wait 1
+click "+1"
+wait 1
+click "+1"
+wait 3
+shot road-fork-wide window
+# the second branch: the low sands
+click "second (the jump's)"
+wait 3
+click "+10"
+wait 3
+shot road-sands-wide window
+# Holm's tunnel: its segment (Next tunnel), 4 slots in
+click "tunnel"
+wait 3
+click "+1"
+wait 1
+click "+1"
+wait 1
+click "+1"
+wait 1
+click "+1"
+wait 3
+shot road-tunnel-wide window
+# an edit (a copy of the segment after it) and the export
+click "Insert after"
+wait 3
+expect text "481 bytes"
+click "Export"
+wait 3
+expect text "Exported"
+shot road-export-wide window

@@ -1,0 +1,24 @@
+# Play mode: the menu bar from the top edge, a menu opened, the pointer
+# moved straight down through its items over the picture; a submenu
+# opened by hover and an item picked in it.
+wait 120
+expect mode play
+expect no-text "Machine"
+hover 300,10
+wait 2
+expect text "Machine"
+click "Machine"
+wait 3
+expect text "Reset"
+expect mouse-blocked
+hover 320,60
+wait 5
+hover 320,120
+wait 5
+hover 320,200
+wait 5
+hover 320,300
+wait 40
+expect text "Reset"
+expect mouse-blocked
+shot menu-down window half

@@ -1,0 +1,11 @@
+16k              16K-needs-48K
+48k              48K-PPPPPPS-93C4
+128k             128-PPPPPPP-E8D7
+plus2            128-PPPPPPP-E8D7
+plus2a           2A3-PPPPPPP-2C8D
+plus3            2A3-PPPPPPP-2C8D
+pentagon         PEN-PPSPPPP-5726
+tc2048           TC2-PPSPPPS-C647
+48k-late         48K-PPPPPPS-CE6F
+48k-issue2       48K-PPPPPPS-9CA9
+128k-late        128-PPPPPPP-13AD

@@ -1,0 +1,10 @@
+# U5.0: a narrow tab (under 780 pt): Properties fold into the ⚙ popover.
+# Run at --size 720x900 with --open-window anim:PROJECT/gfx/swarm.anim.
+wait 40
+click 213,40
+wait 3
+expect text "Animation"
+shot u5-narrow window
+click "⚙"
+wait 3
+shot u5-narrow-properties window

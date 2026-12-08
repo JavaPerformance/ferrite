@@ -1,0 +1,15 @@
+# U1-6: the New project form offers the Game Kit demo in assembly, C
+# and BASIC (from the Kit built into Ferrite); the AI designer's empty
+# state leads on. U1-5: the default layout (right dock folded).
+wait 60
+shot u1-5-default-layout window half
+click "✚ New…"
+wait 5
+expect text "Game Kit demo in C"
+expect text "Game Kit demo in BASIC"
+shot u1-6-new-project dock:left
+tab designer
+wait 5
+expect text "New project…"
+expect text "Set up a key or log in"
+shot u1-6-designer-empty dock:right

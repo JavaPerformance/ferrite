@@ -1,0 +1,14 @@
+# Hot functions of the Rust emulator (renamed to .ferrite_hot by rust/place_hot.py,
+# chosen in rust/hot_functions.txt) run from internal instruction RAM.
+[sections:ferrite_hot]
+entries:
+    .ferrite_hot+
+
+[scheme:ferrite_hot_iram]
+entries:
+    ferrite_hot -> iram0_text
+
+[mapping:ferrite_rust]
+archive: libzz_ferrite_rust.a
+entries:
+    * (ferrite_hot_iram)

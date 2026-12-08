@@ -1,0 +1,18 @@
+[package]
+name = "zx-library"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Game library: search ZXDB (a local copy, or the ZXInfo API), download distributable titles, per-game settings"
+
+[dependencies]
+# Blocking HTTPS client; rustls (no OpenSSL) builds the same on Linux, Windows and macOS.
+ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Unpacks the ZXDB dump (the same crate ureq uses for gzip).
+flate2 = "1"
+
+[dev-dependencies]
+# The online tests load downloaded games into the real machine.
+zx = { path = "../zx" }

@@ -1,0 +1,33 @@
+# Swarm: Kit 3's demo, a formation shooter in C on the Game Kit's arcade
+# core (Sprites 2, collide, actor) at 50 fps on the 48K and the 128K
+# (double buffered). Design: README.md. Sprites and animations:
+# gfx/swarm.anim (the studio's animation editor), built into the
+# generated sources by ferrite_games::swarm.
+name     = "swarm"
+title    = "Swarm"
+author   = "Ferrite"
+year     = 2026
+model    = "48k"
+models   = ["48k", "128k"]   # runs on both (the TZX hardware block says so)
+best     = "128k"            # double buffering and AY sound effects there
+source   = "main.c"
+sources  = ["data.asm", "mirror.asm", "cold.asm"]   # cold.asm: the front end (Kit 5)
+formats  = ["tap"]
+border   = 0
+paper    = 0
+ink      = 7
+
+[compile]
+opt = "speed"
+org = 0x7600
+heap = 0
+
+[kit]
+path    = "../kit"
+modules = ["core", "screen", "bg", "sprites", "input", "sound", "util", "frame", "sprites2", "collide", "actor", "input2", "replay", "hiscore", "scene", "ui", "save", "front"]
+glyphs  = 0xF800
+xo_max  = 3
+pt_max  = 8
+pt_life = 12
+act_max = 3
+spr_slots = 4

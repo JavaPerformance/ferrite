@@ -1,0 +1,19 @@
+# U5.1: a tile set in the pixel editor: the tiles as a grid (duplicates
+# hatched), the duplicates found with flips, the colour tool with its
+# INK/PAPER/BRIGHT/FLASH swatches, the canvas on a tile in its colours
+# with the clash overlay.
+wait 40
+click 243,40
+wait 3
+# The bottom dock full height (the Spectrum picture folds).
+click "⏫"
+wait 3
+click "walls"
+wait 5
+click "Colours"
+click "▣ Clash"
+click "🎨"
+wait 5
+expect text "Duplicates (3)"
+expect text "Tile 1 is tile 0 mirrored left-right"
+shot u51-tiles window

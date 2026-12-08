@@ -1,0 +1,33 @@
+[package]
+name = "ferrite-web"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Ferrite ZX Spectrum emulator for the browser (WebAssembly + wasm-bindgen)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+zx = { path = "../../crates/zx" }
+# Must be exactly the version of the wasm-bindgen CLI used by build.sh
+# (`wasm-bindgen --version`).
+wasm-bindgen = "=0.2.126"
+
+# Its own workspace (it lives inside the ferrite tree but is not a member).
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = true
+
+# The native reference runner (examples/replay.rs) must be fast in debug too.
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3

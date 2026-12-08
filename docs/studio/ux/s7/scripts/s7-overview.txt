@@ -1,0 +1,11 @@
+# S7: the Study panel's overview of a study of Glimmerwood (run-s7.sh
+# made it with --study from a robot-played session): the ownership
+# notice, coverage and the memory map by class, labels, idioms, the
+# reassembly proof. "Verify" reassembles listing.asm again.
+wait 20
+expect text "Coverage"
+expect text "responsible for owning"
+click "Verify"
+wait 10
+expect text "Verified now: byte-identical"
+shot s7-01-overview window

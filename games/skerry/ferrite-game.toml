@@ -1,0 +1,32 @@
+# Skerry Post: Kit 7's demo, a flight game in C on the Game Kit: fly the
+# island mail plane among the skerries, take the post from strip to
+# strip and land it well. The solid view (solid.asm: the banked horizon,
+# the sea's bands, the islands and runways as ground polygons through
+# world.asm), the fixed-step flight model (flight.asm), the panel
+# (panel.asm) and Kit 5's front end. 128K: double buffered. Design:
+# README.md; the assets are made by ferrite_games::skerry.
+name     = "skerry"
+title    = "Skerry Post"
+author   = "Ferrite"
+year     = 2026
+model    = "128k"
+models   = ["128k"]
+best     = "128k"
+source   = "main.c"
+sources  = ["mirror.asm", "cold.asm"]   # mirror.asm: flight, world, panel and the data; cold.asm: the front end (Kit 5)
+formats  = ["tap"]
+border   = 0
+paper    = 0
+ink      = 7
+
+[compile]
+opt = "size"              # (the hot paths are the Kit's; the code must end below $A200)
+org = 0x7600
+heap = 0
+
+[kit]
+path    = "../kit"
+modules = ["core", "screen", "input", "sound", "util", "frame", "maths", "pixel", "solid", "cells", "flight", "world", "panel", "input2", "replay", "hiscore", "scene", "ui", "save", "front"]
+glyphs  = 0xF800
+strip   = true
+fe_cap  = 8                  # (an update is 4 frames or more: the steps keep up to 8)
