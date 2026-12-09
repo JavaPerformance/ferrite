@@ -9,6 +9,13 @@
 set -eu
 cd "$(dirname "$0")"
 
+web_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+studio_version=$(sed -n 's/^version = "\(.*\)"/\1/p' ../../crates/ferrite/Cargo.toml | head -1)
+if [ -z "$web_version" ] || [ "$web_version" != "$studio_version" ]; then
+    echo "The web player version ($web_version) must match Ferrite Studio ($studio_version)." >&2
+    exit 1
+fi
+
 WASM_BINDGEN=${WASM_BINDGEN:-wasm-bindgen}
 want=$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' Cargo.toml)
 have=$("$WASM_BINDGEN" --version | awk '{print $2}')
