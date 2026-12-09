@@ -4,7 +4,7 @@
 //! assembler gets a line table and one function per routine (`;@`
 //! contracts give their signatures).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use zxc_contract::CType;
 use zxc_debug::{
@@ -188,7 +188,8 @@ pub fn debug_info(b: &Build) -> DebugInfo {
         })
         .collect();
     let asm_files: Vec<FileId> = b.asm_sources.iter().map(|s| d.file(&s.path, Lang::Asm, s.text.as_bytes())).collect();
-    let mut rt_files: HashMap<usize, FileId> = HashMap::new();
+    // Runtime unit order determines function and scope IDs in the emitted debug file.
+    let mut rt_files: BTreeMap<usize, FileId> = BTreeMap::new();
 
     // Address and size of every generated line.
     let mut at: Vec<Option<(u16, u16)>> = vec![None; b.origins.len()];
