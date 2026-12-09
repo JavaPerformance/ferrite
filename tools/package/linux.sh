@@ -4,7 +4,7 @@
 source "$(dirname "$0")/common.sh"
 ARCH="$(uname -m)"
 build_package "" "$@"
-STAGE="$(mktemp -d)"
+STAGE="$(mktemp -d "$DIST/.linux-XXXXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 PKG="$STAGE/ferrite-$VERSION-linux-$ARCH"
 mkdir -p "$PKG/share/applications" "$PKG/share/icons/hicolor/256x256/apps"
@@ -16,7 +16,8 @@ for s in 16 32 48 64 128 256 512; do
 done
 cp "$ROOT/tools/package/assets/ferrite.desktop" "$PKG/share/applications/"
 notices "$PKG"
-tar -C "$STAGE" -czf "$DIST/ferrite-$VERSION-linux-$ARCH.tar.gz" "ferrite-$VERSION-linux-$ARCH"
+tar -C "$STAGE" -czf "$STAGE/ferrite-$VERSION-linux-$ARCH.tar.gz" "ferrite-$VERSION-linux-$ARCH"
+ln "$STAGE/ferrite-$VERSION-linux-$ARCH.tar.gz" "$DIST/ferrite-$VERSION-linux-$ARCH.tar.gz"
 echo "wrote $DIST/ferrite-$VERSION-linux-$ARCH.tar.gz"
 
 if command -v appimagetool >/dev/null; then
@@ -24,13 +25,14 @@ if command -v appimagetool >/dev/null; then
     mkdir -p "$APPDIR/usr/bin"
     cp "$PKG"/{ferrite,zxc,zx-lang-server,ferrite-mcp} "$APPDIR/usr/bin/"
     mkdir -p "$APPDIR/usr/share/ferrite"
-    cp -R "$PKG"/{games,web-port,AGENTS.md,AI-REFERENCE.md,Programmers-Guide.html,Ferrite-Studio-Manual.pdf,README.md,ROMS-COPYRIGHT.txt,THIRD-PARTY-LICENSES.txt} "$APPDIR/usr/share/ferrite/"
+    cp -R "$PKG"/{games,web-port,AGENTS.md,AI-REFERENCE.md,Programmers-Guide.html,Ferrite-Studio-Manual.pdf,README.md,RELEASE-NOTES.md,ROMS-COPYRIGHT.txt,THIRD-PARTY-LICENSES.txt,THIRD-PARTY-NOTICES.txt} "$APPDIR/usr/share/ferrite/"
     cp -r "$PKG/share" "$APPDIR/usr/"
     cp "$ROOT/tools/package/assets/ferrite.desktop" "$APPDIR/"
     cp "$ROOT/tools/package/assets/ferrite-256.png" "$APPDIR/ferrite.png"
     printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/bin/ferrite" "$@"\n' > "$APPDIR/AppRun"
     chmod +x "$APPDIR/AppRun"
-    ARCH="$ARCH" appimagetool "$APPDIR" "$DIST/Ferrite-$VERSION-$ARCH.AppImage"
+    ARCH="$ARCH" appimagetool "$APPDIR" "$STAGE/Ferrite-$VERSION-$ARCH.AppImage"
+    ln "$STAGE/Ferrite-$VERSION-$ARCH.AppImage" "$DIST/Ferrite-$VERSION-$ARCH.AppImage"
     echo "wrote $DIST/Ferrite-$VERSION-$ARCH.AppImage"
 else
     echo "(appimagetool not installed: no AppImage)"

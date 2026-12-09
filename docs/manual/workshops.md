@@ -4,11 +4,11 @@
 
 Open Ferrite and look for the machine model and speed in the status bar. The Spectrum display runs a whole machine. Clicking its picture sends input to the Spectrum. Clicking an editor puts your typing back in the tool. Try this distinction before typing anything you want to keep.
 
-![The workspace puts the project beside the running machine.](docs/studio/ux/35-project-tab.png)
+![The Silkwing project beside its running 48K game.](docs/manual/figures/project-workspace.png)
 
 1. Open the Project tab. Find the source list, Build and Build & Run. A successful build creates the game's output files. Build & Run also starts the result on the emulated target.
 2. Open Music Studio or Graphics Studio from Tools. The active editor takes the main working area. Use Workspace to place the Spectrum preview beside it. A flexible layout is especially helpful when the display is small.
-3. Use Back to Studio to return to your code. Keep the project open while switching desks so the same game stays available for inspection.
+3. Use Back to Studio to return to your code. To finish with the game, choose File → Close project. Open it again from Recent projects when you want to continue.
 
 ### Try it
 
@@ -18,7 +18,7 @@ Enter Music Studio, locate the tracker, and return to the source editor. Open it
 
 The 48K Spectrum has a 16 KiB ROM and 48 KiB of RAM. A 128K Spectrum keeps a 64 KiB logical address space and can page different RAM banks into it. A machine label therefore tells you something about storage, display and sound as well as memory size.
 
-![A memory view for a running 128K program.](docs/studio/ux/s6/s6-03-map-128k.png)
+![The 128K memory budget shows the program's regions and bank usage.](docs/manual/figures/memory-map.png)
 
 1. Decide which model a player needs. Select that model before building or loading the game. Keep separate records if you also support another model.
 2. On the 48K, the Z80 shares a visible screen with the ULA. The bitmap starts at $4000 and occupies 6,144 bytes. The 768 colour bytes follow at $5800. A complete normal screen is 6,912 bytes.
@@ -42,11 +42,13 @@ The collection ships playable tapes alongside their sources. Open the examples d
 
 Choose Run all under Project → Tests. The old shutter expectations should now fail. Restore the original expression, save, and rerun the same tests to see all three pass. A packaged tape in the game's build folder lets you compare with the original if you kept your work in a copy.
 
+To explore a game that mixes C with assembly, open the bonus project `games/cinder-convoy/ferrite-game.toml`. Build and run it, press M to deploy, then hold Q. The rover climbs the screen before the road begins to scroll. In `main.c` find the movement decision and follow its calls into `terrain.asm` to see how the road is drawn.
+
 ## Load a game from your collection
 
 A tape contains a series of recorded blocks. A snapshot starts an existing machine state. A disk stays mounted and can accumulate writes from the running program. These three ways of opening a title give you different starting conditions.
 
-![The Library details for a game already on disk.](docs/studio/ux/library/library-w1200-04-folder-details.png)
+![Choose Add a folder in the Library to browse tapes and snapshots on disk.](docs/studio/ux/library/library-w1200-01-first-run.png)
 
 1. Open Library and choose a local folder you are allowed to use. Find a title by its name. Use the detail pane to check its format and machine.
 2. Open a local tape. Watch the border and the tape position while it loads. Some games need the original timing of the recorded pulses. Use real-signal loading when an accelerated attempt misses the program.
@@ -252,7 +254,7 @@ A normal data sector and a deleted-data sector can contain identical payload byt
 
 A successful compile proves that there is a binary. A release test also checks that a player can open it, reach the game and use the advertised controls on every named target.
 
-![The release panel offers several forms of a game's output.](docs/studio/ux/u2/u2-release.png)
+![The release panel offers several forms of a game's output.](docs/manual/figures/release-options.png)
 
 1. Build from saved sources and inspect the output names and machine selection. Reset the target, load the tape you intend to distribute, reach the first interactive scene and test controls and sound.
 2. For a web output, open the generated playable page from a local HTTP server. Check its initial model, keyboard input, touch controls where relevant and the transition from loading to play.
@@ -308,7 +310,7 @@ Compare a run through a menu with one that enters active play. Pick an observati
 
 Start with the player's symptom and the last known good event. The instruction that finally failed might be acting on a pointer or return address corrupted much earlier.
 
-![The crash report collects the recent execution context.](docs/studio/ux/s8/s8-02-why-did-it-crash.png)
+![The crash report collects the recent execution context.](docs/manual/figures/crash-report.png)
 
 1. Pause at the reported incident. Read its reason, program counter and evidence. Inspect the instructions immediately before the event and the active memory bank.
 2. Open the source line, where available. Check the current stack pointer and any address read by the suspect instruction. Look for an earlier write to that address.

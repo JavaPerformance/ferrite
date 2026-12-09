@@ -1,0 +1,5 @@
+wait 4
+menu "Tools > Graphics studio"
+wait 5
+expect text "silkwing_0"
+shot reopened-sprite window

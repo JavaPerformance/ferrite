@@ -1,0 +1,23 @@
+wait 3
+tab music
+wait 3
+click "Cues"
+click "Help for this view"
+wait 3
+expect visible music
+expect text "Share instruments across game music cues"
+wait 15
+shot cue-help window
+click "Hints and tips"
+wait 2
+click "Next tip"
+click "Show steps"
+wait 2
+expect text "Save a tune and use it in a project"
+menu "Help > Search Studio help"
+wait 3
+type "FDI"
+wait 2
+expect text "Keep a Beta disk's track data"
+expect visible music
+shot disk-help window

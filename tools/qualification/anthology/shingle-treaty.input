@@ -1,0 +1,21 @@
+# Frames per input, key, held frames, repeat count. A dash is a wait.
+280
+60 space 5 1
+15 space 4 1
+5 p 2 11
+5 a 2 6
+15 space 4 1
+5 o 2 10
+5 a 2 2
+15 space 4 1
+5 p 2 11
+5 a 2 4
+15 space 4 1
+expect finished=1 won=1 days=4 signatures=2
+60 space 5 1
+expect finished=0 days=0
+5 p 2 6
+15 space 4 12
+expect finished=1 won=0 days=12
+60 space 5 1
+expect finished=0 days=0

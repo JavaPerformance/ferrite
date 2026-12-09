@@ -1,0 +1,30 @@
+# Frames per input, key, held frames, repeat count. A dash is a wait.
+240
+8 space 6 3
+expect state=2
+8 r 6 1
+expect state=0
+8 a 6 1
+8 p 6 1
+8 o 6 1
+8 space 6 1
+8 a 6 3
+8 space 6 1
+8 q 6 2
+8 p 6 5
+8 o 6 4
+8 space 6 1
+8 a 6 3
+8 p 6 2
+8 o 6 1
+8 space 6 1
+8 q 6 2
+8 p 6 1
+8 space 6 1
+8 q 6 3
+8 p 6 2
+8 o 6 3
+8 space 6 1
+expect state=1 seals=6
+8 r 6 1
+expect state=0

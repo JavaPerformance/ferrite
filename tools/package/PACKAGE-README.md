@@ -12,6 +12,8 @@ From a terminal, use `zxc build path/to/project` with the packaged compiler. In 
 
 The [games collection](games/anthology/README.md) includes twenty original games and their editable C, BASIC or Z80 sources. Open a game’s `.tap` from its `build` folder to play, or open `ferrite-game.toml` in the Studio to explore and rebuild it. Copy the whole `games` directory to keep the shared source and Kit includes together.
 
-The Windows ZIP includes `windows-smoke.ps1`. In PowerShell, run `.\windows-smoke.ps1 -Desktop` from the extracted folder to build all three Kit demos, rebuild and compare all twenty games and the extra BASIC edition, render the 48K C example and test opening and resizing a native window. The script prints the path to its logs and screenshots.
+Two more projects are ready to play and edit. In [Cinder Convoy](games/cinder-convoy/README.md), drive a crawler through a scrolling 48K landscape. [Glimmerwood](games/showcase/README.md) is the Game Kit showcase. Load `games/showcase/build/glimmerwood.tzx` on the 128K to hear the AY soundtrack. Both games include their source and a standard TAP in their own `build` folder.
 
-[ROM distribution permission](ROMS-COPYRIGHT.txt) · [Dependency licence inventory](THIRD-PARTY-LICENSES.txt)
+The Windows ZIP includes `windows-smoke.ps1`. In PowerShell, run `.\windows-smoke.ps1 -Desktop` from the extracted folder to build all three Kit demos, compare every game's rebuilt tapes with the packaged copies, render the 48K C example and test opening and resizing a native window. The script prints the path to its logs and screenshots.
+
+[Release notes and platform support](RELEASE-NOTES.md) · [ROM distribution permission](ROMS-COPYRIGHT.txt) · [Dependency licence inventory](THIRD-PARTY-LICENSES.txt) · [Upstream notices](THIRD-PARTY-NOTICES.txt)

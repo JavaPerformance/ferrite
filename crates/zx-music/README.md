@@ -302,7 +302,7 @@ and the effect data are in uncontended memory (#8000 and up on a 48K).
   playback equal); version quirks (3.7 glissando, 3.3 tables and volume);
   portamento reaching its note in 3.5 and 3.6; looping and stopping; the
   13 third-party modules re-export to register-identical playback (skipped
-  if `/root/thingy/third_party/pt3` is missing).
+  when the optional PT3 reference collection is unavailable).
 * `tests/z80_player.rs`: the Z80 player, assembled with z80-asm, runs on
   the emulated 128K from an IM 2 HALT loop; every OUT to #FFFD / #BFFD is
   captured with port watchpoints and must equal the Rust player's writes,

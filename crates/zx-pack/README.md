@@ -131,7 +131,6 @@ single case +0.7 %).
 | English text | 2073 | 1148 | 1138 | 1190 | 55.4 % |
 | random | 5000 | 5018 | 5019 | 5078 | 100.4 % |
 
-(The game tapes are read from `/root/thingy/spectrum/games` when present.)
 For comparison, the ZX0 README's one published figure is a 6912-byte
 screen ("Cobra") compressed backwards to 2202 bytes (31.9 %); the Horace
 loading screen compressed backwards here gives 2031 bytes (29.4 %). The optimal compressor takes 10-170 ms per

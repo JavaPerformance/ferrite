@@ -1,12 +1,15 @@
 # Handover: how to carry on Ferrite's 1.0 work
 
+For the December 9 release candidate, start with the [release notes](../RELEASE-NOTES.md), [package instructions](../tools/package/README.md) and [qualification record](RELEASE-QUALIFICATION.md). The dated notes below preserve the earlier development handover.
+
+
 Written 2026-12-08 about 10:45 by Claude, for whoever continues the work
 (Codex or another agent). Read this first. Then read `docs/ROADMAP.md`
 and the plan for the track you take up. Everything a new agent needs
 should be here or linked from here. If something isn't, the history is in
 `docs/OVERNIGHT-2026-12-07.md`.
 
-**Current pickup, 9 December 2026.** Read the [Ferrite AI operator guide](studio/AI-REFERENCE.md) for the distinction between host, guest and project and for two reproducible operating exercises. The [release checks](RELEASE-QUALIFICATION.md) cover the Studio, individual workloads, packaging and outstanding native acceptance. The [collection index](../games/anthology/README.md) opens the twenty playable source projects. The 200-page manual is `Ferrite-Studio-Manual.pdf` in desktop distributions and `tmp/creator-release/Ferrite-Studio-Manual.pdf` in this checkout. The user deferred the original steered 48K six-object sprite demo. Section 0 below is the historical handover.
+**Current pickup, 9 December 2026.** Read the [Ferrite AI operator guide](studio/AI-REFERENCE.md) for the distinction between host, guest and project and for two reproducible operating exercises. The [release checks](RELEASE-QUALIFICATION.md) cover the Studio, individual workloads, packaging and outstanding native acceptance. Start at the [twenty-game collection](../games/anthology/README.md) or open the separate bonus [Cinder Convoy](../games/cinder-convoy/README.md). The 200-page manual is `Ferrite-Studio-Manual.pdf` in desktop distributions. Studio builds launched from the checkout find it at `dist/docs/Ferrite-Studio-Manual.pdf`. Run `python3 tools/package/manual.py dist/docs/Ferrite-Studio-Manual.pdf` to regenerate it. The user deferred the original steered 48K six-object sprite demo. Section 0 below is the historical handover.
 
 ## 0. READ THIS FIRST: state at 18:20 on 2026-12-08 (Claude's usage nearly exhausted)
 

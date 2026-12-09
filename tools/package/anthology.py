@@ -7,15 +7,20 @@ import shutil
 import subprocess
 
 
-def stage(source: Path, destination: Path, compiler: Path) -> None:
+def stage(source: Path, destination: Path, compiler: Path, bonus: Path | None = None) -> None:
     projects = sorted(source.glob('*/ferrite-game.toml'))
     if len(projects) != 20 or not (source / 'README.md').is_file():
         raise SystemExit('The anthology requires its index and all twenty projects.')
-    shutil.copytree(source, destination,
-                    ignore=shutil.ignore_patterns('build', 'release', 'tmp', '.ferrite', '__pycache__', '*.pyc'))
+    ignore = shutil.ignore_patterns('build', 'release', 'tmp', '.ferrite', '__pycache__', '*.pyc')
+    shutil.copytree(source, destination, ignore=ignore)
+    manifests = sorted(destination.rglob('ferrite-game.toml'))
+    if bonus:
+        bonus_dest = destination.parent / bonus.name
+        shutil.copytree(bonus, bonus_dest, ignore=ignore)
+        manifests.append(bonus_dest / 'ferrite-game.toml')
     # Includes the independent BASIC edition of The Bell Below. Building from
     # the staged tree exercises includes and Kit paths exactly as shipped.
-    for manifest in sorted(destination.rglob('ferrite-game.toml')):
+    for manifest in manifests:
         project = manifest.parent
         subprocess.run([compiler, 'build', project], check=True)
         output = project / 'build'
@@ -37,5 +42,7 @@ if __name__ == '__main__':
     parser.add_argument('source', type=Path)
     parser.add_argument('destination', type=Path)
     parser.add_argument('compiler', type=Path)
+    parser.add_argument('--bonus', type=Path,
+                        help='Stage an additional project alongside the anthology so its relative includes resolve.')
     args = parser.parse_args()
-    stage(args.source, args.destination, args.compiler.resolve(strict=True))
+    stage(args.source, args.destination, args.compiler.resolve(strict=True), args.bonus)

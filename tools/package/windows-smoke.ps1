@@ -26,17 +26,27 @@ foreach ($example in 'demo', 'demo-c', 'demo-bas') {
 $anthology = Join-Path $out 'games\anthology'
 $projects = @(Get-ChildItem -LiteralPath $anthology -Filter 'ferrite-game.toml' -Recurse -File)
 if ($projects.Count -ne 21) { throw "Expected twenty games and the alternative BASIC edition." }
+$projects += Get-Item -LiteralPath (Join-Path $out 'games\cinder-convoy\ferrite-game.toml')
+$projects += Get-Item -LiteralPath (Join-Path $out 'games\showcase\ferrite-game.toml')
 foreach ($manifest in $projects) {
     $project = $manifest.DirectoryName
     $build = Join-Path $project 'build'
     $tapes = @(Get-ChildItem -LiteralPath $build -Filter '*.tap' -File)
-    if ($tapes.Count -ne 1) { throw "Expected one tape in $build" }
-    $path = $tapes[0].FullName
-    $expected = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
-    Remove-Item -LiteralPath $path
-    Run-FerriteTool 'zxc.exe' @('build', $project) ("anthology-" + $tapes[0].BaseName)
-    if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $expected) {
-        throw "Rebuilt tape differs from the one in the ZIP: $path"
+    if ($tapes.Count -ne 1) { throw "Expected one TAP in $build" }
+    $tapes += Get-Item -LiteralPath ([IO.Path]::ChangeExtension($tapes[0].FullName, 'fdbg'))
+    if ($project -eq (Join-Path $out 'games\showcase')) {
+        $tapes += Get-Item -LiteralPath (Join-Path $build 'glimmerwood.tzx')
+    }
+    $expected = @{}
+    foreach ($tape in $tapes) {
+        $expected[$tape.FullName] = (Get-FileHash -LiteralPath $tape.FullName -Algorithm SHA256).Hash
+        Remove-Item -LiteralPath $tape.FullName
+    }
+    Run-FerriteTool 'zxc.exe' @('build', $project) ("rebuild-" + $tapes[0].BaseName)
+    foreach ($path in $expected.Keys) {
+        if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $expected[$path]) {
+            throw "Rebuilt tape differs from the one in the ZIP: $path"
+        }
     }
 }
 $tape = Join-Path $out 'games\kit\demo-c\build\kitdemoc.tap'

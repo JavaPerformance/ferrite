@@ -1,44 +1,26 @@
-# Ferrite
+# Ferrite Studio
 
-A ZX Spectrum emulator and game studio written in Rust: cycle-timed
-emulation and Vulkan rendering. The desktop application runs on Linux. Windows
-cross-builds and macOS packaging are described in [the platform notes](tools/package/README.md).
-Games can also run in the web player. The ESP32-S3 port has been exercised in QEMU.
-
-Machines: 16K, 48K, 128K, +2, +2A, +3, Pentagon 128, Timex TC2048 (Amstrad
-ROMs included; Amstrad permits their distribution, see
-`roms/README.copyright`).
-
-* **Timing and display.** The ULA draws each 8-pixel column as the beam reaches
-  it. The verification table below names the CPU suites and the 48K, 128K and
-  +3 screen comparisons, including the observed differences.
-* **Execution modes** include frame-paced emulation, fast-forward and an optional
-  LLVM recompiler. Typed-in BASIC can be compiled to native code with the LLVM feature.
-* **Broad**: tapes (TAP, TZX, CSW, PZX, WAV), snapshots, RZX, +3 and TR-DOS
-  disks, DivMMC/esxDOS, Interface 1 and Microdrives, AY and TurboSound,
-  ULAplus, Timex modes, printers, light guns, rollback netplay.
-* **A studio**: assembler and debugger, graphics, AY tracker and beeper
-  effects, a build pipeline with ZX0 and turbo loaders, live reload, a game
-  engine and an original game made with all of it, and an AI game designer.
+Build a game for the ZX Spectrum in Z80 assembly, C or compiled BASIC, run it in the emulator and debug it against the machine it targets. Ferrite includes a source editor, assembler, compilers, graphics editor and music tracker. It emulates the 16K, 48K, 128K, +2, +2A, +3, Pentagon 128 and Timex TC2048.
 
 ## Quick start
 
-To build and steer your first game, open the [programmer’s guide](docs/PROGRAMMERS-GUIDE.md).
-In the desktop packages the complete guide is `Programmers-Guide.html`.
+1. Extract the whole desktop package. On Linux run `./ferrite`. On Windows open `ferrite.exe`. Keep the tools and the `games` directory together. See the platform requirements and qualification status in the [release notes](RELEASE-NOTES.md).
+2. Copy the package’s `games` directory somewhere writable. In Studio, choose **File → Open project…** and select `games/anthology/wick-and-wicker/ferrite-game.toml` in your copy. Choose **Build & Run**, then click the Spectrum display to steer. The [game’s controls and rules](games/anthology/wick-and-wicker/README.md) explain how to guide the moths home.
+3. Open **Tools → Music Studio** or **Tools → Graphics Studio** to work on sound and artwork. **Back to Studio** returns to the project. **Help** contains searchable instructions. Each desktop package includes the illustrated 200-page `Ferrite-Studio-Manual.pdf` and the offline `Programmers-Guide.html`.
+
+Choose another project from the [twenty-game collection](games/anthology/README.md), try the [Cinder Convoy bonus game](games/cinder-convoy/README.md), or build your own from the [programmer’s guide](docs/PROGRAMMERS-GUIDE.md).
+
+## Build from source
+
+Run these commands from the repository root. The desktop application has its own Cargo workspace.
 
 ```sh
-cd crates/ferrite && cargo run --release -- game.tzx      # the desktop app
-cargo test --release                                       # the emulation crates
-cargo run -p zx --release --example shot -- --frames 500 --shot 500:out.png game.tzx   # headless
+cargo build --release --locked --manifest-path crates/ferrite/Cargo.toml
+crates/ferrite/target/release/ferrite
+cargo test --release --locked
 ```
 
-The desktop app has the game library (Ctrl+L), the studio windows (Tools)
-and the AI designer (Tools > AI game designer). While you code, Ctrl+`
-(View > Swap screen and Editor) puts the Editor in the centre and the game
-in a live view at the top of the left dock; again: back. Optional features:
-`--features llvm` adds the warp engine and native BASIC (needs LLVM 22, see
-`.cargo/config.toml`); `--no-default-features` drops the network features
-(library, AI designer).
+If you set `CARGO_TARGET_DIR`, the executable is in its `release` directory. The desktop uses Vulkan. The optional `llvm` feature adds the warp engine and native BASIC and requires LLVM 22. Packaging instructions cover the web player, resources and companion tools. [Build and package details](tools/package/README.md)
 
 ## Layout
 
@@ -192,54 +174,9 @@ libraries:
 
 ## AI game designer
 
-`crates/ferrite-ai` gives an AI model 31 tools over one emulated machine
-and a project folder: create a project from the Game Kit, read and write its
-files, assemble, build, load and play the tape, press keys, take screenshots,
-read the screen as text, check the frame budget, convert graphics, write
-music and sound effects. `routines` lists the project's routines with their
-header comments (inputs, outputs, clobbered registers, cost), and
-`call_routine` tests one routine in one call (registers and memory in;
-T-states, registers, flags, memory and screen changes out; the machine put
-back afterwards). All file access is confined to the project folder.
+Open **Tools → AI game designer** with a game project loaded. The designer can inspect the selected machine, explain a routine, build a tape, exercise game input and take a screenshot. The Music Studio co-composer can also draft a phrase for audition. Review the route and the context preview before sending a request to a provider.
 
-* **With Claude Code (or any MCP client)**: `claude mcp add ferrite --
-  /path/to/ferrite-mcp --project DIR` (stdio; `--http PORT` serves
-  127.0.0.1 only, with a bearer token).
-* **In the app**: Tools > AI game designer, a chat panel bound to the open
-  game project, using the Claude API (default model `claude-opus-5-5`) with
-  your own key (`ANTHROPIC_API_KEY` or the OS keyring). Nothing is sent until
-  you press Send; messages, the project files the AI reads and screenshots
-  are then sent to Anthropic and billed to your key. Per-message cost and
-  request budgets, a Stop button, and approval prompts for file writes and
-  long runs.
-* **In the app, on your subscription**: the panel's *Brain* can instead be
-  your logged-in **Claude Code** (`claude`, your Claude plan) or **Codex**
-  (`codex`, your ChatGPT plan); no API key. Ferrite runs the CLI per message
-  in the project folder with only Ferrite's tools (served over a
-  per-message, token-protected MCP server on 127.0.0.1), the same approval
-  prompts, tool cards, screenshots and Stop, and resumes the CLI's session
-  next time; an earlier API conversation is handed over as text. Usage is
-  shown as tokens and turns, updated after every model request, with the
-  model that answered, the conversation's current size and the message's
-  steps. Settings: `[ai] backend = "api" | "claude-code" | "codex"`, paths.
-* **Speed modes**: a `Quick | Normal | Deep` selector next to Send
-  (`[ai] mode`, default Normal). Each mode is a model and an effort per
-  brain, set in Settings (`[ai.api_modes.quick]`,
-  `[ai.claude_code_modes.deep]`, `[ai.codex_modes.normal]` ...): Quick
-  Sonnet / medium for routine changes, Normal Opus / medium, Deep Opus /
-  high for hard debugging (Codex: its default model with low / medium /
-  high). The mode goes with each message, so switching keeps the
-  conversation (the next request re-reads it once without the cache);
-  the usage line shows the model that answered and the mode. A settings
-  file from before the modes keeps its model and effort as the Normal mode.
-* **Keeping a session's usage down**: every message has a step limit
-  (`[ai] max_steps`, 60: API requests or CLI tool calls; at the limit the
-  designer sums up and you type "continue"), Claude Code and Codex
-  summarise the conversation once it nears `[ai] compact_at_tokens`
-  (160 000; 0 = the CLI's own default), screenshots are 1x unless the AI
-  asks for more, long files are read in parts with an outline, and several
-  edits to a file go in one `patch_file` call. Higher effort means more
-  hidden thinking kept in the conversation. See crates/ferrite-ai/README.md.
+To connect an MCP client, launch the packaged `ferrite-mcp --project DIR --model 48k` over stdio. Start with `project_info`; the operator guide walks through loading the tape, running frames and checking the result. [Operator guide](docs/studio/AI-REFERENCE.md) · [Designer configuration and tools](crates/ferrite-ai/README.md)
 
 ## Packaging
 

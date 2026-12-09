@@ -2,9 +2,9 @@
 
 Start with the [Ferrite AI operator guide](docs/studio/AI-REFERENCE.md) for project and host workflows, screenshots, hardware and consent.
 
-**Read `docs/HANDOVER.md`, section 0 (the state when Claude stopped, and the jobs that were running).** It holds the current state, where every
-plan and spec lives, how to build, test and take screenshots, how work
-has been run, and what is left. Then read `docs/ROADMAP.md`, and **`docs/AGENT-TOOLS.md`: how to see the app and the emulator screen headless, the MCP tool reference, the Debug Adapter, UI scripts and the headless command lines.**
+For the current release, read the [release notes](RELEASE-NOTES.md) and [qualification record](docs/RELEASE-QUALIFICATION.md). The [package guide](tools/package/README.md) explains how to build the desktop archives and the [walkthroughs](tools/qualification/README.md) exercise an extracted package. [Agent tools](docs/AGENT-TOOLS.md) covers running, observing and debugging Ferrite locally.
+
+[Engineering handover](docs/HANDOVER.md) and [roadmap](docs/ROADMAP.md) retain the dated development decisions and measurements. Section 4 of the handover records standing project rules.
 
 The hard rules, in short (the full list is in HANDOVER.md, section 4):
 

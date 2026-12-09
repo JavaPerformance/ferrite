@@ -1,0 +1,12 @@
+name = "silkwing"
+title = "Silkwing flight study"
+author = "Ferrite"
+year = 2026
+model = "48k"
+source = "main.asm"
+formats = ["tap"]
+compress = false
+border = 0
+paper = 0
+ink = 7
+entry = "start"

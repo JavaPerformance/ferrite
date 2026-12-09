@@ -1143,7 +1143,7 @@ has the details, the costs and the save format):
 
 ## Tests
 
-`cargo test -p ferrite-games --test kit` (from `/root/thingy/ferrite`):
+Run `cargo test -p ferrite-games --test kit` from the Ferrite source checkout.
 the demo builds into `.tap` / `.tzx`, loads on the 48K and the 128K and
 runs 500 frames at 50 fps with no overrun; every routine above is timed in
 the emulated 48K (`time_call`: registers set, PC = routine, a sentinel

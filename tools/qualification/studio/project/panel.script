@@ -1,0 +1,13 @@
+wait 8
+hover 81,41
+wait 75
+expect text "Hide the Project panel"
+shot tab-tooltip window
+click 81,41
+wait 3
+expect hidden project
+menu "File > Close project"
+wait 3
+expect action ProjectClose
+tab project
+expect text "No game project is open"

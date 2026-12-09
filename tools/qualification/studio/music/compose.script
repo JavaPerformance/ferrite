@@ -1,0 +1,49 @@
+wait 4
+tab music
+wait 4
+click "Co-composer"
+wait 2
+click "New"
+wait 2
+click "Piano roll"
+wait 3
+click 70,768
+click 150,680
+click 230,616
+click 310,505
+click 273,307
+click 110,857
+click 270,812
+click 304,307
+click "Sample 01"
+wait 3
+click "Add Kick"
+wait 3
+click 70,878
+click 230,878
+click 390,878
+wait 3
+shot three-voices window
+dialog save "project/night-crossing.pt3"
+click ".pt3…"
+wait 3
+click "New"
+wait 2
+dialog open "project/night-crossing.pt3"
+click "Open…"
+wait 4
+dialog save "project/reopened.pt3"
+click ".pt3…"
+wait 3
+dialog save "project/night-crossing.txt"
+click "Text…"
+wait 3
+click "Export"
+wait 3
+dialog save "project/night-crossing.tap"
+click "Demo .tap…"
+wait 4
+dialog save "project/night-crossing.wav"
+click "WAV…"
+wait 4
+shot export window

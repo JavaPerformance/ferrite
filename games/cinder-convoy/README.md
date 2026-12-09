@@ -34,11 +34,14 @@ Ferrite replayed the same winning drive on its stock-clock 48K and 128K models. 
 
 ## Build and test
 
-From the Ferrite checkout on Linux:
+With the Ferrite executables on your path, run these commands from the directory containing `games`.
 
 ```sh
-target/agent-dock/release/zxc build games/cinder-convoy
-target/agent-dock/release/ferrite --no-audio --test-project games/cinder-convoy
+zxc build games/cinder-convoy
+ferrite --no-audio --test-project games/cinder-convoy
+python3 games/cinder-convoy/playthrough.py
 ```
+
+The Python replay uses the matching `build/cinder.fdbg` to observe game state. It drives a fresh emulator through delivery and restart on both models, then checks steering without scrolling, each relay colour and defeat. It prints the tape's SHA-256 and frame counts. Use `--model 48k` to check one machine or `--mcp /path/to/ferrite-mcp` to specify the executable.
 
 `main.c` implements the controls, encounters, damage, pickups, win and restart. The Z80 sources implement the scrolling road, reversible sprites, checkpoint arms, display and input routines. The manifest also references the shared 48K character and beeper routines in `games/anthology/bare48`. Keep that relative path when copying the source. The TAP is self-contained.

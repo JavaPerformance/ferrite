@@ -1,10 +1,10 @@
 [package]
 name = "ferrite"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 rust-version = "1.95"
 publish = false
-description = "Ferrite: a ZX Spectrum emulator with a Vulkan frontend"
+description = "ZX Spectrum emulator and game development studio"
 build = "build.rs"
 
 # The desktop application is its own workspace so that its (heavy) platform

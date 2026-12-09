@@ -14,6 +14,25 @@
 
 The existing tool survey covers several established emulators and IDEs. A versioned source comparison for every competitor named in the roadmap, including Spectral, RetroArch cores and Zero, is still open. Current release wording makes no priority or exclusivity claim.
 
+## Candidate documentation and bonus game
+
+The 200-page A4 Studio manual is built from the [workshops](manual/workshops.md), Studio and Kit documentation, and assembly routine contracts. This edition has 61 bookmarks and 443 index entries. It includes **File → Close project**, the Cinder Convoy exercise and the Library's first-run screen. The [Programmer’s Guide](PROGRAMMERS-GUIDE.md) opens as a single offline HTML file. All 433 links to headings resolved in the candidate. Use the [packaging instructions](../tools/package/README.md) to generate `dist/docs/Ferrite-Studio-Manual.pdf` and `dist/docs/Programmers-Guide.html` from a source checkout.
+
+The [Cinder Convoy playthrough](../games/cinder-convoy/playthrough.py) exercises the supplied tape on the standard emulated 48K and 128K. It replays normal input through all three gates, scores 380 on delivery, restarts, exercises the three relay colours and reaches the loss screen. Both winning drives took 390 two-frame intervals between the first and last of 391 game updates. At a nominal 50 Hz that is 25 updates per second during these drives. The measurement excludes loading and the results screen.
+
+| Emulated machine | First update (video frame) | Final update (video frame) | Intervals over two frames |
+|---|---:|---:|---:|
+| 48K | 200 | 980 | 0 |
+| 128K | 197 | 977 | 0 |
+
+The [standalone editable games ZIP builder](../tools/package/games.py) uses the same [project staging](../tools/package/anthology.py) as the desktop packages. Both model replays passed from a freshly staged copy in a path containing spaces. The tape's SHA-256 was `7873dfa61915e9f8672312960609dfa6772b4bd0de84b26aae4f99854ada0b1c`. Cinder is a bonus alongside the twenty anthology games. The Bell Below's BASIC dispatcher is an alternate edition. Together they make 22 tapes.
+
+Two independent builds of the frozen games collection produced identical ZIPs. A fresh extraction in a path with spaces reproduced all 22 TAP files and their 22 debug maps byte for byte. Both the PDF and the HTML guide also reproduced byte for byte in a directory containing just their source inputs.
+
+Run `python3 tools/qualification/anthology.py /path/to/extracted/games --mcp /path/to/ferrite-mcp` to replay the [recorded keyboard inputs](../tools/qualification/anthology). Candle Census, The Lost Postmark, Night Liaison and Rookery Weather reach loss, restart, victory and restart on the 48K. Shingle Treaty wins its four-route treaty and loses after twelve tides on the 128K. Hatch Number Nine completes all three watches, loses a crew member on a new watch and restarts on the 128K. Together these six replays check 28 milestones using matching debug symbols. The separate [Bell Below test](../crates/ferrite-games/tests/anthology_rescue.rs) covers the seventh C game and its BASIC dispatcher.
+
+The headless Project Close walkthrough rebuilt Candle Census from source, closed it from the File menu, reopened it from Recent projects, and closed it again using the Project panel. With unsaved source changes, a separate run exercised Cancel, Discard and Save. The command-palette run checked that closing the game preserved an unrelated scratch document. The [close-project regressions](../crates/ferrite/src/ui/project/close_tests.rs) also exercise save failure and retry.
+
 ## Earlier candidate checks on 9 December
 
 Both compiler configurations passed 505 tests. The 10,000-program fuzz test, 193 emulator/format tests and all 289 game tests passed. The music edit/save/reopen test and the sprite edit/export test passed. Both headless creative-workspace scripts completed, and the debugger tests stopped at the intended source statements in all three demo languages.

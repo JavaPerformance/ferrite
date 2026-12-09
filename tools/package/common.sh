@@ -25,6 +25,9 @@ build_package() {
             echo "FERRITE_LINUX_STUDIO must name the prebuilt executable; build flags belong to its build." >&2
             return 1
         fi
+    elif [[ -n "${FERRITE_WINDOWS_RESOURCE:-}" && "$target" == x86_64-pc-windows-gnu ]]; then
+        (cd "$APP" && "${cargo[@]}" rustc --locked --release "${platform[@]}" --bin ferrite "$@" \
+            -- -C "link-arg=$FERRITE_WINDOWS_RESOURCE")
     else
         (cd "$APP" && "${cargo[@]}" build --locked --release "${platform[@]}" "$@")
     fi
@@ -88,7 +91,30 @@ install_resources() {
     if [[ -z "${FERRITE_HOST_ZXC:-}" ]]; then
         (cd "$ROOT" && cargo build --locked --release -p zxc --bin zxc)
     fi
-    python3 "$ROOT/tools/package/anthology.py" "$ROOT/games/anthology" "$dest/games/anthology" "$host_zxc"
+    python3 "$ROOT/tools/package/anthology.py" "$ROOT/games/anthology" "$dest/games/anthology" "$host_zxc" --bonus "$ROOT/games/cinder-convoy"
+
+    local showcase="$dest/games/showcase"
+    mkdir -p "$showcase"
+    cp "$ROOT"/games/showcase/{*.asm,ferrite-game.toml} "$showcase/"
+    # The source checkout follows the game's controls with historical build and
+    # developer-machine notes. Give installed users their own build command.
+    sed '/^## Building$/,$d' "$ROOT/games/showcase/README.md" > "$showcase/README.md"
+    cat >> "$showcase/README.md" <<'SHOWCASE'
+## Build and play
+
+Open this folder's `ferrite-game.toml` in Ferrite Studio and choose **Build & Run**.
+From the package directory, run `./zxc build games/showcase` on Linux or
+`.\zxc.exe build games\showcase` in Windows PowerShell. Both tapes are in
+`games/showcase/build`. Use the 128K model for the AY soundtrack.
+
+The [Programmer's Guide](../../Programmers-Guide.html) explains the game code
+and the Kit's graphics, sound and input routines.
+SHOWCASE
+    cp -R "$ROOT"/games/showcase/{gen,tests} "$showcase/"
+    "$host_zxc" build "$showcase"
+    cmp "$showcase/build/glimmerwood.tap" "$ROOT/games/showcase/glimmerwood.tap"
+    cmp "$showcase/build/glimmerwood.tzx" "$ROOT/games/showcase/glimmerwood.tzx"
+    cmp "$showcase/build/glimmerwood.tzx" "$web/games/glimmerwood.tzx"
 }
 
 # Notices every package carries: the ROM permission and the dependency licences.
@@ -97,10 +123,13 @@ notices() {
     mkdir -p "$out"
     cp "$ROOT/roms/README.copyright" "$out/ROMS-COPYRIGHT.txt"
     cp "$ROOT/tools/package/PACKAGE-README.md" "$out/README.md"
+    cp "$ROOT/RELEASE-NOTES.md" "$out/RELEASE-NOTES.md"
     local -a platform=() cargo=(cargo)
     if [[ -n "$target" ]]; then platform=(--target "$target"); cargo+=(+stable); fi
     {
         (cd "$APP" && "${cargo[@]}" tree --locked -e normal --prefix none --format '{p} {l}' "${platform[@]}") || return 1
         (cd "$ROOT" && "${cargo[@]}" tree --locked -e normal --prefix none --format '{p} {l}' "${platform[@]}" -p ferrite-ai -p zxc -p zx-lang-lsp) || return 1
     } | sed -E 's/ \(\*\)$//; s@ \(/[^)]*\)@@g' | sort -u > "$out/THIRD-PARTY-LICENSES.txt"
+    local triple="${target:-$(rustc -vV | sed -n 's/^host: //p')}"
+    python3 "$ROOT/tools/package/notices.py" "$out/THIRD-PARTY-LICENSES.txt" "$triple" "${cargo[@]}" > "$out/THIRD-PARTY-NOTICES.txt"
 }

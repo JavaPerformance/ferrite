@@ -1,0 +1,14 @@
+wait 5
+tab project
+expect text "Cinder Convoy"
+click "Build & Run"
+wait 12
+expect action RunTape
+expect text "Running cinder.tap"
+wait 330
+shot studio-title window
+click picture
+type "m"
+wait 60
+expect focus spectrum
+shot studio-opening window

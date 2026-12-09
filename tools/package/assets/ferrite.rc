@@ -1,0 +1,29 @@
+#include <winver.h>
+#include "ferrite-version.h"
+
+1 ICON "ferrite.ico"
+
+1 VERSIONINFO
+FILEVERSION FERRITE_VERSION_NUM
+PRODUCTVERSION FERRITE_VERSION_NUM
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS FERRITE_FILE_FLAGS
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", "Ferrite Studio"
+            VALUE "FileVersion", FERRITE_VERSION_STR
+            VALUE "OriginalFilename", "ferrite.exe"
+            VALUE "ProductName", "Ferrite Studio"
+            VALUE "ProductVersion", FERRITE_VERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

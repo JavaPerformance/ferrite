@@ -18,43 +18,51 @@ if [ "$want" != "$have" ]; then
     exit 1
 fi
 
-cargo +stable build --release --target wasm32-unknown-unknown
-wasm=target/wasm32-unknown-unknown/release/ferrite_web.wasm
+cargo +stable build --locked --release --target wasm32-unknown-unknown
+wasm=${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/ferrite_web.wasm
 
-rm -rf dist
-mkdir -p dist/pkg dist/js dist/icons dist/games
-"$WASM_BINDGEN" --target web --no-typescript --out-dir dist/pkg "$wasm"
+# An explicit output must be new so a release build preserves earlier candidates.
+if [ -n "${FERRITE_WEB_DIST:-}" ]; then
+    out=$FERRITE_WEB_DIST
+    mkdir -p "$(dirname "$out")"
+    mkdir "$out"
+else
+    out=dist
+    rm -rf "$out"
+fi
+mkdir -p "$out/pkg" "$out/js" "$out/icons" "$out/games"
+"$WASM_BINDGEN" --target web --no-typescript --out-dir "$out/pkg" "$wasm"
 
 if command -v wasm-opt >/dev/null 2>&1; then
     echo "wasm-opt: $(wasm-opt --version)"
     wasm-opt -O3 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
         --enable-mutable-globals --enable-reference-types --enable-multivalue \
-        dist/pkg/ferrite_web_bg.wasm -o dist/pkg/ferrite_web_bg.opt.wasm
-    mv dist/pkg/ferrite_web_bg.opt.wasm dist/pkg/ferrite_web_bg.wasm
+        "$out/pkg/ferrite_web_bg.wasm" -o "$out/pkg/ferrite_web_bg.opt.wasm"
+    mv "$out/pkg/ferrite_web_bg.opt.wasm" "$out/pkg/ferrite_web_bg.wasm"
 else
     echo "wasm-opt not found: skipping (optional)"
 fi
 
-cp web/index.html web/style.css web/manifest.webmanifest dist/
-cp web/js/*.js dist/js/
-cp web/icons/*.png dist/icons/
+cp web/index.html web/style.css web/manifest.webmanifest "$out/"
+cp web/js/*.js "$out/js/"
+cp web/icons/*.png "$out/icons/"
 for s in 32 48 64 128 256 512; do
-    cp "../../tools/package/assets/ferrite-$s.png" dist/icons/
+    cp "../../tools/package/assets/ferrite-$s.png" "$out/icons/"
 done
-cp ../../roms/README.copyright dist/README.copyright
+cp ../../roms/README.copyright "$out/README.copyright"
 
 # The built-in demo game (Menu > Play Glimmerwood; web/js/demo.js): served
-# from the app's own origin and, being in dist/, precached for offline play.
+# from the app's own origin and, being in "$out/", precached for offline play.
 game=../../games/showcase/glimmerwood.tzx
 if [ "$(head -c 7 "$game" 2>/dev/null)" != "ZXTape!" ]; then
     echo "$game is missing or not a .tzx (build it: see games/showcase/README.md)" >&2
     exit 1
 fi
-cp "$game" dist/games/glimmerwood.tzx
+cp "$game" "$out/games/glimmerwood.tzx"
 
 # Service worker: every file of the build, and a version hash of their
 # contents (a new build replaces the offline cache).
-python3 -I - dist web/sw.js <<'EOF'
+python3 -I - "$out" web/sw.js <<'EOF'
 import hashlib, json, pathlib, sys
 dist = pathlib.Path(sys.argv[1])
 files = sorted(p for p in dist.rglob("*") if p.is_file() and p.name != "sw.js")
@@ -69,8 +77,8 @@ sw = sw.replace("'__VERSION__'", json.dumps(h.hexdigest()[:16])).replace("__FILE
 print(f"service worker: {len(names)} entries, version {h.hexdigest()[:16]}")
 EOF
 
-ls -l dist/pkg/ferrite_web_bg.wasm | awk '{printf "ferrite_web_bg.wasm: %d bytes\n", $5}'
+ls -l "$out/pkg/ferrite_web_bg.wasm" | awk '{printf "ferrite_web_bg.wasm: %d bytes\n", $5}'
 if command -v gzip >/dev/null 2>&1; then
-    gzip -9c dist/pkg/ferrite_web_bg.wasm | wc -c | awk '{printf "  gzipped: %d bytes\n", $1}'
+    gzip -9c "$out/pkg/ferrite_web_bg.wasm" | wc -c | awk '{printf "  gzipped: %d bytes\n", $1}'
 fi
-echo "built: $(pwd)/dist"
+echo "built: $(cd "$out" && pwd)"

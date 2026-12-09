@@ -1,0 +1,9 @@
+name = "Night Crossing"
+title = "Night Crossing"
+author = "Ferrite"
+year = 2026
+model = "128k"
+source = "main.asm"
+entry = "start"
+formats = ["tap"]
+compress = false

@@ -1,0 +1,14 @@
+wait 5
+tab project
+expect text "Candle Census"
+menu "File > Close project"
+wait 3
+expect action ProjectClose
+expect text "No game project is open"
+click "candle-census"
+wait 3
+expect text "Candle Census"
+click "Close project"
+wait 3
+expect text "No game project is open"
+shot closed window

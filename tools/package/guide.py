@@ -33,7 +33,6 @@ def chapter(title, path, stop):
     if stop:
         text = text.split("\n" + stop + "\n", 1)[0]
     text = text.replace("cd /root/thingy/ferrite", "cd path/to/ferrite")
-    text = text.replace("(The game tapes are read from `/root/thingy/spectrum/games` when present.)", "")
     return f"# {title}\n\n{text}\n"
 
 
