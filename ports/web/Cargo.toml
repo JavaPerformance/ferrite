@@ -1,6 +1,6 @@
 [package]
 name = "ferrite-web"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 edition = "2024"
 publish = false
 description = "Ferrite ZX Spectrum emulator for the browser (WebAssembly + wasm-bindgen)"

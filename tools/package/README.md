@@ -1,5 +1,37 @@
 # Packaging Ferrite
 
+## Build a desktop release with GitHub Actions
+
+The **Build Ferrite release** workflow builds the Windows x64 executables on Windows and the Linux x86-64 executables on Ubuntu 24.04. Both runners use Rust 1.99.1 and its matching LLVM tools. Studio, `zxc`, the language server and the MCP server are instrumented, exercised on Spectrum workloads, then rebuilt at optimization level 3 with the merged profile, fat LTO, one codegen unit and stripped symbols. Both target x86-64-v2. Windows links the MSVC runtime statically. [Workflow](../../.github/workflows/release.yml) · [Training workloads](native-pgo.py)
+
+Run **Actions → Build Ferrite release → Run workflow** on the development branch to get a test build. Leave **Publish** off. Download the combined release artifact from the successful run. It contains the ready-to-extract Windows ZIP, the Linux tarball, the standalone manuals and games, `BUILD-INFO.json` and `SHA256SUMS`. The build record identifies the source commit, toolchain, profile and four executable hashes for each platform.
+
+Pushing a new `v<VERSION>` tag is the publish operation. Its version must match the desktop and web manifests. That run builds both platforms, tests the packages and publishes the verified assets to GitHub Releases. RC versions publish as prereleases. To resume an interrupted publish, rerun the failed jobs from the original Actions run. The README uses tag-specific asset URLs so it can link to a prerelease. A release in a private repository is available to its readers. [GitHub release links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases)
+
+For public downloads with private source, use a separate public distribution repository. Create the matching version tag on that repository’s own release-index commit. In the source repository, set the Actions variable `FERRITE_RELEASE_REPOSITORY` to its `owner/name` and the Actions secret `FERRITE_RELEASE_TOKEN` to a fine-grained token with **Contents: read and write** on that destination. Point both README download links at the distribution repository before tagging the source. Only the final publish step uses that token. The public assets include the build record, packaged tools, example game sources and manuals. The application source stays in the original repository.
+
+The main downloads are `Ferrite-Windows-x86_64.zip` and `Ferrite-Linux-x86_64.tar.gz`. Extract the whole archive. Windows users open `ferrite.exe` and Linux users run `./ferrite`. The packaged compiler builds the included games without installing Rust.
+
+## Local packaging
+
+To reproduce the hosted Linux build, run the following from the checkout on a machine with the workflow's build dependencies, a working Vulkan driver and the pinned `wasm-bindgen` CLI. Use new output directories for each build.
+
+```sh
+export RUSTUP_TOOLCHAIN=1.99.1 FERRITE_RUST_TOOLCHAIN=1.99.1
+rustup toolchain install 1.99.1 --profile minimal --component llvm-tools-preview --target wasm32-unknown-unknown
+python3 tools/package/native-pgo.py --train-ui --output target/native-linux
+tools/package/ci-release.sh resources target/release-resources
+tools/package/ci-release.sh package linux target/release-resources target/native-linux dist/native-linux
+```
+
+For native Windows, use an **x64 Native Tools Command Prompt for Visual Studio** with the Windows SDK and Python 3.11 or newer. Run the following in the checkout. GitHub Actions packages the resulting executables and tests the extracted ZIP on Windows. The same packaging helper accepts `windows` and the Windows output directory on a Linux staging host.
+
+```bat
+set RUSTUP_TOOLCHAIN=1.99.1
+rustup toolchain install 1.99.1 --profile minimal --component llvm-tools-preview
+python tools\package\native-pgo.py --output target\native-windows
+```
+
 Each script writes a complete desktop archive into `dist/`. Set `FERRITE_DIST` to an absolute path for a particular candidate. An existing archive retains its contents if a build is repeated.
 
 | Script | Output | Runs on | Needs |
@@ -39,9 +71,7 @@ trade dress. `assets/ferrite.desktop` is the Linux desktop entry.
 * **Linux:** the tarball includes the application and game resources; `share/` follows the XDG layout
   so it can be copied into `~/.local` or `/usr/local`. Vulkan, ALSA/PulseAudio
   and X11/Wayland libraries come from the system. The 9 December x86-64 PGO candidate imports GLIBC_2.43 on its Gentoo build host. Older glibc distributions need a build against their baseline.
-* **Windows:** cross-built and packaged here, but not yet run on Windows (no
-  Wine on the build host). From the extracted ZIP, run `.\windows-smoke.ps1 -Desktop` in PowerShell to build the three examples, render the 48K demo, and exercise window creation and resizing. The check prints the path to its screenshots and logs. Vulkan comes with the GPU driver. The build is MinGW, so no
-  Visual C++ runtime is needed.
+* **Windows:** the release workflow packages native MSVC binaries. The local cross-build script also supports MinGW. From the extracted ZIP, run `.\windows-smoke.ps1 -Desktop` in PowerShell to build the examples, render the 48K demo, and exercise window creation and resizing. The check prints the path to its screenshots and logs. Vulkan comes with the GPU driver.
 * **macOS:** untested so far. The script bundles `libMoltenVK.dylib` into the
   app and points the Vulkan loader at it; the app is signed ad hoc, so the
   first launch needs right-click > Open (or notarisation with a developer ID).

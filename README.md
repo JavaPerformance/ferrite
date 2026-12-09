@@ -1,14 +1,42 @@
 # Ferrite Studio
 
-Build a game for the ZX Spectrum in Z80 assembly, C or compiled BASIC, run it in the emulator and debug it against the machine it targets. Ferrite includes a source editor, assembler, compilers, graphics editor and music tracker. It emulates the 16K, 48K, 128K, +2, +2A, +3, Pentagon 128 and Timex TC2048.
+Write a ZX Spectrum game in Boriel ZX BASIC, C or Z80 assembly. Build it, play it and debug it in the same window.
+
+- **A faster compiler for Boriel ZX BASIC.** Across 24 typed BASIC benchmarks on the emulated 48K, Ferrite’s generated Z80 code ran **3.67× as fast** as Boriel zxbc 1.19.0 at `-O2` (geometric mean). [Ferrite timings](crates/zxc/bench/baseline.txt) · [Boriel timings](crates/zxc/bench/scoreboard.txt)
+- **A new C compiler for the Z80.** Write the game logic in C, call your assembly routines and step through the result in the source debugger. Cinder Convoy below is a playable example. [C compiler and tools](crates/zxc/README.md)
+- **A Game Kit for all three languages.** Start with sprites, tile maps, input and sound already working, or open a complete game and change how it plays. [Game Kit](games/kit/README.md) · [Twenty editable games](games/anthology/README.md)
+
+## Download Ferrite Studio
+
+**1.0.0-rc.2 release assets** · [Windows 64-bit ZIP](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-Windows-x86_64.zip) · [Linux x86-64 archive](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-Linux-x86_64.tar.gz)
+
+These links become available when the candidate is published on GitHub. The compilers, Game Kit, games and illustrated manual come in one download. [Release notes and system requirements](RELEASE-NOTES.md)
+
+[![Ferrite’s project tree, Cinder Convoy running on the 48K, and its C source open side by side](docs/screenshots/cinder-convoy-studio.png)](docs/screenshots/cinder-convoy-studio.png)
+
+*The rover takes a hit in the Ash Canal in [Cinder Convoy](games/cinder-convoy/README.md). Its C game logic is open on the right and its assembly routines are in the project tree on the left.*
 
 ## Quick start
 
-1. Extract the whole desktop package. On Linux run `./ferrite`. On Windows open `ferrite.exe`. Keep the tools and the `games` directory together. See the platform requirements and qualification status in the [release notes](RELEASE-NOTES.md).
+1. Extract the **entire ZIP** on Windows and open **`ferrite.exe`**. On Linux, extract the archive and run `./ferrite`. Keep the tools and the `games` directory together.
 2. Copy the package’s `games` directory somewhere writable. In Studio, choose **File → Open project…** and select `games/anthology/wick-and-wicker/ferrite-game.toml` in your copy. Choose **Build & Run**, then click the Spectrum display to steer. The [game’s controls and rules](games/anthology/wick-and-wicker/README.md) explain how to guide the moths home.
 3. Open **Tools → Music Studio** or **Tools → Graphics Studio** to work on sound and artwork. **Back to Studio** returns to the project. **Help** contains searchable instructions. Each desktop package includes the illustrated 200-page `Ferrite-Studio-Manual.pdf` and the offline `Programmers-Guide.html`.
 
 Choose another project from the [twenty-game collection](games/anthology/README.md), try the [Cinder Convoy bonus game](games/cinder-convoy/README.md), or build your own from the [programmer’s guide](docs/PROGRAMMERS-GUIDE.md).
+
+## Inside the Studio
+
+**Game Library.** Add a folder of tapes and snapshots to browse it by screenshot. This shelf includes Glimmerwood’s loading screen and a saved drive in Tideway.
+
+[![Eight games in the Library grid, including Cogwhistle’s isometric room and Tideway’s road](docs/screenshots/game-library.png)](docs/screenshots/game-library.png)
+
+**Graphics Studio.** Place a ladder, a platform or a hazard, then choose **Play from here** to try the jump. The Entrance Hall from [Rooms](games/rooms/README.md) is open in the tile editor and running beside it on the emulated 48K.
+
+[![The Rooms tile editor and Spectrum preview show the same brick hall, ladder and platforms](docs/screenshots/graphics-rooms.png)](docs/screenshots/graphics-rooms.png)
+
+**Music Studio.** Two seconds into the demo song, the three scopes show the 128K AY chip’s voices. The spectrum shows which frequencies are sounding at that instant, and the spectrogram traces them through the phrase.
+
+[![A piano keyboard above the three AY waveforms, frequency spectrum and spectrogram in Music Studio](docs/screenshots/music-scopes.png)](docs/screenshots/music-scopes.png)
 
 ## Build from source
 
@@ -47,6 +75,8 @@ The emulation crates have no platform dependencies (only `miniz_oxide` for
 zlib) and use no `unsafe`.
 
 ## How accurate it is
+
+Ferrite emulates the Spectrum 16K, 48K, 128K, +2, +2A, +3, Pentagon 128 and Timex TC2048.
 
 Measured, not claimed:
 
@@ -180,9 +210,7 @@ To connect an MCP client, launch the packaged `ferrite-mcp --project DIR --model
 
 ## Packaging
 
-`tools/package/linux.sh`, `windows.sh` (cross-built from Linux) and
-`macos.sh` (run on a Mac) write release packages to `dist/`; see
-[tools/package/README.md](tools/package/README.md).
+GitHub Actions builds the Windows and Linux downloads with profile-guided optimization. Each archive includes the Studio, compiler, language server, MCP server, games and offline manuals. The packaging guide also covers local builds and the macOS recipe. [Release workflow](.github/workflows/release.yml) · [Packaging guide](tools/package/README.md)
 
 ## ESP32-S3
 

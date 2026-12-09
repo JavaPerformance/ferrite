@@ -25,7 +25,7 @@ if command -v appimagetool >/dev/null; then
     mkdir -p "$APPDIR/usr/bin"
     cp "$PKG"/{ferrite,zxc,zx-lang-server,ferrite-mcp} "$APPDIR/usr/bin/"
     mkdir -p "$APPDIR/usr/share/ferrite"
-    cp -R "$PKG"/{games,web-port,AGENTS.md,AI-REFERENCE.md,Programmers-Guide.html,Ferrite-Studio-Manual.pdf,README.md,RELEASE-NOTES.md,ROMS-COPYRIGHT.txt,THIRD-PARTY-LICENSES.txt,THIRD-PARTY-NOTICES.txt} "$APPDIR/usr/share/ferrite/"
+    cp -R "$PKG"/{games,web-port,screenshots,AGENTS.md,AI-REFERENCE.md,Programmers-Guide.html,Ferrite-Studio-Manual.pdf,README.md,RELEASE-NOTES.md,ROMS-COPYRIGHT.txt,THIRD-PARTY-LICENSES.txt,THIRD-PARTY-NOTICES.txt} "$APPDIR/usr/share/ferrite/"
     cp -r "$PKG/share" "$APPDIR/usr/"
     cp "$ROOT/tools/package/assets/ferrite.desktop" "$APPDIR/"
     cp "$ROOT/tools/package/assets/ferrite-256.png" "$APPDIR/ferrite.png"

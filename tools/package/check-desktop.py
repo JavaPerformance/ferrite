@@ -5,8 +5,10 @@ import functools
 import hashlib
 import json
 import operator
+import os
 from pathlib import Path, PureWindowsPath
 import re
+import struct
 import subprocess
 import tarfile
 import tempfile
@@ -30,21 +32,71 @@ def verify_tap(path):
     require(offset > 0, f"Empty TAP: {path}")
 
 
+def verify_stripped(path, windows):
+    if windows:
+        with path.open("rb") as stream:
+            stream.seek(0x3C)
+            pe_offset, = struct.unpack("<I", stream.read(4))
+            stream.seek(pe_offset)
+            require(stream.read(4) == b"PE\0\0", f"Missing PE signature: {path.name}")
+            # The PE/COFF file header puts the symbol table count at offset 12.
+            stream.seek(pe_offset + 4 + 12)
+            symbols, = struct.unpack("<I", stream.read(4))
+            require(symbols == 0, f"COFF symbols still present: {path.name}")
+        sections = subprocess.check_output(["x86_64-w64-mingw32-objdump", "-h", path], text=True)
+    else:
+        sections = subprocess.check_output(["readelf", "-SW", path], text=True)
+    require(not re.search(r"\s\.(?:symtab\s|z?debug(?:_|\s))", sections), f"Debug sections still present: {path.name}")
+
+
 def verify_windows(package, executables):
     for name in executables:
         binary = package / (name + ".exe")
         header = subprocess.check_output(["x86_64-w64-mingw32-objdump", "-p", binary], text=True)
         imports = sorted({item.lower() for item in re.findall(r"DLL Name: (\S+)", header)})
         require("PE32+" in header and "pei-x86-64" in header, f"Expected Win64: {binary}")
-        require(imports and not any(re.search(r"libgcc|libwinpthread|libstdc\+\+", i) for i in imports),
-                f"Unexpected DLL imports in {name}: {imports}")
+        runtime = r"libgcc|libwinpthread|libstdc\+\+|^vcruntime|^msvcp\d|^concrt\d|^libllvm"
+        require(imports and not any(re.search(runtime, i) for i in imports),
+                f"Unbundled runtime DLL in {name}: {imports}")
         print(f"{binary.name} imports {', '.join(imports)}")
+
+
+def render_cinder_title(package, output):
+    from PIL import Image, ImageChops, ImageStat
+
+    output.mkdir(parents=True)
+    private = output / "profile"
+    private.mkdir(mode=0o700)
+    env = os.environ.copy()
+    for var in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR"):
+        env[var] = str(private)
+    png = output / "cinder.png"
+    with (output / "render.log").open("w") as log:
+        subprocess.run([package / "ferrite", "--headless", "--no-audio", "--model", "48k",
+                        "--frames", "300", "--filter", "sharp", "--size", "704x592", "--screenshot", png,
+                        package / "games/cinder-convoy/build/cinder.tap"],
+                       check=True, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=180)
+    with Image.open(png) as raw, Image.open(output / "cinder-gpu.png") as rendered:
+        screen, gpu = raw.convert("RGB"), rendered.convert("RGB")
+        require(screen.size == (352, 296) and gpu.size == (704, 592), "Unexpected guest or GPU dimensions")
+        # The verified 48K title at frame 300 (RGB pixels, independent of PNG encoding).
+        expected = "5bcf190e173533ec343324e1a59947b764397e4a9ce08b4acd1085ae5563bf1e"
+        require(hashlib.sha256(screen.tobytes()).hexdigest() == expected, "Cinder Convoy title differs")
+        # The display corrects pixel aspect ratio. Compare the scene at a common
+        # resolution, allowing small sampling differences across Vulkan drivers.
+        require(gpu.getbbox() is not None, "Black GPU readback")
+        previews = [im.crop(im.getbbox()).resize((32, 24), Image.Resampling.BOX) for im in (screen, gpu)]
+        delta = ImageStat.Stat(ImageChops.difference(*previews)).mean
+        require(max(delta) < 8, f"GPU did not render the expected game screen: {delta}")
+    print(f"Packaged Studio rendered Cinder Convoy on Vulkan: {output}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("evidence", type=Path, help="parent directory for a fresh extraction")
+    parser.add_argument("--native-tools", type=Path, help="compare packaged binaries with the native PGO build")
+    parser.add_argument("--render", type=Path, help="render Cinder Convoy with the extracted Linux Studio in a new directory")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[2]
     version = re.search(r'^version = "(.*)"$', (repo / "crates/ferrite/Cargo.toml").read_text(), re.M)[1]
@@ -73,6 +125,9 @@ def main():
         companion = args.archive.parent / name
         if companion.is_file():
             require((package / name).read_bytes() == companion.read_bytes(), f"Installed and standalone {name} differ")
+    for shot in ("cinder-convoy-studio.png", "game-library.png", "graphics-rooms.png", "music-scopes.png"):
+        require((package / "screenshots" / shot).read_bytes() == (repo / "docs/screenshots" / shot).read_bytes(),
+                f"Packaged README screenshot differs: {shot}")
     collection = args.archive.parent / "Ferrite-Spectrum-Games.zip"
     if collection.is_file():
         with zipfile.ZipFile(collection) as archive:
@@ -115,6 +170,25 @@ def main():
             "The web player uses a different Glimmerwood tape")
     executables = ("ferrite", "zxc", "zx-lang-server", "ferrite-mcp")
     suffix = ".exe" if windows else ""
+    if args.native_tools:
+        info = json.loads((args.native_tools / "build-info.json").read_text())
+        target = "x86_64-pc-windows-msvc" if windows else "x86_64-unknown-linux-gnu"
+        require(info["version"] == version and info["target"] == target, "Native build provenance differs")
+        require(info["opt_level"] == 3 and info["lto"] == "fat" and info["codegen_units"] == 1
+                and info["target_cpu"] == "x86-64-v2" and info["panic"] == "unwind" and info["strip"] == "symbols",
+                "Unexpected release compiler settings")
+        require(not windows or info["static_msvc_crt"], "The Windows package requires a static CRT")
+        for lock in ("Cargo.lock", "crates/ferrite/Cargo.lock"):
+            require(hashlib.sha256((repo / lock).read_bytes()).hexdigest() == info["lock_sha256"][lock],
+                    f"Native build uses a different {lock}")
+        for name in executables:
+            filename = name + suffix
+            executable = (package / filename).read_bytes()
+            require(executable == (args.native_tools / filename).read_bytes()
+                    and hashlib.sha256(executable).hexdigest() == info["binary_sha256"][filename]
+                    and info["raw_profiles"][name] > 0,
+                    f"Packaged {filename} differs from the native build")
+            verify_stripped(package / filename, windows)
     studio = (package / ("ferrite" + suffix)).read_bytes()
     mcp = (package / ("ferrite-mcp" + suffix)).read_bytes()
     require((repo / "README.md").read_bytes() in studio, "The embedded Studio help predates this checkout")
@@ -140,6 +214,8 @@ def main():
             print(f"{name} newest GLIBC symbol: " + ".".join(map(str, glibc)))
         for demo in ("demo", "demo-c", "demo-bas"):
             subprocess.run([package / "zxc", "build", games / "kit" / demo], check=True, stdout=subprocess.DEVNULL)
+        if args.render:
+            render_cinder_title(package, args.render.resolve())
     print(f"Passed package checks: {package}")
 
 

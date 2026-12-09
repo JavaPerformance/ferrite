@@ -1,10 +1,12 @@
-# Ferrite Studio 1.0.0-rc.1
+# Ferrite Studio 1.0.0-rc.2
 
 9 December 2026 · Release candidate
 
 ## Start here
 
 Extract the complete desktop archive to a folder you can write to. Open `ferrite` on Linux or `ferrite.exe` on Windows. The package includes the compiler, language server, local MCP server, Game Kit, games, web player and offline manuals.
+
+The new GitHub Actions workflow builds on native Windows x64 and Linux x86-64 runners. Each platform trains the Studio, compiler, language server and MCP server before the final optimized build. The workflow packages the four stripped executables, records their hashes and produces a SHA-256 checksum file for the downloads.
 
 For a five-minute introduction, copy the entire `games` folder, choose **File → Open project…** and open `anthology/wick-and-wicker/ferrite-game.toml` inside your copy. Choose **Build & Run**, click the Spectrum and press **Space**. Use **O/P** to select a lantern, **Space** to turn it and **Q** to release the moths. The project README explains the three rounds.
 
@@ -22,8 +24,8 @@ The **Help** menu includes task help and the illustrated 200-page Studio Manual.
 
 | Area | Qualification |
 |---|---|
-| Linux x86-64 | The prebuilt Studio requires an x86-64-v2 CPU, glibc 2.43 or newer, a Vulkan driver, D-Bus, libudev and ALSA. The three bundled command-line tools require glibc 2.39 or newer. |
-| Windows x86-64 | Cross-compiled with MinGW. A Windows desktop and graphics-driver run is outstanding. The archive includes `windows-smoke.ps1` for that check. |
+| Linux x86-64 | Requires an x86-64-v2 CPU, Vulkan, D-Bus, libudev and ALSA. The glibc requirement depends on the build host. The local Gentoo build requires glibc 2.43. |
+| Windows x64 | The native release build targets x86-64-v2 and uses the static MSVC runtime. Install a Vulkan-capable graphics driver. The archive includes `windows-smoke.ps1 -Desktop` for checking a real window and driver. |
 | macOS | The repository includes a packaging recipe. An SDK build and a native launch are outstanding. |
 | 48K sprites | The shipped Kit demos use two balls and a steerable ship on 48K. The five-ball-plus-ship 48K stress case remains open. The 128K demo uses the larger load. |
 | Tape loading | Eleven known recordings use real-signal loading when fast loading is selected. |

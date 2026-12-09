@@ -1,8 +1,12 @@
 # Getting started with Ferrite
 
-On Linux, extract the whole archive and run `./ferrite`. On Windows, extract the ZIP and open `ferrite.exe`. On macOS, open Ferrite.app. The Studio uses Vulkan for display. Keep the package directories alongside the executables.
+On Windows, extract the whole ZIP and open **`ferrite.exe`**. On Linux, extract the whole archive and run **`./ferrite`**. Keep the package directories alongside the executables. The Studio uses Vulkan for display.
 
 Choose Project → New, pick a Game Kit template and save it in a folder you own. Choose Build & Run. Click the Spectrum picture to steer the ship with O, P, Q and A. The Game Kit demo draws two balls and the ship on 48K, or five balls and the ship on 128K.
+
+![Cinder Convoy running on the 48K beside its editable C source](screenshots/cinder-convoy-studio.png)
+
+Browse eight games in the [Library](screenshots/game-library.png), see an edited room running in [Graphics Studio](screenshots/graphics-rooms.png), or inspect all three AY voices in [Music Studio](screenshots/music-scopes.png).
 
 The [Studio Manual](Ferrite-Studio-Manual.pdf) is a 200-page A4 book with illustrated workshops, programming references and a clickable index. The [Programmer’s Guide](Programmers-Guide.html) opens locally in a browser. It includes all three demo sources, the Kit register contracts and chapters on graphics, sound, debugging and release. In the app, Help includes the first-game tutorial. Tools opens Music Studio and Graphics Studio. Back to Studio returns to your project.
 

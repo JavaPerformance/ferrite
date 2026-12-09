@@ -25,7 +25,7 @@ if [ "$want" != "$have" ]; then
     exit 1
 fi
 
-cargo +stable build --locked --release --target wasm32-unknown-unknown
+cargo "+${FERRITE_RUST_TOOLCHAIN:-stable}" build --locked --release --target wasm32-unknown-unknown
 wasm=${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/release/ferrite_web.wasm
 
 # An explicit output must be new so a release build preserves earlier candidates.

@@ -16,6 +16,13 @@ build_package() {
     local target="$1"
     shift
     local -a cargo=(cargo) platform=()
+    if [[ -n "${FERRITE_NATIVE_BIN_DIR:-}" ]]; then
+        if [[ $# != 0 || ! -d "$FERRITE_NATIVE_BIN_DIR" || -n "${FERRITE_LINUX_STUDIO:-}" ]]; then
+            echo "Supply the native PGO output directory without build flags or a Studio override." >&2
+            return 1
+        fi
+        return
+    fi
     if [[ -n "$target" ]]; then
         cargo+=(+stable)
         platform=(--target "$target")
@@ -54,11 +61,15 @@ install_tools() {
     local tool source
     for tool in ferrite zxc zx-lang-server ferrite-mcp; do
         source="$from/$tool$suffix"
-        if [[ "$tool" == ferrite && -z "$suffix" && "$(uname -s)" == Linux ]]; then
+        if [[ -n "${FERRITE_NATIVE_BIN_DIR:-}" ]]; then
+            source="$FERRITE_NATIVE_BIN_DIR/$tool$suffix"
+        elif [[ "$tool" == ferrite && -z "$suffix" && "$(uname -s)" == Linux ]]; then
             source="${FERRITE_LINUX_STUDIO:-$source}"
         fi
         install -m 755 "$source" "$bin/$tool$suffix"
-        "$strip_tool" -S "$bin/$tool$suffix"
+        if [[ -z "${FERRITE_NATIVE_BIN_DIR:-}" ]]; then
+            "$strip_tool" -S "$bin/$tool$suffix"
+        fi
     done
 }
 
@@ -68,6 +79,8 @@ install_resources() {
         [[ -s "$web/$file" ]] || { echo "Missing $web/$file. Run ports/web/build.sh first." >&2; return 1; }
     done
     mkdir -p "$dest/games/kit/tests"
+    mkdir -p "$dest/screenshots"
+    install -m 644 "$ROOT"/docs/screenshots/{cinder-convoy-studio,game-library,graphics-rooms,music-scopes}.png "$dest/screenshots/"
     python3 "$ROOT/tools/package/guide.py" "$dest"
     install -m 644 "$ROOT/docs/studio/AI-REFERENCE.md" "$dest/AI-REFERENCE.md"
     install -m 644 "$ROOT/tools/package/AGENTS.md" "$dest/AGENTS.md"
@@ -125,7 +138,10 @@ notices() {
     cp "$ROOT/tools/package/PACKAGE-README.md" "$out/README.md"
     cp "$ROOT/RELEASE-NOTES.md" "$out/RELEASE-NOTES.md"
     local -a platform=() cargo=(cargo)
-    if [[ -n "$target" ]]; then platform=(--target "$target"); cargo+=(+stable); fi
+    if [[ -n "$target" ]]; then
+        platform=(--target "$target")
+        if [[ -z "${FERRITE_NATIVE_BIN_DIR:-}" ]]; then cargo+=(+stable); fi
+    fi
     {
         (cd "$APP" && "${cargo[@]}" tree --locked -e normal --prefix none --format '{p} {l}' "${platform[@]}") || return 1
         (cd "$ROOT" && "${cargo[@]}" tree --locked -e normal --prefix none --format '{p} {l}' "${platform[@]}" -p ferrite-ai -p zxc -p zx-lang-lsp) || return 1

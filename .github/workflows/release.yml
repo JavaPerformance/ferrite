@@ -1,0 +1,249 @@
+name: Build Ferrite release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the checked packages to a new release on this version tag
+        type: boolean
+        required: true
+        default: false
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ferrite-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUSTUP_TOOLCHAIN: 1.99.1
+  FERRITE_RUST_TOOLCHAIN: 1.99.1
+  CARGO_INCREMENTAL: '0'
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      commit: ${{ steps.read.outputs.commit }}
+      destination: ${{ steps.read.outputs.destination }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - id: read
+        name: Check source and version
+        env:
+          PUBLISH: ${{ inputs.publish || false }}
+          DESTINATION: ${{ vars.FERRITE_RELEASE_REPOSITORY || github.repository }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/ferrite/Cargo.toml","rb"))["package"]["version"])')
+          [[ "$DESTINATION" =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$ ]] || { echo "Expected FERRITE_RELEASE_REPOSITORY in owner/repo form."; exit 1; }
+          for asset in Ferrite-Windows-x86_64.zip Ferrite-Linux-x86_64.tar.gz; do
+            grep -Fq "](https://github.com/$DESTINATION/releases/download/v$version/$asset)" README.md || {
+              echo "README download link missing for v$version/$asset"; exit 1;
+            }
+          done
+          if [[ "$GITHUB_REF_TYPE" == tag || "$PUBLISH" == true ]]; then
+            test "$GITHUB_REF" = "refs/tags/v$version" || { echo "Use the new tag v$version to publish this checkout."; exit 1; }
+          fi
+          {
+            echo "version=$version"
+            echo "commit=$(git rev-parse HEAD)"
+            echo "destination=$DESTINATION"
+          } >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Build native Windows x64 tools
+    needs: version
+    runs-on: windows-2022
+    timeout-minutes: 300
+    steps:
+      - name: Keep source and embedded help byte-identical across hosts
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install compiler and matching profile merger
+        run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component llvm-tools-preview
+      - name: Train, optimize and qualify the four Windows executables
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
+          if not defined VSROOT exit /b 1
+          call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          python tools\package\native-pgo.py --output "%RUNNER_TEMP%\native" || exit /b 1
+          tar -cf "%RUNNER_TEMP%\windows-native.tar" -C "%RUNNER_TEMP%\native" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-native-tools
+          path: ${{ runner.temp }}/windows-native.tar
+          if-no-files-found: error
+          retention-days: 3
+
+  resources:
+    name: Build manuals, games and offline web player
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install documentation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pandoc fonts-dejavu fonts-oldstandard python3-gi-cairo python3-pil gir1.2-pango-1.0 qpdf poppler-utils
+      - name: Install WebAssembly compiler
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          bindgen=$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' ports/web/Cargo.toml)
+          test -n "$bindgen"
+          cargo install --locked wasm-bindgen-cli --version "=$bindgen"
+      - name: Build from tracked sources
+        env:
+          FERRITE_PDF_PYTHON: /usr/bin/python3
+        run: |
+          tools/package/ci-release.sh resources "$RUNNER_TEMP/shared"
+          tar -C "$RUNNER_TEMP/shared" -cf "$RUNNER_TEMP/shared.tar" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shared-resources
+          path: ${{ runner.temp }}/shared.tar
+          if-no-files-found: error
+          retention-days: 3
+
+  linux:
+    name: Build native Linux x86-64 tools
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install desktop development libraries and software Vulkan
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libdbus-1-dev libwayland-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers pkg-config glslc
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
+      - name: Train, optimize and qualify the four Linux executables
+        run: |
+          python3 tools/package/native-pgo.py --train-ui --output "$RUNNER_TEMP/native"
+          tar -C "$RUNNER_TEMP/native" -cf "$RUNNER_TEMP/linux-native.tar" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-native-tools
+          path: ${{ runner.temp }}/linux-native.tar
+          if-no-files-found: error
+          retention-days: 3
+
+  package-windows:
+    needs: [windows, resources]
+    uses: ./.github/workflows/package-desktop.yml
+    with:
+      platform: windows
+  package-linux:
+    needs: [linux, resources]
+    uses: ./.github/workflows/package-desktop.yml
+    with:
+      platform: linux
+
+  windows-smoke:
+    name: Run the packaged Studio and compile the games on Windows
+    needs: package-windows
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: Ferrite-windows-package
+      - name: Render using the runner's Chrome SwiftShader Vulkan driver
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:TEMP = $env:RUNNER_TEMP
+          $env:TMP = $env:RUNNER_TEMP
+          Expand-Archive -LiteralPath Ferrite-Windows-x86_64.zip -DestinationPath "$env:RUNNER_TEMP\extracted"
+          $script = @(Get-ChildItem "$env:RUNNER_TEMP\extracted" -Recurse -Filter windows-smoke.ps1)
+          if ($script.Count -ne 1) { throw 'Expected one packaged acceptance script' }
+          & ./tools/package/ci-windows-vulkan.ps1 -Package $script[0].DirectoryName
+          & $script[0].FullName
+          $logs = @(Get-ChildItem "$env:RUNNER_TEMP/ferrite-smoke-*/headless.err")
+          if ($logs.Count -ne 1 -or !(Select-String -Quiet -Path $logs[0] -Pattern 'SwiftShader')) { throw 'Expected a native render using SwiftShader.' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: windows-smoke-evidence
+          path: ${{ runner.temp }}/ferrite-smoke-*/*.*
+          if-no-files-found: warn
+          retention-days: 14
+
+  assemble:
+    needs: [version, windows-smoke, package-linux]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: Ferrite-*-package
+          path: publish
+          merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: shared-resources
+      - name: Record source, native build settings and asset digests
+        env:
+          SOURCE_COMMIT: ${{ needs.version.outputs.commit }}
+          VERSION: ${{ needs.version.outputs.version }}
+          DESTINATION: ${{ needs.version.outputs.destination }}
+        run: |
+          tar -xf shared.tar ./documents
+          cp documents/* publish/
+          cd publish
+          jq -n --arg sha "$SOURCE_COMMIT" --arg version "$VERSION" --arg ref "$GITHUB_REF" --arg dest "$DESTINATION" \
+            --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --slurpfile windows windows-build-info.json --slurpfile linux linux-build-info.json \
+            '{version:$version,source_commit:$sha,source_ref:$ref,release_repository:$dest,workflow_run:$run,run_attempt:$attempt,windows:$windows[0],linux:$linux[0]}' > BUILD-INFO.json
+          rm windows-build-info.json linux-build-info.json
+          sha256sum Ferrite-Windows-x86_64.zip Ferrite-Linux-x86_64.tar.gz Ferrite-Studio-Manual.pdf Programmers-Guide.html Ferrite-Spectrum-Games.zip BUILD-INFO.json > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Ferrite-${{ needs.version.outputs.version }}-release
+          path: publish/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish the verified release
+    if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish)
+    needs: [assemble, version]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: Ferrite-${{ needs.version.outputs.version }}-release
+          path: publish
+      - name: Verify checksums and publish on the destination's existing tag
+        env:
+          FERRITE_RELEASE_REPOSITORY: ${{ needs.version.outputs.destination }}
+          GH_TOKEN: ${{ needs.version.outputs.destination == github.repository && github.token || secrets.FERRITE_RELEASE_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+          SOURCE_COMMIT: ${{ needs.version.outputs.commit }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$VERSION"
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          (cd publish && sha256sum -c SHA256SUMS)
+          tools/package/publish-release.sh "$GITHUB_REF_NAME" "$SOURCE_COMMIT" publish
