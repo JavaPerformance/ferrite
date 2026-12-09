@@ -75,6 +75,26 @@ impl Renderer {
         Renderer { ay, left, right, frame_tstates: opts.frame_tstates, buf: Vec::new() }
     }
 
+    /// Fork the chip and sample clocks for a channel scope. Tone, noise and
+    /// envelope keep their phase. The new filters start silent so they
+    /// cannot leak the previous mixed signal into a solo channel.
+    pub fn fork_for_scope(&self) -> Self {
+        let mut fork = Self {
+            ay: self.ay.clone(),
+            left: self.left.clone(),
+            right: self.right.clone(),
+            frame_tstates: self.frame_tstates,
+            buf: Vec::new(),
+        };
+        for reg in 8..=10 {
+            fork.ay.select(reg);
+            fork.ay.write(0, 0, &mut fork.left, &mut fork.right);
+        }
+        fork.left.clear_signal();
+        fork.right.clear_signal();
+        fork
+    }
+
     /// Play one frame's register writes; appends the samples to `out`.
     pub fn frame(&mut self, f: &AyFrame, out: &mut Vec<f32>) {
         for (i, (reg, value)) in f.writes().into_iter().enumerate() {

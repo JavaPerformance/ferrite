@@ -274,6 +274,21 @@ impl Machine {
         self.bus.physical(addr)
     }
 
+    /// The displayed ULA bank and a physical watch address, even when the CPU has
+    /// paged an entirely different bank at $C000.
+    pub fn displayed_screen_byte(&self, offset: u16) -> Option<(u8, u32)> {
+        if offset >= 6912 || (self.model() == crate::Model::TimexTc2048 && self.bus.scld & 7 != 0) {
+            return None;
+        }
+        let bank = self.bus.screen_bank;
+        let base = (crate::bus::ROM_PAGES + bank as usize) * crate::bus::PAGE;
+        Some((bank, (base + usize::from(offset)) as u32))
+    }
+
+    pub fn mapped_ram_bank(&self, addr: u16) -> Option<u8> {
+        self.bus.slot_bank(usize::from(addr >> 14))
+    }
+
     /// The RAM byte at a physical location.
     pub fn ram_byte(&self, phys: u32) -> Option<u8> {
         self.bus.mem.get(phys as usize).copied()

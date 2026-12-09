@@ -11,7 +11,7 @@ const MODEL_IDS: [&str; 8] = ["16k", "48k", "128k", "plus2", "plus2a", "plus3", 
 #[derive(Parser, Debug, Default)]
 #[command(name = "ferrite", version, about = "Ferrite: a ZX Spectrum emulator", long_about = None)]
 pub struct Cli {
-    /// Snapshots, tapes or screens to load (SZX, Z80, SNA, TAP, TZX, CSW, PZX, WAV, SCR),
+    /// Snapshots, tapes or screens to load (SZX, Z80, SLT, SNA, TAP, TZX, CSW, PZX, WAV, SCR),
     /// or a game project to open in the studio (its folder or ferrite-game.toml).
     #[arg(value_name = "FILE")]
     pub files: Vec<PathBuf>,

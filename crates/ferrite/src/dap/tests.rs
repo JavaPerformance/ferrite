@@ -193,6 +193,15 @@ fn path_of(dir: &Path, f: &str) -> String {
     dir.join(f).to_string_lossy().into_owned()
 }
 
+// DAP coordinates are one-based. Locate each tested statement in the copied
+// program so moving a comment or declaring a new variable preserves the test.
+fn source_line(path: &Path, statement: &str) -> i64 {
+    let text = std::fs::read_to_string(path).unwrap();
+    let index = text.lines().position(|line| line.trim_start().starts_with(statement))
+        .unwrap_or_else(|| panic!("missing {statement:?} in {}", path.display()));
+    index as i64 + 1
+}
+
 /// C (the Kit demo in C): a breakpoint on a line, the stack, a local,
 /// step over and into calls, step out, a register write, memory, the
 /// next hit, a function breakpoint, a data breakpoint, terminate.
@@ -204,9 +213,15 @@ fn c_demo_session() {
     let mut c = Client::new();
     c.launch(&proj, json!({}));
     let main_c = path_of(&proj, "main.c");
-    let b = c.req("setBreakpoints", json!({"source": {"path": main_c}, "breakpoints": [{"line": 105}, {"line": 9}]}));
+    let src = proj.join("main.c");
+    let call = source_line(&src, "move_balls();");
+    let loop_body = source_line(&src, "for (uint8_t i = 0;");
+    let x_line = source_line(&src, "uint8_t x = s->x");
+    let frame_loop = source_line(&src, "for (;;)");
+    let tick = source_line(&src, "ticks++;");
+    let b = c.req("setBreakpoints", json!({"source": {"path": main_c}, "breakpoints": [{"line": call}, {"line": 9}]}));
     let bps = b["breakpoints"].as_array().unwrap();
-    assert_eq!((bps[0]["verified"].clone(), bps[0]["line"].clone()), (json!(true), json!(105)), "{b}");
+    assert_eq!((bps[0]["verified"].clone(), bps[0]["line"].clone()), (json!(true), json!(call)), "{b}");
     // Line 9 has no code: moved to draw_map's first line.
     let moved = bps[1]["line"].as_i64().unwrap();
     assert!(bps[1]["verified"] == json!(true) && moved > 9, "{b}");
@@ -232,11 +247,11 @@ fn c_demo_session() {
     let names: Vec<String> = c.frames().iter().map(|f| f["name"].as_str().unwrap().to_string()).collect();
     assert_eq!(c.top().2, moved);
     assert_eq!(names, ["draw_map", "main"]);
-    c.req("setBreakpoints", json!({"source": {"path": main_c}, "breakpoints": [{"line": 105}]}));
+    c.req("setBreakpoints", json!({"source": {"path": main_c}, "breakpoints": [{"line": call}]}));
     c.req("continue", json!({"threadId": 1}));
     let s = c.stopped(500);
     assert_eq!(s["reason"], json!("breakpoint"), "{s}");
-    assert_eq!(c.top(), ("main".into(), "main.c".into(), 105));
+    assert_eq!(c.top(), ("main".into(), "main.c".into(), call));
     let ticks0 = c.eval("ticks");
     // Into move_balls: its first line, the stack two deep.
     c.req("stepIn", json!({"threadId": 1}));
@@ -244,11 +259,11 @@ fn c_demo_session() {
     assert_eq!(s["reason"], json!("step"));
     let (f, _, line) = c.top();
     assert_eq!(f, "move_balls");
-    assert!((51..=52).contains(&line), "{line}");
+    assert!((loop_body..=loop_body + 1).contains(&line), "{line}");
     let names: Vec<String> = c.frames().iter().map(|f| f["name"].as_str().unwrap().to_string()).collect();
     assert_eq!(names, ["move_balls", "main"]);
     // Over to the body: `i` is 0 there.
-    while c.top().2 != 54 {
+    while c.top().2 != x_line {
         c.req("next", json!({"threadId": 1}));
         c.stopped(50);
     }
@@ -261,8 +276,8 @@ fn c_demo_session() {
     c.stopped(50);
     let (f, _, line) = c.top();
     assert_eq!(f, "main");
-    assert!((105..=106).contains(&line), "{line}");
-    while c.top().2 != 107 {
+    assert!((call..=call + 1).contains(&line), "{line}");
+    while c.top().2 != tick {
         c.req("next", json!({"threadId": 1}));
         assert_eq!(c.stopped(50)["reason"], json!("step"));
         assert_eq!(c.top().0, "main", "stepping over stays in main");
@@ -291,7 +306,7 @@ fn c_demo_session() {
     // The next hit: one more loop.
     c.req("continue", json!({"threadId": 1}));
     assert_eq!(c.stopped(50)["reason"], json!("breakpoint"));
-    assert_eq!(c.top().2, 105);
+    assert_eq!(c.top().2, call);
     assert_eq!(c.eval("ticks"), (t0 + 1).to_string());
     // A function breakpoint and a data breakpoint.
     c.req("setBreakpoints", json!({"source": {"path": main_c}, "breakpoints": []}));
@@ -308,10 +323,10 @@ fn c_demo_session() {
     c.req("continue", json!({"threadId": 1}));
     let s = c.stopped(50);
     assert_eq!(s["reason"], json!("data breakpoint"), "{s}");
-    // Stopped after the write (`ticks++` on line 107), "old -> new".
+    // Stopped after the write (`ticks++`), "old -> new".
     let d = s["description"].as_str().unwrap();
-    assert!(d.contains("ticks written") && d.contains("main.c:107"), "{d}");
-    assert!([102, 107].contains(&c.top().2));
+    assert!(d.contains("ticks written") && d.contains(&format!("main.c:{tick}")), "{d}");
+    assert!([frame_loop, tick].contains(&c.top().2));
     c.finish();
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -328,25 +343,29 @@ fn basic_demo_session() {
     let mut c = Client::new();
     c.launch(&proj, json!({"stopOnEntry": false}));
     let main_bas = path_of(&proj, "main.bas");
-    let b = c.req("setBreakpoints", json!({"source": {"path": main_bas}, "breakpoints": [{"line": 93}]}));
+    let src = proj.join("main.bas");
+    let call = source_line(&src, "moveBalls()");
+    let loop_body = source_line(&src, "FOR i = 0 TO");
+    let tick = source_line(&src, "ticks = ticks + 1");
+    let b = c.req("setBreakpoints", json!({"source": {"path": main_bas}, "breakpoints": [{"line": call}]}));
     assert_eq!(b["breakpoints"][0]["verified"], json!(true), "{b}");
     c.req("configurationDone", json!({}));
     let s = c.stopped(500);
     assert_eq!(s["reason"], json!("breakpoint"), "{s}");
     let (main_name, file, line) = c.top();
-    assert_eq!((file.as_str(), line), ("main.bas", 93), "{main_name}");
+    assert_eq!((file.as_str(), line), ("main.bas", call), "{main_name}");
     let ticks0: u16 = c.eval("ticks").parse().unwrap();
     // Into moveBalls.
     c.req("stepIn", json!({"threadId": 1}));
     c.stopped(50);
     let (f, _, line) = c.top();
-    assert!(f.eq_ignore_ascii_case("moveBalls") && line == 48, "{f} {line}");
+    assert!(f.eq_ignore_ascii_case("moveBalls") && line == loop_body, "{f} {line}");
     let names: Vec<String> = c.frames().iter().map(|f| f["name"].as_str().unwrap().to_string()).collect();
     assert_eq!(names.len(), 2, "{names:?}");
     assert_eq!(names[1], main_name);
     c.req("next", json!({"threadId": 1}));
     c.stopped(50);
-    assert_eq!(c.top().2, 49);
+    assert_eq!(c.top().2, loop_body + 1);
     let locals = c.scope(1, "Locals");
     let i = locals.iter().find(|(n, _, _)| n.eq_ignore_ascii_case("i")).unwrap_or_else(|| panic!("{locals:?}"));
     assert_eq!(i.1, "0", "{locals:?}");
@@ -365,8 +384,8 @@ fn basic_demo_session() {
     // Out to the main program, then over the next call.
     c.req("stepOut", json!({"threadId": 1}));
     c.stopped(50);
-    assert!([93, 94].contains(&c.top().2));
-    while c.top().2 != 95 {
+    assert!([call, call + 1].contains(&c.top().2));
+    while c.top().2 != tick {
         c.req("next", json!({"threadId": 1}));
         c.stopped(50);
         assert_eq!(c.top().0, main_name, "stepping over moveShip stays in the main program");
@@ -390,7 +409,7 @@ fn basic_demo_session() {
     // The next hit.
     c.req("continue", json!({"threadId": 1}));
     assert_eq!(c.stopped(50)["reason"], json!("breakpoint"));
-    assert_eq!(c.top().2, 93);
+    assert_eq!(c.top().2, call);
     assert_eq!(c.eval("ticks"), (ticks0 + 1).to_string());
     c.finish();
     let _ = std::fs::remove_dir_all(&dir);
@@ -407,15 +426,20 @@ fn asm_demo_session() {
     let mut c = Client::new();
     c.launch(&proj, json!({}));
     let main_asm = path_of(&proj, "main.asm");
-    c.req("setBreakpoints", json!({"source": {"path": main_asm}, "breakpoints": [{"line": 142}]}));
+    let src = proj.join("main.asm");
+    let entry = source_line(&src, "start:");
+    let call = source_line(&src, "call move_balls");
+    let first_ball = source_line(&src, "move_balls:") + 1;
+    let first_ship = source_line(&src, "move_ship:") + 1;
+    c.req("setBreakpoints", json!({"source": {"path": main_asm}, "breakpoints": [{"line": call}]}));
     c.req("configurationDone", json!({}));
     let s = c.stopped(10);
     assert_eq!(s["reason"], json!("entry"));
-    assert_eq!(c.top().2, 29, "the entry, start:");
+    assert_eq!(c.top().2, entry, "the entry, start:");
     c.req("continue", json!({"threadId": 1}));
     assert_eq!(c.stopped(500)["reason"], json!("breakpoint"));
     assert_eq!(c.top().1, "main.asm");
-    assert_eq!(c.top().2, 142);
+    assert_eq!(c.top().2, call);
     let ticks0 = c.eval("(ticks)");
     let ticks_word: u16 = {
         let m = c.req("readMemory", json!({"memoryReference": "ticks", "count": 2}));
@@ -426,25 +450,25 @@ fn asm_demo_session() {
     // Into move_balls; the caller's frame at the call.
     c.req("stepIn", json!({"threadId": 1}));
     c.stopped(50);
-    assert_eq!(c.top().2, 150);
+    assert_eq!(c.top().2, first_ball);
     let frames = c.frames();
     assert!(frames.len() >= 2, "{frames:?}");
-    assert_eq!(frames[1]["line"], json!(142), "{frames:?}");
+    assert_eq!(frames[1]["line"], json!(call), "{frames:?}");
     // `ld a,0`, then A is 0; over `call spr_slot`.
     c.req("next", json!({"threadId": 1}));
     c.stopped(50);
-    assert_eq!(c.top().2, 151);
+    assert_eq!(c.top().2, first_ball + 1);
     assert_eq!(c.eval("A"), "$00 (0)");
     c.req("next", json!({"threadId": 1}));
     c.stopped(50);
-    assert_eq!(c.top().2, 152);
+    assert_eq!(c.top().2, first_ball + 2);
     c.req("next", json!({"threadId": 1}));
     c.stopped(50);
-    assert_eq!(c.top().2, 153, "stepped over call spr_slot");
+    assert_eq!(c.top().2, first_ball + 3, "stepped over call spr_slot");
     // Out to main.
     c.req("stepOut", json!({"threadId": 1}));
     c.stopped(50);
-    assert!([142, 143].contains(&c.top().2), "{:?}", c.top());
+    assert!([call, call + 1].contains(&c.top().2), "{:?}", c.top());
     // A register write; memory written and read back.
     let regs = c.req("scopes", json!({"frameId": 1}))["scopes"]
         .as_array()
@@ -465,7 +489,7 @@ fn asm_demo_session() {
     // The next hit: ticks counted once more.
     c.req("continue", json!({"threadId": 1}));
     assert_eq!(c.stopped(50)["reason"], json!("breakpoint"));
-    assert_eq!(c.top().2, 142);
+    assert_eq!(c.top().2, call);
     let m = c.req("readMemory", json!({"memoryReference": "ticks", "count": 2}));
     let b = super::util::base64_decode(m["data"].as_str().unwrap()).unwrap();
     assert_eq!(u16::from_le_bytes([b[0], b[1]]), ticks_word.wrapping_add(1));
@@ -474,12 +498,12 @@ fn asm_demo_session() {
     let addr = super::util::parse_number(ms.split_whitespace().next().unwrap()).unwrap();
     let ib =
         c.req("setInstructionBreakpoints", json!({"breakpoints": [{"instructionReference": format!("0x{addr:04X}")}]}));
-    assert_eq!(ib["breakpoints"][0]["line"], json!(187), "{ib}");
+    assert_eq!(ib["breakpoints"][0]["line"], json!(first_ship), "{ib}");
     c.req("setBreakpoints", json!({"source": {"path": main_asm}, "breakpoints": []}));
     c.req("continue", json!({"threadId": 1}));
     let s = c.stopped(50);
     assert_eq!(s["reason"], json!("instruction breakpoint"), "{s}");
-    assert_eq!(c.top().2, 187);
+    assert_eq!(c.top().2, first_ship);
     let d = c.req(
         "disassemble",
         json!({"memoryReference": format!("0x{addr:04X}"), "instructionOffset": -3, "instructionCount": 6}),
@@ -488,7 +512,7 @@ fn asm_demo_session() {
     assert_eq!(ins.len(), 6);
     assert_eq!(ins[3]["address"], json!(format!("0x{addr:04X}")), "{d}");
     assert_eq!(ins[3]["symbol"], json!("move_ship"), "{d}");
-    assert_eq!(ins[3]["line"], json!(187));
+    assert_eq!(ins[3]["line"], json!(first_ship));
     assert!(ins[3]["instruction"].as_str().unwrap().to_ascii_lowercase().starts_with("ld a"), "{d}");
     assert_eq!(ins[2]["instruction"].as_str().unwrap().to_ascii_lowercase(), "ret", "{d}");
     // Pause a running program.
@@ -519,6 +543,8 @@ fn banked_call_frames_on_the_128k() {
         .replace("[\"48k\", \"128k\"]", "[\"128k\"]");
     std::fs::write(&m, manifest).unwrap();
     let src = proj.join("main.c");
+    let call = source_line(&src, "move_balls();");
+    let write_x = source_line(&src, "s->x = x;");
     let text = std::fs::read_to_string(&src)
         .unwrap()
         .replace("static void move_balls(void)", "void move_balls(void) __bank(3)");
@@ -526,7 +552,7 @@ fn banked_call_frames_on_the_128k() {
     let mut c = Client::new();
     c.launch(&proj, json!({"stopOnEntry": false, "machine": "128k"}));
     let b =
-        c.req("setBreakpoints", json!({"source": {"path": path_of(&proj, "main.c")}, "breakpoints": [{"line": 59}]}));
+        c.req("setBreakpoints", json!({"source": {"path": path_of(&proj, "main.c")}, "breakpoints": [{"line": write_x}]}));
     assert_eq!(b["breakpoints"][0]["verified"], json!(true), "{b}");
     let at = super::util::parse_number(b["breakpoints"][0]["instructionReference"].as_str().unwrap()).unwrap();
     assert!(at >= 0xC000, "move_balls is banked: ${at:04X}");
@@ -535,14 +561,14 @@ fn banked_call_frames_on_the_128k() {
     let frames = c.frames();
     let names: Vec<&str> = frames.iter().map(|f| f["name"].as_str().unwrap()).collect();
     assert_eq!(names, ["move_balls [bank 3]", "main"], "{frames:?}");
-    assert_eq!(frames[1]["line"], json!(105), "main at the call's line");
+    assert_eq!(frames[1]["line"], json!(call), "main at the call's line");
     let locals = c.scope(1, "Locals");
     assert!(locals.iter().any(|(n, v, _)| n == "i" && v == "0"), "{locals:?}");
     c.req("setBreakpoints", json!({"source": {"path": path_of(&proj, "main.c")}, "breakpoints": []}));
     c.req("stepOut", json!({"threadId": 1}));
     c.stopped(50);
     let (f, _, line) = c.top();
-    assert!(f == "main" && (105..=106).contains(&line), "{f} {line}");
+    assert!(f == "main" && (call..=call + 1).contains(&line), "{f} {line}");
     c.finish();
     let _ = std::fs::remove_dir_all(&dir);
 }

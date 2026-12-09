@@ -2,10 +2,34 @@
 //! it works offline), What's new and About; and the simple markdown the AI
 //! designer's replies use too.
 
+mod browser;
+pub(super) use browser::Browser;
+pub(super) mod tasks;
 use egui::{Color32, RichText};
 
 /// The read-me, built into the program.
 pub const README: &str = include_str!("../../../../README.md");
+
+const QUICK_START: &str = "\
+## Quick start
+### Make and run a game
+Open the Project tab, choose New…, pick a template and create the project. Edit source opens its main file. Build & Run builds the tape and starts it on the Spectrum. Build output shows the result. If a line failed, select Open first error to jump to the Editor.
+### Edit music and graphics
+Open Music studio or Graphics studio from Tools. In Music Studio, use the tracker or piano roll for notes and the co-composer for a draft you can audition before applying. Back to Studio returns to the ordinary workspace.
+### Find your way back
+View lets you switch between Play mode and Studio mode. Reset layout in that menu restores the default arrangement of docks. Click the Spectrum or press Esc to give it the keyboard. Help > Keyboard shortcuts lists the commands for the active platform.";
+
+const GUIDES: &[(&str, &str)] = &[
+    ("Getting started", QUICK_START),
+    ("Studio and Spectrum", crate::ui::STUDIO_AI_REFERENCE),
+    ("Music and PT3", include_str!("../../../../crates/zx-music/README.md")),
+    ("Graphics and sprites", include_str!("../../../../crates/zx-gfx/README.md")),
+    ("Projects and tape builds", include_str!("../../../../crates/zx-pack/README.md")),
+    ("Compiler", include_str!("../../../../crates/zxc/README.md")),
+    ("Debugger", include_str!("../../../../docs/studio/DAP.md")),
+    ("Programmer’s guide", include_str!("../../../../docs/PROGRAMMERS-GUIDE.md")),
+    ("Ferrite handbook", README),
+];
 
 /// The hardware test tape (games/hwtest), built in for Help > Hardware
 /// test tape.
@@ -82,6 +106,9 @@ impl Page {
 #[derive(Default)]
 pub struct Help {
     pub page: Page,
+    pub(super) browser: browser::Browser,
+    guide: usize,
+    section: usize,
     /// Help > Hardware test tape > Decode: the CODE and HW lines typed
     /// off a real machine's screen.
     pub hwtest_codes: String,
@@ -117,16 +144,48 @@ impl Help {
         ui.separator();
         match self.page {
             Page::Documentation => {
-                ui.label(
-                    RichText::new(
-                        "The read-me (README.md). The keys are in Help > Keyboard shortcuts; \
-                         a game's own keys in Help > This game's controls.",
-                    )
-                    .small()
-                    .weak(),
-                );
-                ui.add_space(4.0);
-                markdown(ui, README);
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Search Studio help").on_hover_text("Find a task or a heading in the built-in guides").clicked() {
+                        self.browser.search(tasks::PROJECT);
+                    }
+                    browser::manual_link(ui);
+                });
+                let previous = self.guide;
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Guide");
+                    egui::ComboBox::from_id_salt("help-guide").selected_text(GUIDES[self.guide].0).show_ui(ui, |ui| {
+                        for (i, (label, _)) in GUIDES.iter().enumerate() {
+                            ui.selectable_value(&mut self.guide, i, *label);
+                        }
+                    });
+                });
+                if self.guide != previous {
+                    self.section = 0;
+                }
+                let text = GUIDES[self.guide].1;
+                if self.guide == 0 {
+                    markdown(ui, text);
+                } else {
+                    let sections: Vec<_> = std::iter::once(0).chain(text.match_indices("\n## ").map(|(i, _)| i + 1)).collect();
+                    let title = |n: usize| if n == 0 {
+                        "Overview"
+                    } else {
+                        text[sections[n] + 3..].lines().next().unwrap_or("Section").trim()
+                    };
+                    if sections.len() > 1 {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Section");
+                            egui::ComboBox::from_id_salt("help-section").selected_text(title(self.section)).show_ui(ui, |ui| {
+                                for i in 0..sections.len() {
+                                    ui.selectable_value(&mut self.section, i, title(i));
+                                }
+                            });
+                        });
+                    }
+                    let start = sections[self.section];
+                    let end = sections.get(self.section + 1).copied().unwrap_or(text.len());
+                    markdown(ui, &text[start..end]);
+                }
             }
             Page::WhatsNew => markdown(ui, WHATS_NEW),
             Page::About => about(ui, input),
@@ -314,6 +373,49 @@ mod tests {
         assert!(h.cfg.ui.layout.visible(TabId::Keys));
         assert!(h.cfg.ui.layout.side_of(TabId::About).is_some());
         assert_eq!(h.ui.help.page, super::Page::About);
+    }
+
+    #[test]
+    fn documentation_opens_a_specific_tracker_section() {
+        let mut h = Harness::new(crate::config::UiMode::Studio);
+        let failures = h.run(
+            "wait 2\nclick \"Help\"\nwait 2\nclick \"Documentation\"\nwait 2\nclick \"Getting started\"\nwait 2\nclick \"Music and PT3\"\nwait 2\nclick \"Overview\"\nwait 2\nclick \"PT3 files\"\nwait 2\nexpect text \"PT3 files\"",
+            100,
+        );
+        assert!(failures.is_empty(), "{failures:?}");
+        assert_eq!(h.ui.help.guide, 2);
+        assert_eq!(h.ui.help.section, 2);
+    }
+
+    #[test]
+    fn contextual_help_search_and_tips_keep_the_music_workspace() {
+        let mut h = Harness::new(crate::config::UiMode::Studio);
+        h.ui.open_tab(TabId::Music);
+        let failures = h.run(r#"
+            wait 3
+            click "Piano roll"
+            click "Help for this view"
+            wait 2
+            expect text "Draw notes and drums on the piano roll"
+            expect visible music
+            click "Hints and tips"
+            click "Next tip"
+            click "Show steps"
+            wait 2
+            expect text "Audition a pitch on the keyboard"
+        "#, 90);
+        assert!(failures.is_empty(), "{failures:?}");
+        h.ui.help.browser.open = false;
+        let failures = h.run(r#"
+            wait 2
+            menu "Help > Search Studio help"
+            wait 2
+            type "FDI"
+            wait 2
+            expect text "Keep a Beta disk's track data"
+            expect visible music
+        "#, 60);
+        assert!(failures.is_empty(), "{failures:?}");
     }
 
     #[test]

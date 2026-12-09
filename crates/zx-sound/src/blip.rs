@@ -368,10 +368,16 @@ impl Blip {
 
     /// Drop all pending samples and deltas (after a reset or a state load).
     pub fn clear(&mut self) {
-        let live = self.live;
-        self.buf[..live].fill(0.0);
-        self.live = 0;
+        self.clear_signal();
         self.offset = 0;
+    }
+
+    /// Start a fresh signal at the same fractional sample phase, dropping
+    /// pending samples and filter history. Used when tapping a running chip.
+    pub fn clear_signal(&mut self) {
+        self.buf[..self.live].fill(0.0);
+        self.live = 0;
+        self.offset &= (1 << FRAC_BITS) - 1;
         self.acc = 0.0;
     }
 

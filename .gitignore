@@ -12,3 +12,6 @@ target/
 # Editor and OS clutter
 *.swp
 .DS_Store
+
+# Local AI CLI conversation identifiers
+**/.ferrite/codex-session.json

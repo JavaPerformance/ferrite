@@ -1,20 +1,19 @@
 # Ferrite
 
-A ZX Spectrum emulator and game studio written in Rust: cycle-exact
-emulation, Vulkan rendering, for Linux, Windows and macOS, plus a web/mobile
-version and a port to the ESP32-S3.
+A ZX Spectrum emulator and game studio written in Rust: cycle-timed
+emulation and Vulkan rendering. The desktop application runs on Linux. Windows
+cross-builds and macOS packaging are described in [the platform notes](tools/package/README.md).
+Games can also run in the web player. The ESP32-S3 port has been exercised in QEMU.
 
 Machines: 16K, 48K, 128K, +2, +2A, +3, Pentagon 128, Timex TC2048 (Amstrad
 ROMs included; Amstrad permits their distribution, see
 `roms/README.copyright`).
 
-* **Exact**: every bus cycle in real-chip order, the picture drawn as the
-  beam reaches each 8-pixel column; it passes the standard Z80 suites and
-  matches photos of real 48K, 128K and +3 screens pixel for pixel (table
-  below).
-* **Fast**: ~365x real time cycle-exact; turbo mode with an LLVM
-  recompiler ("warp", ~16 GHz-equivalent on ZEXALL); typed-in BASIC
-  compiled to native code.
+* **Timing and display.** The ULA draws each 8-pixel column as the beam reaches
+  it. The verification table below names the CPU suites and the 48K, 128K and
+  +3 screen comparisons, including the observed differences.
+* **Execution modes** include frame-paced emulation, fast-forward and an optional
+  LLVM recompiler. Typed-in BASIC can be compiled to native code with the LLVM feature.
 * **Broad**: tapes (TAP, TZX, CSW, PZX, WAV), snapshots, RZX, +3 and TR-DOS
   disks, DivMMC/esxDOS, Interface 1 and Microdrives, AY and TurboSound,
   ULAplus, Timex modes, printers, light guns, rollback netplay.
@@ -23,6 +22,9 @@ ROMs included; Amstrad permits their distribution, see
   engine and an original game made with all of it, and an AI game designer.
 
 ## Quick start
+
+To build and steer your first game, open the [programmer’s guide](docs/PROGRAMMERS-GUIDE.md).
+In the desktop packages the complete guide is `Programmers-Guide.html`.
 
 ```sh
 cd crates/ferrite && cargo run --release -- game.tzx      # the desktop app
@@ -94,8 +96,9 @@ Details worth knowing:
   by Patrik Rak's test on a real +3).
 * "Late timings" (an option) moves the whole ULA one T-state later, as on
   some real 48K/128K boards.
-* Tape: standard blocks load instantly through the ROM; everything else is
-  played as a real signal. Loading through the ROM's edge loop is
+* Tape loading uses a fast ROM trap for ordinary standard blocks. Custom
+  loaders and 11 identified trap-sensitive recordings use the real signal.
+  Loading through the ROM's edge loop is
   accelerated by skipping whole loop iterations with exactly the effect
   running them would have had (tested bit-identical).
 * Tapes on the 128K models (128K, +2, +2A/+3, Pentagon): many 48K games
@@ -152,6 +155,10 @@ Details worth knowing:
   loads it. Titles whose distribution isn't permitted are only linked.
 
 ## Game studio
+
+The desktop distribution includes a 200-page illustrated Studio manual. Open **Help → Search Studio help** for task instructions or the PDF. For an editable starting point, open one of the [twenty original Spectrum games](games/anthology/README.md). Two useful first projects are the dual-language lift dispatcher in The Bell Below and the assembly printing press in The Carbon Exchange.
+
+An AI client can read the same [Ferrite operator guide](docs/studio/AI-REFERENCE.md) from disk or with the local MCP call `read_manual({"topic":"studio"})`.
 
 Everything needed to write a Spectrum game, in the app (Tools) and as
 libraries:
@@ -261,7 +268,9 @@ It is only ever served locally unless you choose to host it.
 `games/showcase` is an original game written on the Ferrite Game Kit
 (`games/kit`): a firefly relights the lanterns of eight night gardens, with
 light drawn in attribute colours, five creature types, a hi-score table and
-an attract-mode demo. It runs at 50 fps with no dropped frames on the 48K
-(beeper) and 128K (AY music), and builds to `games/showcase/build/glimmerwood.tap`
+an attract-mode demo. In the emulator's frame-budget test, Glimmerwood runs
+at the nominal 50 fps on the 48K (beeper) and 128K (AY music) with the
+autopilot moving through each of its eight gardens and constant flaring.
+The test checks the game's overrun counter. Glimmerwood builds to `games/showcase/build/glimmerwood.tap`
 and a turbo `.tzx` through `zx-pack`. See [games/showcase/README.md](games/showcase/README.md)
 and [games/kit/README.md](games/kit/README.md).

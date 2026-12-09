@@ -212,7 +212,6 @@ pub(crate) fn add_file(
     info[0xE4] += 1;
     info[0xE5..0xE7].copy_from_slice(&((free - sectors) as u16).to_le_bytes());
     disk.write_logical_sector(0, 8, &info);
-    disk.set_modified();
     Ok(())
 }
 

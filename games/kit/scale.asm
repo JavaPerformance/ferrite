@@ -225,6 +225,18 @@ rsp_draw:
         jr c,.c3
         ld a,e
 .c3:    ld (rsp_n),a
+        ld (.n+1),a             ; (the row loop's constants: immediates)
+        ld c,a                  ; the source's step after a row: 2 (bytes - n)
+        ld a,(rsp_wb)
+        sub c
+        add a,a
+        ld (.skip+1),a
+        ld a,(rsp_col)
+        ld (.col+1),a
+        ld a,(road_tgt)
+        ld (.tgt+1),a
+        ld a,(rsp_r1)
+        ld (.last+1),a
         pop hl
         ld a,b                  ; + skipped * 2
         add a,a
@@ -232,21 +244,18 @@ rsp_draw:
         ld d,0
         add hl,de
         ld (rsp_src),hl
-        ; the rows
-.row:   ld a,(rsp_r)
-        ld l,a
-        ld h,road_rowlo/256
-        ld a,(rsp_col)
-        add a,(hl)
+        ; the rows: C = the row, HL = its data
+        ld a,(rsp_r)
+        ld c,a
+.row:   ld b,road_rowlo/256
+        ld a,(bc)
+.col:   add a,0
         ld e,a
-        inc h
-        ld a,(road_tgt)
-        add a,(hl)
+        inc b
+        ld a,(bc)
+.tgt:   add a,0
         ld d,a                  ; DE = the screen
-        ld hl,(rsp_src)
-        push hl
-        ld a,(rsp_n)
-        ld b,a
+.n:     ld b,0
 .b:     ld a,(de)
         and (hl)
         inc hl
@@ -255,18 +264,12 @@ rsp_draw:
         ld (de),a
         inc e
         djnz .b
-        pop hl
-        ld a,(rsp_wb)
-        add a,a
-        ld e,a
-        ld d,0
+.skip:  ld de,0                 ; (D = 0: the step < 256)
         add hl,de
-        ld (rsp_src),hl
-        ld hl,rsp_r
-        ld a,(rsp_r1)
-        cp (hl)
+        ld a,c
+.last:  cp 0
         jr z,.done
-        inc (hl)
+        inc c
         jr .row
 .done:  scf
         ret

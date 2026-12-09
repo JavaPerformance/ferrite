@@ -58,6 +58,37 @@ fn every_schema_is_strict() {
 }
 
 #[test]
+fn studio_manual_lists_bundled_topics_and_pages_the_real_reference() {
+    let r = Registry::new();
+    let mut ws = Workspace::new(tmp("manual")).unwrap();
+    let list = ok(&r, &mut ws, "read_manual", json!({}));
+    for topic in ["studio", "music", "graphics", "project", "compiler", "debugger"] {
+        assert!(list.contains(topic));
+    }
+    let page = ok(&r, &mut ws, "read_manual", json!({"topic":"music", "start_line":1, "line_count":1}));
+    assert!(page.contains("(lines 1–1 of ") && page.ends_with("# zx-music\n"));
+    assert!(r.call(&mut ws, "read_manual", &json!({"topic":"../private.txt"})).is_error);
+    assert!(r.call(&mut ws, "read_manual", &json!({"topic":"music", "start_line":100000})).is_error);
+}
+
+#[test]
+fn studio_view_uses_only_the_current_message_attachment() {
+    let r = Registry::new();
+    let mut ws = Workspace::new(tmp("studio-view")).unwrap();
+    let view = |ws: &mut Workspace| r.call(ws, "studio_view", &json!({}));
+    assert!(view(&mut ws).text_content().contains("No Studio window"));
+    let png = zx_gfx::Image::filled(5, 3, [13, 59, 31, 255]).encode_png();
+    ws.set_studio_view(Some(png.clone()));
+    let out = view(&mut ws);
+    assert!(!out.is_error);
+    assert!(matches!(out.content.last(), Some(Content::Image { png: bytes, width: 5, height: 3 }) if bytes == &png));
+    ws.set_studio_view(None);
+    assert_eq!(view(&mut ws).images().count(), 0);
+    ws.set_studio_view(Some(vec![0; 24]));
+    assert!(view(&mut ws).is_error);
+}
+
+#[test]
 fn invalid_input_is_an_error_result() {
     let r = Registry::new();
     let mut ws = Workspace::new(tmp("invalid")).unwrap();

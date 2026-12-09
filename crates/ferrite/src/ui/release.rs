@@ -26,6 +26,7 @@ struct Job {
     rx: Receiver<Msg>,
     step: String,
     started: Instant,
+    project_closed: bool,
 }
 
 pub struct ReleasePanel {
@@ -98,6 +99,17 @@ pub fn options(cfg: &Config, wav: zx_tape::WavOptions) -> release::Options {
 }
 
 impl ReleasePanel {
+    /// An already-started release finishes in its own directory. Its files
+    /// and USB prompt belong to that project only.
+    pub(super) fn project_closed(&mut self) {
+        self.last = None;
+        self.usb = None;
+        self.finished = None;
+        if let Some(job) = &mut self.job {
+            job.project_closed = true;
+        }
+    }
+
     pub fn busy(&self) -> bool {
         self.job.is_some()
     }
@@ -121,7 +133,7 @@ impl ReleasePanel {
             })
             .expect("a thread for the release");
         self.usb_after = o_usb_after;
-        self.job = Some(Job { rx, step: "Starting".into(), started: Instant::now() });
+        self.job = Some(Job { rx, step: "Starting".into(), started: Instant::now(), project_closed: false });
         self.last = None;
         self.usb = None;
     }
@@ -146,9 +158,10 @@ impl ReleasePanel {
                         Err(e) => (format!("Release failed: {e}"), true),
                     });
                     let ok = r.is_ok();
-                    self.last = Some(r);
+                    let attached = !job.project_closed;
+                    self.last = attached.then_some(r);
                     self.job = None;
-                    if ok && self.usb_after {
+                    if ok && attached && self.usb_after {
                         self.open_usb();
                     }
                     return;
@@ -161,19 +174,20 @@ impl ReleasePanel {
     /// or the last one's result.
     pub fn ui(&mut self, ui: &mut egui::Ui, cfg: &mut Config) {
         self.poll();
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Release also makes:").weak());
-            let o = &mut cfg.release;
-            ui.checkbox(&mut o.web, "Web page")
-                .on_hover_text("web/: a page with the picture, the description, the controls and the files to download. It works offline and uses nothing from other sites; Ferrite never puts it online");
-            ui.add_enabled(o.web, egui::Checkbox::new(&mut o.play, "Playable"))
-                .on_hover_text("web/play/: the page plays the game in the browser (Ferrite's web port, offline, started by a click). Needs the web port built (ports/web/build.sh)");
-            ui.checkbox(&mut o.divmmc, "DivMMC folder")
-                .on_hover_text("divmmc/: the tape under 8.3 names for an SD card and esxDOS (checked through esxDOS when you have chosen its firmware)");
-            ui.checkbox(&mut o.inlay, "Cassette inlay")
-                .on_hover_text("inlay/: a J-card to print (PDF, 300 dpi PNG, SVG) with cut and fold marks");
-            ui.checkbox(&mut o.usb_after, "Then copy to the USB stick")
-                .on_hover_text("When the release is made, open \"Copy to The Spectrum's USB stick\" (you choose the drive and confirm)");
+        ui.collapsing("Release options", |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let o = &mut cfg.release;
+                ui.checkbox(&mut o.web, "Web page")
+                    .on_hover_text("web/: a page with the picture, the description, the controls and the files to download. It works offline and uses nothing from other sites; Ferrite never puts it online");
+                ui.add_enabled(o.web, egui::Checkbox::new(&mut o.play, "Playable"))
+                    .on_hover_text("web/play/: the page plays the game in the browser (Ferrite's web port, offline, started by a click). Needs the web port built (ports/web/build.sh)");
+                ui.checkbox(&mut o.divmmc, "DivMMC folder")
+                    .on_hover_text("divmmc/: the tape under 8.3 names for an SD card and esxDOS (checked through esxDOS when you have chosen its firmware)");
+                ui.checkbox(&mut o.inlay, "Cassette inlay")
+                    .on_hover_text("inlay/: a J-card to print (PDF, 300 dpi PNG, SVG) with cut and fold marks");
+                ui.checkbox(&mut o.usb_after, "Then copy to the USB stick")
+                    .on_hover_text("When the release is made, open \"Copy to The Spectrum's USB stick\" (you choose the drive and confirm)");
+            });
         });
         self.usb_dialog(ui.ctx());
         if let Some(job) = &self.job {
@@ -406,7 +420,7 @@ mod tests {
         // Every file: the five, the DivMMC folder, the inlay's three, the
         // web page and the README.
         let failures = h.run(
-            "wait 3\nexpect text \"checks passed\"\nexpect text \"Cassette inlay\"\nclick \"Files and checks (11)\"\nwait 3\nexpect text \"README.txt\"\nexpect text \"web/index.html\"",
+            "wait 3\nexpect text \"checks passed\"\nclick \"Release options\"\nwait 3\nexpect text \"Cassette inlay\"\nclick \"Files and checks (11)\"\nwait 3\nexpect text \"README.txt\"\nexpect text \"web/index.html\"",
             100,
         );
         assert!(failures.is_empty(), "{failures:?}");

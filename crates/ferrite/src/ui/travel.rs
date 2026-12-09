@@ -29,6 +29,7 @@ pub enum TravelAct {
     /// "Who last wrote this byte?" from a memory or source view: the
     /// search runs and the Time travel tab shows the answer.
     WhoWrote(u16),
+    OpenWriterSource(std::path::PathBuf, usize),
     /// Something to tell the user (a variable that is not in memory...).
     Problem(String),
 }
@@ -481,11 +482,12 @@ fn empty(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
 }
 
 fn search_results(ui: &mut egui::Ui, _t: &TravelStatus, s: &crate::emu::SearchView, actions: &mut Vec<Action>) {
-    let what = match s.kind {
-        SearchKind::LastWrite => format!("Last write to ${:04X}", s.addr),
-        SearchKind::Writes(n) => format!("Last {n} writes to ${:04X}", s.addr),
-        SearchKind::Became(v) => format!("When ${:04X} became ${v:02X}", s.addr),
-        SearchKind::Stop => "Previous stop".into(),
+    let what = match (s.kind, s.screen_bank) {
+        (SearchKind::LastWrite, Some(bank)) => format!("Last write to screen bank {bank}, offset ${:04X}", s.addr - 0x4000),
+        (SearchKind::LastWrite, _) => format!("Last write to ${:04X}", s.addr),
+        (SearchKind::Writes(n), _) => format!("Last {n} writes to ${:04X}", s.addr),
+        (SearchKind::Became(v), _) => format!("When ${:04X} became ${v:02X}", s.addr),
+        (SearchKind::Stop, _) => "Previous stop".into(),
     };
     ui.add_space(theme::SPACE_S);
     ui.label(RichText::new(what).strong());
@@ -515,7 +517,15 @@ fn search_results(ui: &mut egui::Ui, _t: &TravelStatus, s: &crate::emu::SearchVi
             ui.label(RichText::new(&h.when).monospace());
             ui.label(&h.what);
             ui.label(RichText::new(format!("${:02X} → ${:02X}", h.old, h.new)).monospace());
-            ui.label(h.source.as_deref().unwrap_or("–"));
+            if let Some((file, line)) = h.source.as_deref().and_then(|s| s.rsplit_once(':'))
+                && let Ok(line) = line.parse()
+            {
+                if ui.link(h.source.as_deref().unwrap_or_default()).on_hover_text("Open the instruction’s source line in the project editor").clicked() {
+                    actions.push(Action::Travel(TravelAct::OpenWriterSource(file.into(), line)));
+                }
+            } else {
+                ui.label("–");
+            }
             if ui.button("Go").on_hover_text("The machine stops just after this write (debugger)").clicked() {
                 actions.push(Action::Travel(TravelAct::Cmd(TravelCmd::GoToHit(i))));
             }

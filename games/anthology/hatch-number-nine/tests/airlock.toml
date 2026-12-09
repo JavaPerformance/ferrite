@@ -1,0 +1,36 @@
+model = "128k"
+
+[[test]]
+name = "Port cabin drains to the amber airlock"
+function = "destination"
+args = [3]
+memory = [{ address = "_doors", hex = "000000000000000000" }]
+expect = { result = 9 }
+
+[[test]]
+name = "An upstream change diverts port crew back towards the centre"
+function = "destination"
+args = [3]
+memory = [{ address = "_doors", hex = "010000000000000000" }]
+expect = { result = 4 }
+
+[[test]]
+name = "Starboard cabin drains to the cyan airlock"
+function = "destination"
+args = [5]
+memory = [{ address = "_doors", hex = "000000000000000000" }]
+expect = { result = 10 }
+
+[[test]]
+name = "The lower left valve feeds the top centre cabin"
+function = "destination"
+args = [1]
+memory = [{ address = "_doors", hex = "00 00 00 00 00 00 01 00 00" }]
+expect = { result = 2 }
+
+[[test]]
+name = "The lower right valve diverts the top starboard jet"
+function = "destination"
+args = [2]
+memory = [{ address = "_doors", hex = "00 00 00 00 00 00 00 00 01" }]
+expect = { result = 1 }

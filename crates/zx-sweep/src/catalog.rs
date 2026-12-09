@@ -79,7 +79,7 @@ impl Skip {
     }
 }
 
-pub const FORMATS: &[&str] = &["tzx", "tap", "csw", "z80", "szx", "sna"];
+pub const FORMATS: &[&str] = &["tzx", "tap", "csw", "z80", "szx", "sna", "slt"];
 
 fn is_year(s: &str) -> bool {
     let b = s.as_bytes();
@@ -425,6 +425,7 @@ mod tests {
         assert_eq!(e("Advent (1985)(16-48 Tape Magazine).tap").skip(), Some(Skip::Magazine));
         assert_eq!(e("Chess (1983)(Timex)(TC2068-TS2068).tap").skip(), Some(Skip::Machine));
         assert_eq!(e("Chess (1983)(Timex)(TC2048-TS2068).tap").skip(), None);
+        assert_eq!(e("Level (1995)(Example).SLT").skip(), None);
         assert_eq!(e("Jet Set Willy (1984)(Software Projects).scl").skip(), Some(Skip::Format));
         assert_eq!(e("Atic Atac (1983)(Ultimate)[h Somebody].tap").dump_rank(), 7);
         assert_eq!(e("Atic Atac (1983)(Ultimate)[aka Atic].tap").dump_rank(), 0);

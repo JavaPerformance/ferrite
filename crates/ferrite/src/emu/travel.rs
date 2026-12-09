@@ -45,6 +45,7 @@ pub enum TravelCmd {
     StepBackLineOver,
     /// Who last wrote the byte, its last writes, when it became a value.
     Search { kind: SearchKind, addr: u16 },
+    ScreenWriter(u16),
     CancelSearch,
     /// Go to a search result (the instruction after the write).
     GoToHit(usize),
@@ -78,6 +79,7 @@ pub struct HitView {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SearchView {
+    pub screen_bank: Option<u8>,
     pub kind: SearchKind,
     pub addr: u16,
     pub done: bool,
@@ -173,6 +175,7 @@ fn classify(cmd: &Command) -> Option<Change> {
             TapeCmd::Eject => "Tape ejected",
         }),
         Command::RzxStop => Change::Edit("RZX stopped"),
+        Command::Periph(super::PeriphCmd::BetaSave { .. } | super::PeriphCmd::BetaSaveHold(_)) => return None,
         Command::Periph(_) => Change::Hardware("Peripheral changed"),
         Command::DiskInsert { .. } | Command::DiskInsertBlank(_) => Change::Hardware("Disk inserted"),
         Command::DiskEject(_) => Change::Hardware("Disk ejected"),
@@ -648,18 +651,24 @@ impl Emu {
                     Err(e) => self.msg(Level::Warning, e),
                 }
             }
-            TravelCmd::Search { kind, addr } if active => {
+            c @ (TravelCmd::Search { .. } | TravelCmd::ScreenWriter(_)) if active => {
                 let back = self.travel.h.position();
-                match self.travel.h.search(&self.machine, kind, addr) {
+                let screen_bank = if let TravelCmd::ScreenWriter(offset) = c { self.machine.displayed_screen_byte(offset).map(|(b,_)| b) } else { None };
+                let (kind, addr, search) = match c {
+                    TravelCmd::Search { kind, addr } => (kind, addr, self.travel.h.search(&self.machine, kind, addr)),
+                    TravelCmd::ScreenWriter(offset) => (SearchKind::LastWrite, 0x4000u16.saturating_add(offset), self.travel.h.screen_writer(&self.machine, offset)),
+                    _ => unreachable!(),
+                };
+                match search {
                     Ok(s) => {
                         self.travel.search =
-                            Some(SearchView { kind, addr, done: false, progress: 0.0, hits: Vec::new(), error: None });
+                            Some(SearchView { screen_bank, kind, addr, done: false, progress: 0.0, hits: Vec::new(), error: None });
                         self.travel.hits.clear();
                         self.travel.job = Some(Job::Search { s, back });
                     }
                     Err(e) => {
                         self.travel.search = Some(SearchView {
-                            kind,
+                            screen_bank, kind,
                             addr,
                             done: true,
                             progress: 1.0,
@@ -873,8 +882,18 @@ impl Emu {
         when.push(')');
         let (what, pc, source) = match &h.kind {
             HitKind::Cpu => {
-                let (text, _) = self.machine.disassemble(h.pc);
-                (format!("{text} at ${:04X}", h.pc), Some(h.pc), self.src.engine.location(h.pc).map(|l| l.to_string()))
+                let text = if self.machine.mapped_ram_bank(h.pc) == h.pc_bank {
+                    self.machine.disassemble(h.pc).0
+                } else {
+                    "Instruction".into()
+                };
+                let bank = h.pc_bank.map(|b| format!(" (bank {b})")).unwrap_or_default();
+                let source = self.src.engine.debug_info().and_then(|d| {
+                    let paged = h.pc >= 0xC000 && !self.machine.model().is_48k_class();
+                    let addr = zxc_debug::Addr { addr: h.pc, page: if paged { u16::from(h.pc_bank?) } else { 0 } };
+                    d.describe(addr)
+                });
+                (format!("{text} at ${:04X}{bank}", h.pc), Some(h.pc), source)
             }
             HitKind::Machine => ("The tape loader (instant load)".to_string(), None, None),
             HitKind::Outside(_, label) => (format!("{label} (from outside the program)"), None, None),

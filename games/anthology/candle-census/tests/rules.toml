@@ -1,0 +1,11 @@
+[[test]]
+name = "A nearby matching silhouette earns a seal"
+routine = "_identify"
+memory = [{ address = "_aisle", value = 1 }, { address = "_lantern", value = 5 }, { address = "_kind+1", value = 3 }, { address = "_position+1", value = 6 }, { address = "_seals", value = 0 }, { address = "_mistakes", value = 0 }]
+expect_memory = [{ address = "_seals", value = 1 }, { address = "_mistakes", value = 0 }]
+
+[[test]]
+name = "The third wrong reading closes the ledger"
+routine = "_identify"
+memory = [{ address = "_aisle", value = 0 }, { address = "_lantern", value = 0 }, { address = "_kind", value = 2 }, { address = "_seals", value = 0 }, { address = "_mistakes", value = 2 }]
+expect_memory = [{ address = "_mistakes", value = 3 }, { address = "_state", value = 2 }]

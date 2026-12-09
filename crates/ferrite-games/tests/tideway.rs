@@ -401,7 +401,7 @@ fn tideway_fork_and_tunnel() {
     let (mut shots, mut alts) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
     // (the updates and frames while a fork or a tunnel is in the near view)
     let (mut fu, mut ff, mut tu, mut tf) = (0u32, 0u32, 0u32, 0u32);
-    let mut since = 0;
+    let mut since = 0u32;
     for _ in 0..9000 {
         let u0 = g.word("fr_updates");
         g.m.run_frame();
@@ -413,7 +413,7 @@ fn tideway_fork_and_tunnel() {
         let mouth = (4..10).any(|j| g.m.peek(style + j) & 4 != 0) && g.m.peek(style) & 4 == 0;
         since += 1;
         if du > 0 {
-            if since > 5 && std::env::var_os("TIDEWAY_FORK_PROFILE").is_some() {
+            if since > g.peek("fr_rate") as u32 && std::env::var_os("TIDEWAY_FORK_PROFILE").is_some() {
                 eprintln!("late: {since} frames, slot {slot}, fork {fork}, tunnel {tun0}, far {}, objs {}", g.peek("road_far"), g.peek("road_nobj"));
             }
             since = 0;
@@ -461,9 +461,11 @@ fn tideway_fork_and_tunnel() {
 }
 
 /// Sound in the emulator's audio capture (never played): on the 128K the
-/// engine's note (AY channel A) rises with the speed and the effects
-/// (skid, bump, chime, swamping: the mixer and the envelope) sound; on
-/// the 48K the beeper is silent but for the events' blips (no drone).
+/// engine's note (AY channel A on the envelope: its period, R11-R12)
+/// rises with the speed and the effects and the screech sound (the
+/// mixers seen); on the 48K the beeper is silent but for the events'
+/// blips (no drone). (Before 2026-12-09's sound: channel A's tone period,
+/// 2015 at the start, and the mixer $3E among them.)
 #[test]
 fn tideway_sound_in_the_audio_capture() {
     let out = build_full().output;
@@ -477,7 +479,7 @@ fn tideway_sound_in_the_audio_capture() {
     g.m.take_audio(&mut buf);
     let period = |g: &Game| {
         let r = g.m.ay_registers().unwrap();
-        r[0] as u16 | (r[1] as u16 & 15) << 8
+        r[11] as u16 | (r[12] as u16) << 8
     };
     let p0 = period(&g);
     g.run(250);
@@ -516,10 +518,267 @@ fn tideway_sound_in_the_audio_capture() {
     eprint!("{line}");
     std::fs::create_dir_all(shots_dir()).unwrap();
     std::fs::write(shots_dir().join("tideway-sound.txt"), &line).unwrap();
-    assert!(p1 + 400 < p0, "the engine's note: period {p0} then {p1}");
+    assert!(p1 * 2 < p0, "the engine's note: period {p0} then {p1}");
     assert!(e128 > 0.01, "the 128K is silent");
-    assert!(mixers.contains(&0x3E) && mixers.len() >= 3, "the effects: mixers {mixers:?}");
+    assert!(mixers.contains(&0x3D) && mixers.len() >= 3, "the effects: mixers {mixers:?}");
     assert!(loud > 0 && loud * 20 < frames, "48K beeper: {loud} loud frames of {frames}");
+}
+
+/// One scripted run on the 128K for the sound (never played): each
+/// frame's AY registers, the van's speed, the nearest other car's place
+/// (1/256 slot from the van, by distance along the road) and the audio.
+struct SoundLog {
+    regs: Vec<[u8; 16]>,
+    spd: Vec<u16>,
+    near: Vec<i16>,
+    /// frames since the update began (0 at the frame fr_updates moved)
+    phase: Vec<u8>,
+    audio: Vec<f32>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Drive {
+    /// Q held from the start, steering for the middle of the road: up
+    /// through the gears, and into the bends
+    Steer,
+    /// the same, then A held (no Q, no steering) from frame 420
+    Brake,
+    /// the pilot (the soak): it swerves round the cars it passes
+    Pilot,
+}
+
+fn sound_run(out: &zx_pack::BuildOutput, drive: Drive, frames: usize) -> SoundLog {
+    sound_run_on(out, drive, frames, Model::Spectrum128k)
+}
+
+fn sound_run_on(out: &zx_pack::BuildOutput, drive: Drive, frames: usize, model: Model) -> SoundLog {
+    let mut g = boot(out, model);
+    play_start(&mut g, drive == Drive::Pilot);
+    g.m.take_audio(&mut Vec::new());
+    let mut log = SoundLog { regs: Vec::new(), spd: Vec::new(), near: Vec::new(), phase: Vec::new(), audio: Vec::new() };
+    let mut ph = 0u8;
+    let (rel, px) = (g.sym("_c_rel"), g.sym("_px"));
+    let mut keys = (false, false, false, false);
+    for f in 0..frames {
+        let x = ferrite_games::harness::word(&g.m, px) as i16;
+        let want = match drive {
+            Drive::Steer => (true, false, x > 2, x < -2),
+            Drive::Brake => (f < 420, f >= 420, f < 420 && x > 2, f < 420 && x < -2),
+            Drive::Pilot => (false, false, false, false),
+        };
+        for (k, was, now) in [(Key::Q, keys.0, want.0), (Key::A, keys.1, want.1), (Key::O, keys.2, want.2), (Key::P, keys.3, want.3)] {
+            if was != now {
+                g.m.key(k, now);
+            }
+        }
+        keys = want;
+        let u0 = g.word("fr_updates");
+        g.m.run_frame();
+        ph = if g.word("fr_updates") != u0 { 0 } else { ph.saturating_add(1) };
+        log.phase.push(ph);
+        log.regs.push(g.m.ay_registers().unwrap_or([0; 16]));
+        log.spd.push(g.word("_spd"));
+        let near = (0..5).map(|i| ferrite_games::harness::word(&g.m, rel + 2 * i) as i16 - 410).min_by_key(|d| d.unsigned_abs()).unwrap();
+        log.near.push(near);
+        g.m.take_audio(&mut log.audio);
+    }
+    log
+}
+
+/// The sound's renders: a WAV (16-bit stereo, 48 kHz) and each frame's
+/// registers (CSV) for each run, into TIDEWAY_SOUND_OUT.
+fn save_sound(name: &str, log: &SoundLog) {
+    let Some(dir) = std::env::var_os("TIDEWAY_SOUND_OUT") else { return };
+    let dir = std::path::PathBuf::from(dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let pcm: Vec<u8> = log.audio.iter().flat_map(|&s| (((s.clamp(-1.0, 1.0)) * 32767.0) as i16).to_le_bytes()).collect();
+    let mut w = Vec::new();
+    w.extend(b"RIFF");
+    w.extend((36 + pcm.len() as u32).to_le_bytes());
+    w.extend(b"WAVEfmt ");
+    w.extend(16u32.to_le_bytes());
+    w.extend(1u16.to_le_bytes());
+    w.extend(2u16.to_le_bytes());
+    w.extend(48000u32.to_le_bytes());
+    w.extend((48000u32 * 4).to_le_bytes());
+    w.extend(4u16.to_le_bytes());
+    w.extend(16u16.to_le_bytes());
+    w.extend(b"data");
+    w.extend((pcm.len() as u32).to_le_bytes());
+    w.extend(pcm);
+    std::fs::write(dir.join(format!("{name}.wav")), w).unwrap();
+    let mut csv = String::from("frame,spd,near");
+    for r in 0..14 {
+        csv += &format!(",r{r}");
+    }
+    csv += "\n";
+    for (f, r) in log.regs.iter().enumerate() {
+        csv += &format!("{f},{},{}", log.spd[f], log.near[f]);
+        for v in &r[..14] {
+            csv += &format!(",{v}");
+        }
+        csv += "\n";
+    }
+    std::fs::write(dir.join(format!("{name}.csv")), csv).unwrap();
+}
+
+/// The engine's note (Hz) from the envelope's period: a sawtooth of 16
+/// steps of 16 x period clocks (1.7734 MHz).
+fn engine_hz(r: &[u8; 16]) -> f64 {
+    let p = (r[11] as u32 | (r[12] as u32) << 8).max(1) as f64;
+    1_773_400.0 / (256.0 * p)
+}
+
+/// RMS of the difference between neighbouring samples on the right (C's
+/// side of the ABC stereo): high for noise, low for the engine's low
+/// notes (on the left).
+fn hiss(buf: &[f32]) -> f64 {
+    let r: Vec<f32> = buf.iter().skip(1).step_by(2).copied().collect();
+    (r.windows(2).map(|w| ((w[1] - w[0]) as f64).powi(2)).sum::<f64>() / r.len().max(2) as f64).sqrt()
+}
+
+/// The 128K's sound (README.md "Sound"), from the AY's registers each
+/// frame and the audio (never played): the engine's note glides every
+/// frame, climbs through each gear and falls at the changes; the nearest
+/// car's note falls as the van passes it (doppler); the tyres screech
+/// (C's noise, its volume how hard) while braking hard and in a hard
+/// bend, and stop after. TIDEWAY_SOUND_OUT=dir writes the WAVs and the
+/// registers.
+#[test]
+fn tideway_sound_engine_doppler_screech() {
+    let out = build_full().output;
+    let mut report = String::new();
+    // the gears: the note climbs through each gear and falls at least 3
+    // times by over 15 % (the changes up); it glides: the register moves
+    // in the frames between updates too, not only as one begins
+    let gears = sound_run(&out, Drive::Steer, 800);
+    save_sound("tideway-gears-and-bends", &gears);
+    let hz: Vec<f64> = gears.regs.iter().map(engine_hz).collect();
+    let on = gears.regs.iter().position(|r| r[8] == 16).expect("the engine never sounds");
+    let mut by_phase = [0usize; 8];
+    for f in on + 1..hz.len() {
+        if gears.regs[f][11] != gears.regs[f - 1][11] {
+            by_phase[gears.phase[f].min(7) as usize] += 1;
+        }
+    }
+    let between: usize = by_phase[1..].iter().sum();
+    let mut drops = Vec::new();
+    let mut f = on + 5;
+    while f + 8 < hz.len() {
+        if hz[f + 8] < hz[f] * 0.85 && hz[f] > 150.0 {
+            drops.push((f, hz[f].round(), hz[(f + 8..f + 30).min_by(|&a, &b| hz[a].total_cmp(&hz[b])).unwrap()].round()));
+            f += 30;
+        } else {
+            f += 1;
+        }
+    }
+    let line = format!(
+        "sound, the gears (Q held {} frames, steering): the engine's note {:.0} Hz at idle, {:.0} Hz at the end ({} km/h); its period changed at \
+         these frames of an update (0 = the update's first): {by_phase:?}; the changes up (frame, Hz before, Hz after): {drops:?}\n",
+        hz.len(),
+        hz[on],
+        hz[hz.len() - 1],
+        ((gears.spd[gears.spd.len() - 1] >> 8) as u32 * 45) >> 4
+    );
+    eprint!("{line}");
+    report += &line;
+    assert!(between > by_phase[0] * 2, "the engine's note moves only as an update begins: {by_phase:?}");
+    assert!(drops.len() >= 3, "gear changes: {drops:?}");
+    assert!(hz[on] < 60.0 && hz[hz.len() - 1] > 120.0, "the engine: {:.0} Hz then {:.0} Hz", hz[on], hz[hz.len() - 1]);
+    // braking hard: C's noise and a volume while the van is fast, and
+    // quiet once it has slowed
+    let brake = sound_run(&out, Drive::Brake, 600);
+    save_sound("tideway-brake", &brake);
+    let screech = |r: &[u8; 16]| r[7] & 0x20 == 0 && r[10] & 15 > 0;
+    let during = (425..450).filter(|&f| screech(&brake.regs[f])).count();
+    let stop = (425..600).find(|&f| brake.spd[f] < 4000).unwrap_or(600);
+    let after = (stop + 10..600).filter(|&f| screech(&brake.regs[f])).count();
+    let vols: Vec<u8> = (430..stop.min(600)).step_by(10).map(|f| brake.regs[f][10] & 15).collect();
+    let fpf = 48000 * 2 / 50;
+    let block = |log: &SoundLog, f: usize| hiss(&log.audio[(f * fpf).min(log.audio.len())..((f + 1) * fpf).min(log.audio.len())]);
+    let hiss_on = (425..440).map(|f| block(&brake, f)).sum::<f64>() / 15.0;
+    let hiss_off = (560..575).map(|f| block(&brake, f)).sum::<f64>() / 15.0;
+    let line = format!(
+        "sound, braking hard (from frame 420 at {} km/h): screeching in {during} of 25 frames, C's volume {vols:?} as it slows; slow by frame {stop}; \
+         screeching after: {after} frames; the hiss (sample-to-sample RMS) {hiss_on:.4} braking, {hiss_off:.4} stopped\n",
+        ((brake.spd[419] >> 8) as u32 * 45) >> 4
+    );
+    eprint!("{line}");
+    report += &line;
+    assert!(during >= 20 && after == 0, "the braking screech: {during} frames during, {after} after");
+    assert!(vols.first() > vols.last(), "the screech's volume does not follow the speed: {vols:?}");
+    assert!(hiss_on > hiss_off * 2.0, "no noise in the audio while braking: {hiss_on} against {hiss_off}");
+    // the bends at speed (the same run as the gears): the screech in the
+    // bends, not on the straights
+    let corner = &gears;
+    let on: Vec<usize> = (0..corner.regs.len()).filter(|&f| screech(&corner.regs[f])).collect();
+    let line = format!(
+        "sound, the bends (Q held, steering): screeching in {} of 800 frames, first at {:?}, last at {:?}, the most volume {}\n",
+        on.len(),
+        on.first(),
+        on.last(),
+        corner.regs.iter().filter(|r| screech(r)).map(|r| r[10] & 15).max().unwrap_or(0)
+    );
+    eprint!("{line}");
+    report += &line;
+    assert!(on.len() >= 20 && on.len() < 700, "the bends' screech: {} frames", on.len());
+    // passing cars (the pilot): B's note as a car goes by (the nearest
+    // car's place from ahead to behind): lower (a longer period) after
+    let pilot = sound_run(&out, Drive::Pilot, 3000);
+    save_sound("tideway-pilot", &pilot);
+    let tp = |r: &[u8; 16]| (r[2] as u32 | (r[3] as u32 & 15) << 8) as f64;
+    let mut passes = Vec::new();
+    for f in 20..pilot.regs.len() - 20 {
+        if pilot.near[f - 1] > 0 && pilot.near[f] <= 0 && pilot.near[f - 10] > 100 && pilot.near[f + 10] < -100 {
+            let (a, b) = (&pilot.regs[f - 10], &pilot.regs[f + 15]);
+            if a[9] & 15 > 4 && b[9] & 15 > 4 && a[7] & 2 == 0 && b[7] & 2 == 0 {
+                passes.push((f, (1_773_400.0 / 16.0 / tp(a)).round(), (1_773_400.0 / 16.0 / tp(b)).round()));
+            }
+        }
+    }
+    let line = format!("sound, passing cars (the pilot, 3000 frames): (frame, the car's note 10 frames before, 15 after, Hz): {passes:?}\n");
+    eprint!("{line}");
+    report += &line;
+    assert!(!passes.is_empty() && passes.iter().all(|p| p.2 < p.1 * 0.97), "the doppler drop: {passes:?}");
+    // the effects keep their places: the swamping's record (main.c's
+    // sfx + 20) put into the sounding effect's state between frames: B
+    // and C take the noise, the volume falls, then the car and the
+    // screech come back
+    let mut g = race(&out, 300, Model::Spectrum128k);
+    let (sfx, rec, t) = (g.sym("_sfx"), g.sym("fx_rec"), g.sym("fx_t"));
+    for k in 0..10 {
+        let b = g.m.peek(sfx + 20 + k);
+        g.m.poke(rec + k, b);
+    }
+    let frames = g.m.peek(rec + 1);
+    g.m.poke(t, frames);
+    let mut fx = Vec::new();
+    for _ in 0..frames as usize + 10 {
+        g.m.run_frame();
+        let r = g.m.ay_registers().unwrap();
+        fx.push((r[7] & 0x3F, r[9] & 15, r[10] & 15));
+    }
+    let line = format!("sound, the swamping (mixer, B's volume, C's) at frames 1, 50, 99, 105: {:?} {:?} {:?} {:?}\n", fx[0], fx[49], fx[98], fx[104]);
+    eprint!("{line}");
+    report += &line;
+    assert!(fx[0].0 == 0x0F && fx[0].1 >= 14 && fx[0].2 == fx[0].1, "the swamping: {:?}", fx[0]);
+    assert!(fx[98].1 < fx[49].1 && fx[49].1 < fx[0].1 && fx[104].0 & 0x24 != 0x04, "the swamping's fall: {fx:?}");
+    // the 48K: no engine, a chirp now and then while braking hard
+    let b48 = sound_run_on(&out, Drive::Brake, 520, Model::Spectrum48k);
+    save_sound("tideway-brake-48k", &b48);
+    let loud = |f: usize| {
+        let s = &b48.audio[(f * fpf).min(b48.audio.len())..((f + 1) * fpf).min(b48.audio.len())];
+        let m = s.iter().sum::<f32>() / s.len().max(1) as f32;
+        s.iter().map(|x| (x - m) * (x - m)).sum::<f32>() / (s.len().max(1) as f32) > 1e-4
+    };
+    let chirps = (425..470).filter(|&f| loud(f)).count();
+    let before = (300..415).filter(|&f| loud(f)).count();
+    let line = format!("sound, the 48K braking hard: the beeper sounds in {chirps} of 45 frames braking, {before} of 115 before (no drone)\n");
+    eprint!("{line}");
+    report += &line;
+    assert!(chirps >= 2 && before * 10 < 115, "the 48K's screech: {chirps} braking, {before} before");
+    std::fs::create_dir_all(shots_dir()).unwrap();
+    std::fs::write(shots_dir().join("tideway-sound-model.txt"), &report).unwrap();
 }
 
 /// K10's course editor's records (ferrite_games::course, the studio's
@@ -620,4 +879,203 @@ fn tideway_course_file_is_current() {
     assert_eq!(std::fs::read_to_string(&path).unwrap_or_default(), made, "games/tideway/gfx/tideway.zxa is stale: run with TIDEWAY_GEN=1");
     let doc = zx_assets::text::parse(&made).unwrap();
     assert_eq!(doc.to_text(), made, "the asset text format keeps it as it is");
+}
+
+/// The parts of an update (development aid; `cargo test -- --ignored
+/// tideway_update_profile`): the pilot's race on the 128K and the 48K,
+/// timed by probes at each part's entry in `frame()` (the moves before
+/// fr_begin; road_project, road_draw, road_sky, road_attrs; the objects
+/// from road_collect to the van's rsp_draw; the van; the panel to
+/// db_end), and the helpers' own times by the perf recorder's routine
+/// timing (entry to return). kT an update, median and 90th percentile.
+#[test]
+#[ignore]
+fn tideway_update_profile() {
+    let full = build_full();
+    let out = full.output.clone();
+    let mut report = String::new();
+    for model in [Model::Spectrum128k, Model::Spectrum48k] {
+        report += &update_profile(&out, model);
+    }
+    eprint!("{report}");
+    std::fs::create_dir_all(shots_dir()).unwrap();
+    std::fs::write(shots_dir().join("tideway-profile.txt"), &report).unwrap();
+}
+
+fn update_profile(out: &zx_pack::BuildOutput, model: Model) -> String {
+    let mut g = boot(out, model);
+    play_start(&mut g, true);
+    g.run(450);
+    let rsp = g.sym("rsp_draw");
+    // the van's rsp_draw: the last CALL rsp_draw in frame() (or in
+    // draw_objects, when the compiler keeps it a function)
+    let (f0, f1) = (g.sym("_frame"), g.sym("_title"));
+    let calls: Vec<u16> = (g.sym("__zxc_start")..f1 - 2).filter(|&a| g.m.peek(a) == 0xCD && g.m.peek(a + 1) == rsp as u8 && g.m.peek(a + 2) == (rsp >> 8) as u8).collect();
+    // (the van's: LD DE,_me just before it)
+    let me = g.sym("_me");
+    let van = *calls.iter().find(|&&a| (a - 8..a).any(|b| g.m.peek(b) == 0x11 && g.m.peek(b + 1) == me as u8 && g.m.peek(b + 2) == (me >> 8) as u8)).expect("no call rsp_draw for the van in frame()");
+    if std::env::var_os("TIDEWAY_DIS").is_some() {
+        let mut a = calls[0] - 0x60;
+        while a < van + 0x60 {
+            let (t, n) = g.m.disassemble(a);
+            eprintln!("{a:04X} {t}");
+            a += n.max(1);
+        }
+    }
+    let on48 = model == Model::Spectrum48k;
+    // (the probes in the order an update reaches them: each names the
+    // time from it to the next; the last, fr_update, ends the work)
+    let mut parts: Vec<(&str, u16)> = Vec::new();
+    if on48 {
+        let rc = g.sym("road_copy");
+        let call = (f0..f1 - 2).find(|&a| g.m.peek(a) == 0xCD && g.m.peek(a + 1) == rc as u8 && g.m.peek(a + 2) == (rc >> 8) as u8).expect("no call road_copy");
+        parts.push(("frame() to road_copy (the wait for the beam)", f0));
+        parts.push(("road_copy", call));
+        parts.push(("moves (controls, van, tide, cars, sound)", call + 3));
+    } else {
+        parts.push(("moves (controls, van, tide, cars, sound)", f0));
+    }
+    parts.extend([
+        ("fr_begin", g.sym("fr_begin")),
+        ("road_project", g.sym("road_project")),
+        ("road_draw", g.sym("road_draw")),
+        ("road_sky", g.sym("road_sky")),
+        ("road_attrs", g.sym("road_attrs")),
+        ("objects (collect, place, draws)", g.sym("road_collect")),
+        ("rsp_draw (the van)", van),
+        ("panel", van + 3),
+        ("db_end, the loop", g.sym("db_end")),
+        ("", g.sym("fr_update")),
+    ]);
+    let names: Vec<&str> = parts[..parts.len() - 1].iter().map(|p| p.0).collect();
+    let helpers = ["road_collect", "road_place", "rsp_draw", "road_move", "road_refork", "tw_fx", "tw_beep", "mx_mul16x8u", "mx_mul8u", "mx_mul16", "print_u8", "print_bcd", "print_str", "print_glyph", "rand", "bcd_add", "rd_slot"];
+    let hs: Vec<u16> = helpers.iter().map(|n| g.sym(n)).collect();
+    let probes: Vec<u16> = parts.iter().map(|p| p.1).collect();
+    let hot = std::env::var_os("TIDEWAY_HOT").is_some();
+    g.m.set_perf(Some(zx::PerfConfig { probes: probes.clone(), routines: hs.clone(), profile: hot, ..Default::default() }));
+    let mut by_label: std::collections::HashMap<u16, u64> = Default::default();
+    let mut execs: std::collections::HashMap<u16, u64> = Default::default();
+    let mut labels: Vec<(u16, String)> = g.symbols.iter().filter(|(n, a)| *a >= 0x7600 && n.chars().next().is_some_and(|c| c.is_ascii_lowercase() || c == '_')).map(|(n, a)| (*a, n.clone())).collect();
+    labels.sort();
+    let flen = model.frame_tstates() as u64;
+    let frames = 3000;
+    let (u0, fr0) = (g.word("fr_updates"), g.word("frames"));
+    let mut ups: Vec<Vec<u64>> = Vec::new();
+    let mut cur: Vec<Option<u64>> = vec![None; probes.len()];
+    let mut htot = vec![(0u64, 0u32); hs.len()];
+    let mut hits = vec![0u32; probes.len()];
+    let mut fars = [0u32; 25];
+    let mut last_up = g.word("fr_updates");
+    for _ in 0..frames {
+        g.m.run_frame();
+        if g.word("fr_updates") != last_up {
+            last_up = g.word("fr_updates");
+            fars[(g.peek("road_far") as usize).min(24)] += 1;
+        }
+        for f in g.m.take_perf_frames() {
+            for c in &f.profile {
+                let i = labels.partition_point(|(a, _)| *a <= c.pc);
+                if i > 0 {
+                    *by_label.entry(labels[i - 1].0).or_default() += c.t as u64;
+                    if labels[i - 1].0 == c.pc {
+                        *execs.entry(c.pc).or_default() += c.count as u64;
+                    }
+                }
+            }
+            for r in &f.routines {
+                let k = hs.iter().position(|&h| h == r.entry).unwrap();
+                htot[k].0 += r.total;
+                htot[k].1 += r.calls;
+            }
+            for e in f.events.iter().filter(|e| e.kind == zx::PerfKind::Probe) {
+                let now = f.frame * flen + e.t as u64;
+                for (k, &p) in probes.iter().enumerate() {
+                    if p != e.a {
+                        continue;
+                    }
+                    if k == 0 {
+                        if cur.iter().all(|c| c.is_some()) {
+                            ups.push((0..probes.len() - 1).map(|i| cur[i + 1].unwrap() - cur[i].unwrap()).collect());
+                        }
+                        cur = vec![None; probes.len()];
+                    }
+                    hits[k] += 1;
+                    if cur[k].is_none() {
+                        cur[k] = Some(now);
+                    }
+                }
+            }
+        }
+    }
+    g.m.set_perf(None);
+    let (updates, ticks) = (g.word("fr_updates").wrapping_sub(u0), g.word("frames").wrapping_sub(fr0));
+    let n = ups.len().max(1);
+    let col = |i: usize| -> (f64, u64, u64) {
+        let mut v: Vec<u64> = ups.iter().map(|s| s[i]).collect();
+        v.sort();
+        (v.iter().sum::<u64>() as f64 / n as f64, v[(v.len() - 1) / 2], v[(v.len() - 1) * 9 / 10])
+    };
+    let range = |i: usize| -> (u64, u64) { (ups.iter().map(|s| s[i]).min().unwrap_or(0), ups.iter().map(|s| s[i]).max().unwrap_or(0)) };
+    let mut s = format!(
+        "Tideway {} update profile: {} updates in {ticks} frames ({:.2}/s, {} timed), the pilot's race; kT an update (mean, median, 90%)\n",
+        if on48 { "48K" } else { "128K" },
+        updates,
+        updates as f64 * 50.0 / ticks as f64,
+        ups.len()
+    );
+    s += &format!("  (probe hits {hits:?})\n  road_far at the updates: {}\n", (0..25).filter(|&i| fars[i] > 0).map(|i| format!("{i}: {}", fars[i])).collect::<Vec<_>>().join(", "));
+    let mut sum = (0.0, 0u64, 0u64);
+    for (i, name) in names.iter().enumerate() {
+        let (m, md, p9) = col(i);
+        sum.0 += m;
+        let (lo, hi) = range(i);
+        s += &format!("  | {name:<42} | {:>6.1} | {:>6.1} | {:>6.1} | {:>6.1}-{:.1} |\n", m / 1000.0, md as f64 / 1000.0, p9 as f64 / 1000.0, lo as f64 / 1000.0, hi as f64 / 1000.0);
+    }
+    let mut tot: Vec<u64> = ups.iter().map(|u| u.iter().sum::<u64>()).collect();
+    tot.sort();
+    s += &format!("  | {:<42} | {:>6.1} | {:>6.1} | {:>6.1} |\n", "the whole update (frame() to fr_update)", sum.0 / 1000.0, tot[(tot.len() - 1) / 2] as f64 / 1000.0, tot[(tot.len() - 1) * 9 / 10] as f64 / 1000.0);
+    s += "  helpers (entry to return, no interrupts), kT an update and calls an update:\n";
+    for (k, h) in helpers.iter().enumerate() {
+        if htot[k].1 > 0 {
+            s += &format!("    {h} {:.1} kT, {:.1} calls;", htot[k].0 as f64 / updates as f64 / 1000.0, htot[k].1 as f64 / updates as f64);
+        }
+    }
+    s += "\n";
+    if hot {
+        let mut v: Vec<(u64, u16)> = by_label.iter().map(|(a, t)| (*t, *a)).collect();
+        v.sort_by(|a, b| b.cmp(a));
+        s += "  the hottest labels (flat), T an update:";
+        for (t, a) in v.iter().take(if std::env::var_os("TIDEWAY_HOT_ALL").is_some() { 400 } else { 60 }) {
+            let n = &labels[labels.partition_point(|(x, _)| x < a)].1;
+            s += &format!(" {n} {:.0};", *t as f64 / updates as f64);
+        }
+        s += "\n  label entries an update:";
+        let mut v: Vec<(u64, u16)> = execs.iter().map(|(a, t)| (*t, *a)).collect();
+        v.sort_by(|a, b| b.cmp(a));
+        for (t, a) in v.iter().take(70) {
+            let n = &labels[labels.partition_point(|(x, _)| x < a)].1;
+            s += &format!(" {n} {:.1};", *t as f64 / updates as f64);
+        }
+        s += "\n";
+    }
+    s
+}
+
+/// The release tape (`zxc build games/tideway` writes build/tideway.tap;
+/// ignored: run it after that build): the same bytes as the tests'
+/// build, and it starts on the 48K and the 128K (the front end's title,
+/// then a game).
+#[test]
+#[ignore]
+fn tideway_release_tape_starts() {
+    let out = build_full().output;
+    let tape = std::fs::read(dir().join("build/tideway.tap")).expect("no build/tideway.tap: run zxc build games/tideway");
+    assert!(tape == out.file("tideway.tap").unwrap(), "build/tideway.tap differs from the tests' build");
+    for model in [Model::Spectrum48k, Model::Spectrum128k] {
+        let mut g = boot(&out, model);
+        play_start(&mut g, false);
+        g.run(100);
+        save_shot(&g, &format!("tideway-release-{}", if model == Model::Spectrum48k { "48k" } else { "128k" }));
+        eprintln!("{model:?}: the release tape ({} bytes) starts: title, then a game", tape.len());
+    }
 }

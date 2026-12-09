@@ -1,0 +1,15 @@
+model = "128k"
+
+[[test]]
+name = "North wind shelters the first boat"
+function = "route_open"
+args = [0]
+memory = [{ address = "_tide", value = 0 }]
+expect = { result = 1 }
+
+[[test]]
+name = "An unprotected southern bar closes in a north wind"
+function = "route_open"
+args = [2]
+memory = [{ address = "_tide", value = 0 }]
+expect = { result = 0 }

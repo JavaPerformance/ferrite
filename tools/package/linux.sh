@@ -3,12 +3,13 @@
 # appimagetool is installed). Usage: tools/package/linux.sh [--features llvm]
 source "$(dirname "$0")/common.sh"
 ARCH="$(uname -m)"
-(cd "$APP" && cargo build --release "$@")
+build_package "" "$@"
 STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
 PKG="$STAGE/ferrite-$VERSION-linux-$ARCH"
 mkdir -p "$PKG/share/applications" "$PKG/share/icons/hicolor/256x256/apps"
-install -m755 "$CARGO_TARGET_DIR/release/ferrite" "$PKG/ferrite"
-strip "$PKG/ferrite"   # the build keeps line tables for backtraces; the package does not
+install_tools "$PKG" "$CARGO_TARGET_DIR/release" "" strip
+install_resources "$PKG"
 for s in 16 32 48 64 128 256 512; do
     mkdir -p "$PKG/share/icons/hicolor/${s}x${s}/apps"
     cp "$ROOT/tools/package/assets/ferrite-$s.png" "$PKG/share/icons/hicolor/${s}x${s}/apps/ferrite.png"
@@ -21,7 +22,9 @@ echo "wrote $DIST/ferrite-$VERSION-linux-$ARCH.tar.gz"
 if command -v appimagetool >/dev/null; then
     APPDIR="$STAGE/Ferrite.AppDir"
     mkdir -p "$APPDIR/usr/bin"
-    cp "$PKG/ferrite" "$APPDIR/usr/bin/"
+    cp "$PKG"/{ferrite,zxc,zx-lang-server,ferrite-mcp} "$APPDIR/usr/bin/"
+    mkdir -p "$APPDIR/usr/share/ferrite"
+    cp -R "$PKG"/{games,web-port,AGENTS.md,AI-REFERENCE.md,Programmers-Guide.html,Ferrite-Studio-Manual.pdf,README.md,ROMS-COPYRIGHT.txt,THIRD-PARTY-LICENSES.txt} "$APPDIR/usr/share/ferrite/"
     cp -r "$PKG/share" "$APPDIR/usr/"
     cp "$ROOT/tools/package/assets/ferrite.desktop" "$APPDIR/"
     cp "$ROOT/tools/package/assets/ferrite-256.png" "$APPDIR/ferrite.png"

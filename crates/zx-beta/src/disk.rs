@@ -361,13 +361,27 @@ pub(crate) fn trdos_track(cyl: u8, sector: impl Fn(u8) -> [u8; 256]) -> Track {
 
 /// A disk in one of the four drives: up to [`MAX_CYLINDERS`] cylinders of
 /// two sides, each a raw track.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct Disk {
     tracks: Vec<[Track; 2]>,
     sides: u8,
     write_protected: bool,
     modified: bool,
+    // Host bookkeeping. The first write after a save snapshot invalidates its token.
+    save_token: Option<SaveToken>,
 }
+
+#[derive(Clone, Debug)]
+pub struct SaveToken(std::sync::Arc<()>);
+
+impl PartialEq for Disk {
+    fn eq(&self, other: &Self) -> bool {
+        self.tracks == other.tracks && self.sides == other.sides
+            && self.write_protected == other.write_protected && self.modified == other.modified
+    }
+}
+
+impl Eq for Disk {}
 
 /// What [`Disk::open`] recognised.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -387,6 +401,7 @@ impl Disk {
             sides: sides.clamp(1, 2),
             write_protected: false,
             modified: false,
+            save_token: None,
         }
     }
 
@@ -510,6 +525,21 @@ impl Disk {
         self.modified = false;
     }
 
+    /// Identify the current mounted track contents across an asynchronous host write.
+    pub fn save_token(&mut self) -> SaveToken {
+        self.save_token.get_or_insert_with(|| SaveToken(std::sync::Arc::new(()))).clone()
+    }
+
+    /// Clear the dirty flag only if this is still the disk and revision that were written.
+    pub fn mark_saved(&mut self, token: &SaveToken) -> bool {
+        if self.save_token.as_ref().is_some_and(|t| std::sync::Arc::ptr_eq(&t.0, &token.0)) {
+            self.clear_modified();
+            true
+        } else {
+            false
+        }
+    }
+
     pub fn write_protected(&self) -> bool {
         self.write_protected
     }
@@ -545,10 +575,11 @@ impl Disk {
     pub(crate) fn write_logical_sector(&mut self, lt: usize, sector: u8, data: &[u8]) -> bool {
         let sides = self.sides as usize;
         let (c, s) = (lt / sides, lt % sides);
-        match self.tracks.get_mut(c) {
-            Some(cyl) => cyl[s].write_sector(sector + 1, data),
-            None => false,
+        let wrote = self.tracks.get_mut(c).is_some_and(|cyl| cyl[s].write_sector(sector + 1, data));
+        if wrote {
+            self.set_modified();
         }
+        wrote
     }
 
     pub(crate) fn track(&self, cyl: u8, side: usize) -> Option<&Track> {
@@ -570,7 +601,7 @@ impl Disk {
         if side == 1 {
             self.sides = 2;
         }
-        self.modified = true;
+        self.set_modified();
         Some(&mut self.tracks[cyl][side & 1])
     }
 
@@ -713,8 +744,9 @@ impl Disk {
         Ok(disk)
     }
 
-    pub(crate) fn set_modified(&mut self) {
+    fn set_modified(&mut self) {
         self.modified = true;
+        self.save_token = None;
     }
 
     /// TR-DOS catalogue entries (deleted files excluded), for a file

@@ -1,6 +1,20 @@
-#!/bin/sh
-# cargo check for aarch64-apple-darwin on Linux: ring (rustls) compiles C, so
-# give cc-rs clang plus minimal stand-ins for the two SDK headers it needs.
-export CC_aarch64_apple_darwin=clang AR_aarch64_apple_darwin=llvm-ar
-export CFLAGS_aarch64_apple_darwin="-I/tmp/claude-0/-root-thingy/85e16ab9-85cc-4a68-a00d-4fb242db2caf/scratchpad/macos-inc -ffreestanding"
-exec ~/.cargo/bin/rustup run stable cargo check --target aarch64-apple-darwin "$@"
+#!/usr/bin/env bash
+# Type-check the complete desktop target using an installed macOS SDK.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+sdk=${SDKROOT:-}
+if [[ -z "$sdk" ]] && command -v xcrun >/dev/null; then
+    sdk=$(xcrun --sdk macosx --show-sdk-path)
+fi
+if [[ -z "$sdk" || ! -f "$sdk/usr/include/stdio.h" ]]; then
+    echo 'A macOS SDK is required. Set SDKROOT to MacOSX.sdk, or run this check on a Mac with Xcode command-line tools.' >&2
+    exit 1
+fi
+export SDKROOT="$sdk"
+export CC_aarch64_apple_darwin=${CC_aarch64_apple_darwin:-clang}
+if command -v xcrun >/dev/null; then
+    export AR_aarch64_apple_darwin=${AR_aarch64_apple_darwin:-$(xcrun --find ar)}
+else
+    export AR_aarch64_apple_darwin=${AR_aarch64_apple_darwin:-llvm-ar}
+fi
+exec cargo +stable check --manifest-path "$root/crates/ferrite/Cargo.toml" --locked --target aarch64-apple-darwin "$@"

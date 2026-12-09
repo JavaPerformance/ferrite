@@ -20,15 +20,14 @@ wait 10
 #narrow click "☰ Sources"
 #narrow wait 10
 click "📚 Catalogue"
-wait-until "Catalogue of" 600
+wait-until "titles" 600
 click "Search titles"
 type "dizzy prince"
 key Enter
 wait 60
-#tiny click "…"
-#tiny wait 10
-#notiny click "Loading screens"
-#notiny wait 10
+click "Display"
+wait 10
 click "Covers"
+key Escape
 wait 120
 shot library-w@W@-11-catalogue-covers-madeup dock:bottom

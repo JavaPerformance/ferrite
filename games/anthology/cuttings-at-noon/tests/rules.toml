@@ -1,0 +1,17 @@
+[[test]]
+name = "A gap drains the sap"
+function = "nextTrellis"
+args = [0, 0]
+expect = { result = 3 }
+
+[[test]]
+name = "A straight graft keeps its lane"
+function = "nextTrellis"
+args = [1, 1]
+expect = { result = 1 }
+
+[[test]]
+name = "Bottom bend returns sap to the top lane"
+function = "nextTrellis"
+args = [2, 2]
+expect = { result = 0 }

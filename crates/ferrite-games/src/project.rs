@@ -62,8 +62,16 @@ impl Project {
     }
 }
 
-/// The repository's `games/` directory.
+/// The installed game resources, or the development checkout.
 pub fn games_dir() -> PathBuf {
+    if let Some(exe) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_owned)) {
+        for dir in ["games", "../share/ferrite/games", "../Resources/games"] {
+            let games = exe.join(dir);
+            if games.join("kit/core.asm").is_file() {
+                return games;
+            }
+        }
+    }
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../games")
 }
 

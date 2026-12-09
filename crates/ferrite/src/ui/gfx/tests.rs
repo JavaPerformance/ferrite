@@ -131,10 +131,19 @@ fn save_writes_the_file_and_its_export() {
     s.open(&dir.join("gfx/swarm.anim")).unwrap();
     let e = zx_assets::Export { path: "gen/swarm_gfx.asm".into(), prefix: "gfx_".into() };
     assert!(s.apply("File settings", Op::Meta { target: None, export: Some(e), bank: None }));
+    s.save().unwrap();
+    let path = dir.join("gen/swarm_gfx.asm");
+    let previous_export = std::fs::read_to_string(&path).unwrap();
+    let old = s.doc.image("hornet_r_a").unwrap().base().clone();
+    s.stroke("Draw", Op::Paint { item: "hornet_r_a".into(), plane: 0, pixels: (0..4).map(|x| px(x, 9, true)).collect() });
+    s.end_stroke();
+    assert_ne!(s.doc.image("hornet_r_a").unwrap().base(), &old);
     assert!(s.dirty());
     s.save().unwrap();
     assert!(!s.dirty());
-    let asm = std::fs::read_to_string(dir.join("gen/swarm_gfx.asm")).unwrap();
+    let asm = std::fs::read_to_string(path).unwrap();
+    assert!(asm.contains("gfx_hornet_r_a"));
+    assert_ne!(asm, previous_export, "the pixel stroke changes the exported assembler");
     assert!(asm.contains("gfx_mite_a"), "{}", &asm[..200.min(asm.len())]);
     let back = text::parse(&std::fs::read_to_string(dir.join("gfx/swarm.anim")).unwrap()).unwrap();
     assert_eq!(back.written_format(), 2, "file settings need format 2");
@@ -159,6 +168,47 @@ fn save_writes_the_file_and_its_export() {
     assert!(n.new_file(&dir.join("gfx/hero.anim")).is_err(), "never over a file");
     assert_eq!(project_files(&dir).len(), 2);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn close_project_keeps_the_graphics_file_and_detaches_its_exports() {
+    let first = project("close-project");
+    let next = project("next-project");
+    let mut studio = crate::ui::studio::GraphicsStudio::default();
+    let asset = first.join("gfx/swarm.anim");
+    let export = "gen/swarm.asm";
+    let session = &mut studio.gfx.session;
+    session.set_project(Some(&first));
+    session.open(&asset).unwrap();
+    let settings = zx_assets::Export { path: export.into(), prefix: "gfx_".into() };
+    assert!(session.apply("File settings", Op::Meta { target: None, export: Some(settings), bank: None }));
+
+    let clash = &mut studio.gfx.clash;
+    clash.set_project(Some(&first));
+    let plan = zx_assets::clash::Plan { field_paper: 3, ..clash.plan.clone() };
+    clash.apply("Change paper", plan);
+    let colour_file = first.join(zx_assets::clash::PLAN_FILE);
+    assert_eq!(clash.dirty_path().as_deref(), Some(colour_file.as_path()));
+
+    studio.project_closed(); // The user discarded the colour plan.
+    assert!(!colour_file.exists());
+    assert!(studio.gfx.clash.dirty_path().is_none());
+    assert_eq!(studio.gfx.clash.plan, zx_assets::clash::Plan::default());
+    let session = &mut studio.gfx.session;
+    assert!(session.project().is_none());
+    assert!(session.dirty());
+    assert_eq!(session.undo.undo_label(), Some("File settings"));
+    assert_eq!(session.path.as_deref(), Some(asset.as_path()));
+    session.set_project(Some(&next));
+    session.save().unwrap();
+    assert!(!first.join(export).exists());
+    assert!(!next.join(export).exists());
+    assert_eq!(text::parse(&std::fs::read_to_string(asset).unwrap()).unwrap().export, session.doc.export);
+    session.set_project(Some(&first.join("gfx/..")));
+    session.save().unwrap();
+    assert!(first.join(export).is_file());
+    std::fs::remove_dir_all(first).unwrap();
+    std::fs::remove_dir_all(next).unwrap();
 }
 
 #[test]

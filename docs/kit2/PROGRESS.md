@@ -1742,3 +1742,39 @@ tree. Tideway fits both machines (one image).
 * **The plan** is drawn from the curves' turn, because a pseudo-3D
   course is not a map. The second branch is drawn offset from the
   first (x3), not by its own curves.
+
+## Signed 16-by-8 multiply for world coordinates (2026-12-09)
+
+The default `mx_mul16s8` uses the low seven bits of the signed
+factor in the existing unsigned multiply, then applies the two sign
+corrections. A zero or −128 factor skips the shift-and-add body. The
+result is still the signed product shifted right seven bits, rounded
+down and wrapped to 16 bits. The routine occupies 26 bytes (formerly
+49) and uses up to 2 stack bytes (formerly 4). It clobbers AF and BC
+and returns the result in HL.
+
+All 16,777,216 input pairs ran on an uncontended Z80 with exact results
+and DE, IX and IY preserved. The complete cost range fell from 381–528
+to 97–418 T-states. The mean over equally weighted inputs fell from
+456.012 to 358.891 T-states.
+
+Ferrite's 48K unit runner measured these calls in the Kit 7 flight test
+program. The runway cases check along, across and whether the plane is
+on the strip. The eye cases check all three transformed camera offsets.
+
+| Kit call and input | Before (T) | After (T) |
+|---|---:|---:|
+| `wd_runway`, headings 0 / 64 / 32 | 2,580 / 2,623 / 2,701 | 1,860 / 1,903 / 2,393 |
+| `wd2_eye`, level, height 240 quarter-metres | 1,842 | 1,028 |
+| `wd2_eye`, tilted, heights 385 / 800 quarter-metres | 1,847 / 1,860 | 1,528 / 1,567 |
+
+Across 92,928 uncontended runway calls covering all headings, the
+observed range was 1,602–2,517 T. With the sine table built by
+`mx_init`, the four multiplies take 872–1,600 T across all headings
+and coordinate signs. The eight exits add 728–917 T, giving a
+conservative contract of 1,600–2,517 T. The previous implementation
+measured 2,408–2,939 T over the same inputs, outside its old advertised
+range of 1,800–2,200 T.
+
+Local replay commands, paired 48K outputs and exhaustive checks are in
+`tmp/studio-ai-rgwFbx/perf-evidence/kit/README.md`.

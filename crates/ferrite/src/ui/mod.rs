@@ -39,6 +39,13 @@ pub mod library;
 pub mod machine;
 pub mod model_preview;
 pub mod music;
+pub const STUDIO_AI_REFERENCE: &str = include_str!("../../../../docs/studio/AI-REFERENCE.md");
+
+/// The overview accompanies each model turn. Detailed procedures remain available on demand.
+fn ai_turn_reference() -> &'static str {
+    STUDIO_AI_REFERENCE.split_once("\n## Operating procedures").map_or(STUDIO_AI_REFERENCE, |(overview, _)| overview)
+}
+
 pub mod netplay;
 mod overlay;
 // S1 phases 2-3: the Statistics tab's lab sections.
@@ -54,6 +61,7 @@ pub mod settings;
 pub mod three_ways;
 pub mod status;
 pub mod studio;
+mod workspace;
 pub mod swap;
 mod tape;
 pub mod theme;
@@ -82,6 +90,27 @@ use keys::Command as Key;
 pub use debug::DebugTools;
 use dock::Request;
 
+/// egui may repeat layout after a dock opens. A one-shot command can be consumed on
+/// the first pass while an input-driven command may appear again on the next one.
+pub fn run_frame_with_actions(
+    ctx: &egui::Context,
+    raw: egui::RawInput,
+    mut draw: impl FnMut(&mut egui::Ui) -> Vec<Action>,
+) -> (egui::FullOutput, Vec<Action>) {
+    let mut actions = Vec::new();
+    let output = ctx.run_ui(raw, |root| {
+        let mut pass = draw(root);
+        // Match occurrences individually: two commands in a single pass are intentional.
+        for delivered in &actions {
+            if let Some(index) = pass.iter().position(|action| action == delivered) {
+                pass.remove(index);
+            }
+        }
+        actions.extend(pass);
+    });
+    (output, actions)
+}
+
 /// Wakes the event loop from a worker thread.
 pub type Waker = std::sync::Arc<dyn Fn() + Send + Sync>;
 
@@ -93,6 +122,7 @@ pub enum Action {
     Travel(travel::TravelAct),
     /// The Playtest tab's "Open replay": the replay, paused at this frame.
     OpenReplayAt { path: PathBuf, frame: u64 },
+    DebugTest { name: String, failures: Vec<String>, state: std::sync::Arc<Vec<u8>>, info: Option<std::sync::Arc<zxc_debug::DebugInfo>> },
     Open,
     OpenRecent(PathBuf),
     ClearRecent,
@@ -203,10 +233,13 @@ pub enum Action {
     LoadCustomRom,
     /// Pick a song for the music studio.
     MusicOpen,
+    StudioMonitor,
     /// Pick a game project to open.
     ProjectOpen,
     /// Open this game project (a manifest or its folder).
     ProjectOpenPath(PathBuf),
+    ProjectClose,
+    ProjectCloseAnswer(ConfirmAnswer),
     /// The New project form's Change…: pick the folder to put it in.
     ProjectPickFolder,
     /// Make a new game project (the New project form).
@@ -328,6 +361,7 @@ pub struct Ui {
     /// The 3D model preview window (Files tree: a model's context menu).
     pub model_preview: model_preview::ModelPreview,
     pub music: music::MusicStudio,
+    pub monitor_detached: bool,
     pub project: project::ProjectWindow,
     #[cfg(feature = "ai")]
     pub designer: designer::DesignerPanel,
@@ -434,6 +468,9 @@ impl dock::Tabs for TabCtx<'_, '_> {
     }
 
     fn show(&mut self, tab: TabId, ui: &mut egui::Ui) {
+        if ui.rect_contains_pointer(ui.clip_rect()) && ui.input(|i| i.pointer.any_pressed()) {
+            self.ui.help.browser.last_tab = Some(tab);
+        }
         let need = min_width(tab);
         if need > 0.0 && ui.available_width() < need * 0.8 {
             ui.horizontal_wrapped(|ui| {
@@ -483,6 +520,7 @@ impl Ui {
             studio: studio::GraphicsStudio::default(),
             model_preview: model_preview::ModelPreview::default(),
             music: music::MusicStudio::default(),
+            monitor_detached: false,
             project: project::ProjectWindow::default(),
             #[cfg(feature = "ai")]
             designer: designer::DesignerPanel::default(),
@@ -548,7 +586,18 @@ impl Ui {
     /// Show a tab (opening it, unfolding its dock; play mode switches to
     /// the studio).
     pub fn open_tab(&mut self, tab: TabId) {
+        self.help.browser.last_tab = Some(tab);
         self.requests.push(Request::Focus(tab));
+    }
+
+    fn help_topic(&self, layout: &LayoutCfg) -> help::tasks::Task {
+        if layout.mode == UiMode::Play { return help::tasks::PLAY; }
+        match layout.workspace_tab().or(self.help.browser.last_tab.filter(|&t| layout.visible(t))) {
+            Some(TabId::Music) => self.music.help_task(),
+            Some(TabId::Studio) => self.studio.help_task(),
+            Some(tab) => help::tasks::for_tab(tab),
+            None => help::tasks::PROJECT,
+        }
     }
 
     /// Run what the command palette picked.
@@ -570,6 +619,9 @@ impl Ui {
                 }
             }
             Run::Act(a) => actions.push(a),
+            Run::TaskHelp => self.help.browser.search(self.help_topic(layout)),
+            Run::ContextHelp => self.help.browser.show_task(self.help_topic(layout)),
+            Run::Tips => self.help.browser.show_tips(self.help_topic(layout)),
             Run::Help(p) => {
                 self.help.page = p;
                 self.open_tab(TabId::About);
@@ -846,6 +898,7 @@ impl Ui {
     /// At start: the tabs the saved layout has are open again (those that
     /// make no sense without their context, like an export, are dropped).
     pub fn restore_layout(&mut self, layout: &mut LayoutCfg) {
+        if let Some(tab) = layout.workspace_tab() { *self.tab_flag(tab) = true; }
         for t in layout.tabs().collect::<Vec<_>>() {
             if t.available() && t.info().restore {
                 *self.tab_flag(t) = true;
@@ -939,6 +992,43 @@ impl Ui {
             }
         };
         for r in std::mem::take(&mut self.requests) {
+            let active = layout.workspace_tab();
+            let next = match r {
+                Request::Focus(t @ (TabId::Music | TabId::Studio)) => Some(t),
+                Request::Toggle(t @ (TabId::Music | TabId::Studio)) if active != Some(t) || !layout.visible(t) => Some(t),
+                _ => None,
+            };
+            if let Some(t) = active {
+                let close = matches!(r, Request::Close(x) | Request::Toggle(x) if x == t);
+                let leave = close || matches!(r, Request::Focus(_) | Request::Toggle(_) | Request::ResetLayout |
+                    Request::Mode(UiMode::Studio)) || matches!(r, Request::Move(x, _) if x == t);
+                if leave && next != Some(t) {
+                    layout.graphics_workspace = false;
+                    layout.music_workspace = false;
+                    *self.tab_flag(t) = layout.side_of(t).is_some();
+                    if t == TabId::Studio {
+                        for child in [TabId::Export, TabId::SpriteImport] {
+                            *self.tab_flag(child) = layout.side_of(child).is_some();
+                        }
+                    }
+                    if close { continue; }
+                }
+            }
+            if let Some(t) = next {
+                enter_studio(layout, &mut self.return_to_play, t);
+                layout.music_workspace = t == TabId::Music;
+                layout.graphics_workspace = t == TabId::Studio;
+                if t == TabId::Studio && active != Some(t) {
+                    // Docked auxiliaries belong to the saved layout. A fresh import/export action
+                    // in this workspace opens its own window; leaving restores the docked flags.
+                    for child in [TabId::Export, TabId::SpriteImport] {
+                        if layout.side_of(child).is_some() { *self.tab_flag(child) = false; }
+                    }
+                }
+                *self.tab_flag(t) = true;
+                self.start = false;
+                continue;
+            }
             match r {
                 Request::Focus(t) | Request::Toggle(t) if !t.available() => {}
                 Request::Toggle(t) if layout.visible(t) => *self.tab_flag(t) = false,
@@ -987,7 +1077,9 @@ impl Ui {
             }
         }
         for t in TabId::ALL {
-            if !t.available() {
+            if layout.workspace_tab() == Some(t)
+                || (layout.graphics_workspace && matches!(t, TabId::Export | TabId::SpriteImport))
+                || !t.available() {
                 continue;
             }
             match (*self.tab_flag(t), layout.side_of(t)) {
@@ -1035,7 +1127,7 @@ impl Ui {
             let dirty = self.assembler.dirty_under(self.project.dir().as_deref());
             if !dirty.is_empty() {
                 if cfg.studio.save_before_build {
-                    self.assembler.save_ids(&dirty);
+                    let _ = self.assembler.save_ids(&dirty);
                 } else if let Some(run) = self.project.take_pending_build() {
                     self.assembler.ask_before_build(run, dirty);
                 }
@@ -1075,7 +1167,7 @@ impl Ui {
                 self.project.files_mut().marks = self.assembler.file_marks();
                 self.project.ui(ui, cfg, &mut self.debug.symbols, actions)
             }
-            TabId::Output => actions.extend(self.project.output_ui(ui, &mut self.debug.symbols)),
+            TabId::Output => actions.extend(self.project.output_ui(ui)),
             #[cfg(feature = "library")]
             TabId::Library => self.library.ui(ui, cfg, actions),
             #[cfg(feature = "library")]
@@ -1135,8 +1227,6 @@ impl Ui {
                 let project = &self.project;
                 let env = gfx::Env { project: dir.as_deref(), snapshot: st.debug.as_ref(), live_reads: &|f| project.live_reads(f) };
                 self.studio.ui_with(ui, actions, &env);
-                // U5.2: the clash studio's jump to a frame and live palette.
-                actions.extend(self.studio.gfx.clash.take_actions());
             }
             TabId::Export => self.studio.export_ui(ui, &mut self.assembler, actions),
             TabId::SpriteImport => self.studio.import_ui(ui, actions),
@@ -1206,6 +1296,48 @@ impl Ui {
         }
     }
 
+    pub fn ai_capture_requested(&self) -> bool {
+        #[cfg(feature = "ai")]
+        if self.designer.capture_pending() { return true; }
+        self.music.capture_pending()
+    }
+
+    pub fn ai_capture_ready(&mut self, image: Result<Vec<u8>, String>) {
+        #[cfg(feature = "ai")]
+        if self.designer.capture_pending() {
+            if self.music.capture_pending() { self.music.capture_ready(image.clone()); }
+            self.designer.capture_ready(image);
+            return;
+        }
+        self.music.capture_ready(image);
+    }
+
+    fn studio_overview(&self, layout: &LayoutCfg, input: &UiInput<'_>) -> String {
+        let project = self.project.manifest().map(|p| serde_json::json!({
+            "name": p.name, "title": p.title, "target": format!("{:?}", p.model)
+        }));
+        let workspace = layout.workspace_tab().filter(|_| layout.mode == UiMode::Studio);
+        let monitor = |left| if self.monitor_detached { "separate window" } else if left { "left" } else { "right" };
+        let visible = |dock: &crate::config::DockCfg| dock.active.filter(|_| dock.expanded);
+        serde_json::json!({
+            "application": "Ferrite Studio",
+            "workspace": match workspace { Some(TabId::Music) => "Music Studio".to_owned(), Some(TabId::Studio) => "Graphics Studio".to_owned(), _ => format!("{:?}", layout.mode) },
+            "studio_docks": if workspace.is_some() { None } else { Some([visible(&layout.left), visible(&layout.right), visible(&layout.bottom)]) },
+            "emulated_machine": input.status.model.name(), "emulator_paused": input.status.paused,
+            "emulated_frame": input.status.frame, "project": project,
+            "graphics": (layout.visible(TabId::Studio)).then(|| self.studio.ai_overview()),
+            "source_editor_file": if layout.visible(TabId::Assembler) {
+                self.assembler.path().and_then(|p| p.file_name()).and_then(|s| s.to_str())
+            } else { None },
+            "music_view": if workspace == Some(TabId::Music) { Some(self.music.view_name()) } else { None },
+            "music_monitor": (workspace == Some(TabId::Music)).then(|| monitor(layout.music_preview_left)),
+            "music_desk_preferences": (workspace == Some(TabId::Music)).then(|| serde_json::json!({
+                "keyboard": layout.music_keyboard, "signal_monitors": layout.music_signals, "co_composer": layout.music_composer,
+            })),
+            "graphics_monitor": (workspace == Some(TabId::Studio)).then(|| monitor(layout.graphics_preview_left))
+        }).to_string()
+    }
+
     pub fn draw(&mut self, root: &mut egui::Ui, cfg: &mut Config, input: &UiInput<'_>) -> Vec<Action> {
         let ctx = root.ctx().clone();
         let mut actions = Vec::new();
@@ -1223,6 +1355,10 @@ impl Ui {
         // The layout is worked on outside the settings for the frame (the
         // tabs get the rest of the settings), and put back at the end.
         let mut layout = std::mem::take(&mut cfg.ui.layout);
+        #[cfg(feature = "ai")]
+        if self.designer.open || self.designer.capture_pending() {
+            self.designer.set_studio_context(self.studio_overview(&layout, input));
+        }
         self.update(&ctx, cfg, &mut actions);
         // A build shows its output; a question from the AI designer shows
         // its tab (in the studio; play mode has the badge).
@@ -1241,11 +1377,16 @@ impl Ui {
         let approval = self.designer.waiting_for_approval();
         #[cfg(not(feature = "ai"))]
         let approval = false;
+        let previous_workspace = layout.workspace_tab().filter(|_| layout.mode == UiMode::Studio);
         self.swap_requests(&ctx, &mut layout);
         self.sync_tabs(&mut layout);
+        if layout.mode == UiMode::Studio && layout.workspace_tab().is_some_and(|w| Some(w) != previous_workspace) {
+            self.focus.set(&ctx, focus::Owner::Tool);
+        }
         self.dock.begin();
         let studio = layout.mode == UiMode::Studio;
         let swapped = self.swap_lift(&ctx, &mut layout, input);
+        self.focus.swapped |= studio && layout.workspace_tab().is_some();
 
         // The menu bar: always in the studio; in play mode (over the
         // picture) when the pointer is near the top edge, while it is over
@@ -1282,6 +1423,7 @@ impl Ui {
         }
 
         let hint = self.controls.hint(input.status, cfg, ctx.input(|i| i.time));
+        let mut workspace_tools = Vec::new();
         let mut band = None;
         let central = if studio {
             let mut click = None;
@@ -1331,39 +1473,62 @@ impl Ui {
                 Some(status::Click::Budget) => self.requests.push(Request::Focus(TabId::Budget)),
                 None => {}
             }
-            // The docks: the sides first (full height), then the bottom
-            // (under the picture only).
-            let mut dock = std::mem::take(&mut self.dock);
-            for side in [DockSide::Left, DockSide::Right, DockSide::Bottom] {
-                let mut tabs = TabCtx { ui: self, cfg, input, actions: &mut actions, side };
-                let ev = dock.show(root, window, &mut layout, side, &mut tabs);
-                for t in ev.closed {
-                    *self.tab_flag(t) = false;
-                    dock.remember(t, side);
-                    layout.remove(t);
+            if layout.music_workspace {
+                let overview = self.studio_overview(&layout, input);
+                #[cfg(feature = "ai")]
+                let designer_key = self.designer.session_key();
+                #[cfg(not(feature = "ai"))]
+                let designer_key = None;
+                let env = music::ComposerEnv { ai: &mut cfg.ai, overview: &overview, designer_key };
+                let (preview, editor, back) = self.music.workspace(root, &mut layout, &mut self.assembler, &mut actions, env, self.monitor_detached, &mut self.help.browser);
+                workspace_tools.push(editor);
+                if back { self.requests.push(Request::Close(TabId::Music)); }
+                preview
+            } else if layout.graphics_workspace {
+                let dir = self.project.dir();
+                let env = gfx::Env { project: dir.as_deref(), snapshot: input.status.debug.as_ref(),
+                    live_reads: &|f| self.project.live_reads(f) };
+                let (preview, back) = self.studio.workspace(root, &mut layout, self.monitor_detached,
+                    &mut self.assembler, &mut actions, &env, &mut workspace_tools, &mut self.help.browser);
+                if back { self.requests.push(Request::Close(TabId::Studio)); }
+                preview
+            } else {
+                // The docks: the sides first (full height), then the bottom
+                // (under the picture only).
+                let mut dock = std::mem::take(&mut self.dock);
+                for side in [DockSide::Left, DockSide::Right, DockSide::Bottom] {
+                    let mut tabs = TabCtx { ui: self, cfg, input, actions: &mut actions, side };
+                    let ev = dock.show(root, window, &mut layout, side, &mut tabs);
+                    if let Some(t) = ev.selected { self.help.browser.last_tab = Some(t); }
+                    if let Some(t) = ev.help { self.help.browser.show_task(help::tasks::for_tab(t)); }
+                    for t in ev.closed {
+                        *self.tab_flag(t) = false;
+                        dock.remember(t, side);
+                        layout.remove(t);
+                    }
                 }
+                let central = root.available_rect_before_wrap();
+                dock.finish(&ctx, &mut layout, central);
+                self.dock = dock;
+                // U1.3: the Editor in the centre, the picture in the left dock.
+                band = self.swap_frame(root, cfg, &mut layout, input, central, &mut actions);
+                // The picture folded: its strip says so and unfolds it.
+                if layout.picture_folded && layout.bottom.expanded && !layout.bottom.tabs.is_empty() {
+                    egui::Area::new(egui::Id::unique("picture-folded"))
+                        .order(egui::Order::Middle)
+                        .fixed_pos(central.min + egui::vec2(6.0, 4.0))
+                        .show(&ctx, |ui| {
+                            if ui
+                                .button(format!("{} Show the Spectrum picture", dock::FULL_HEIGHT_OFF))
+                                .on_hover_text("The bottom dock goes back to its own height")
+                                .clicked()
+                            {
+                                layout.picture_folded = false;
+                            }
+                        });
+                }
+                central
             }
-            let central = root.available_rect_before_wrap();
-            dock.finish(&ctx, &mut layout, central);
-            self.dock = dock;
-            // U1.3: the Editor in the centre, the picture in the left dock.
-            band = self.swap_frame(root, cfg, &mut layout, input, central, &mut actions);
-            // The picture folded: its strip says so and unfolds it.
-            if layout.picture_folded && layout.bottom.expanded && !layout.bottom.tabs.is_empty() {
-                egui::Area::new(egui::Id::unique("picture-folded"))
-                    .order(egui::Order::Middle)
-                    .fixed_pos(central.min + egui::vec2(6.0, 4.0))
-                    .show(&ctx, |ui| {
-                        if ui
-                            .button(format!("{} Show the Spectrum picture", dock::FULL_HEIGHT_OFF))
-                            .on_hover_text("The bottom dock goes back to its own height")
-                            .clicked()
-                        {
-                            layout.picture_folded = false;
-                        }
-                    });
-            }
-            central
         } else {
             window
         };
@@ -1374,8 +1539,9 @@ impl Ui {
         let picture = crate::video::letterbox_in(PxRect::from_points(area, ppp), input.display).to_points(ppp);
         self.picture = Some(picture);
 
-        if !studio && !self.start {
-            self.picture_menu(&ctx, cfg, &mut layout, input, central, &mut actions);
+        let paused = input.status.paused || input.status.debug_stopped;
+        if !self.start && (!studio || paused) && !self.monitor_detached && area.is_positive() {
+            self.picture_menu(&ctx, cfg, &mut layout, input, if studio { picture } else { central }, &mut actions);
         }
 
         if self.start {
@@ -1450,13 +1616,15 @@ impl Ui {
             }
         }
         self.model_preview.show(&ctx);
+        let help_rect = self.help.browser.draw(&ctx);
         if self.messages.draw_toasts(&ctx, central, &mut actions) {
             self.requests.push(Request::Focus(TabId::Messages));
         }
         self.confirm_modal(&ctx, &mut actions);
+        self.project.close_dialog(&ctx, &mut actions);
         machine::question(&ctx, &mut self.machine, &mut actions);
         if self.palette.open {
-            let entries = palette::entries(&zx::Model::ALL, self.wav);
+            let entries = palette::entries(&zx::Model::ALL, self.wav, self.project.project.is_some());
             if let Some(run) = self.palette.ui(&ctx, &entries) {
                 self.run_palette(run, cfg, &mut layout, &mut actions);
             }
@@ -1468,15 +1636,17 @@ impl Ui {
 
         // The keyboard: clicks in the docks or on the picture, Esc, focused
         // widgets; the ring around the picture while the Spectrum has it.
-        let mut docks: Vec<egui::Rect> =
-            if studio { self.dock.rects().iter().map(|(_, r)| *r).collect() } else { Vec::new() };
+        let mut docks = if !workspace_tools.is_empty() { workspace_tools }
+            else if studio { self.dock.rects().iter().map(|(_, r)| *r).collect() }
+            else { Vec::new() };
+        docks.extend(help_rect);
         let mut keys_area = central;
         self.swap_focus_areas(&mut docks, &mut keys_area);
         // The Editor's questions (closing a changed tab, saving before a
         // build), over everything.
         self.assembler.modals(&ctx, &mut cfg.studio.save_before_build);
         self.focus.editor_keys = studio && layout.visible(TabId::Assembler);
-        let modal = self.confirm.is_some()
+        let modal = (self.help.browser.open && !studio) || self.confirm.is_some() || self.project.confirming_close()
             || self.machine.question.as_ref().is_some_and(|q| q.blocking)
             || self.palette.open
             || self.assembler.modal_open();
@@ -1495,7 +1665,7 @@ impl Ui {
         // included: the app checks this before passing a click on).
         let popup = ctx.any_popup_open() || egui::Popup::is_any_open(&ctx);
         let on_bar = self.menu_rect.zip(ctx.pointer_latest_pos()).is_some_and(|(r, p)| r.contains(p));
-        self.mouse_blocked = popup || (!studio && on_bar);
+        self.mouse_blocked = popup || self.project.confirming_close() || (!studio && on_bar);
         self.busy = show_menu && (ctx.is_pointer_over_egui() || popup)
             || ctx.egui_wants_pointer_input()
             || ctx.is_pointer_over_egui()
@@ -1610,6 +1780,14 @@ impl Ui {
             }
             if item(ui, "Open project…", "") {
                 actions.push(Action::ProjectOpen);
+            }
+            if ui
+                .add_enabled(self.project.project.is_some(), egui::Button::new("Close project"))
+                .on_disabled_hover_text("No project is open")
+                .clicked()
+            {
+                actions.push(Action::ProjectClose);
+                ui.close();
             }
             // The Editor's tabs (U7.0).
             if ui
@@ -1843,7 +2021,7 @@ impl Ui {
                 )
                 .on_hover_text("The ROM's 5-byte floating point: bit-identical results, slower than f64");
             }
-            ui.menu_button("Rewind", |ui| {
+            settings_menu_button(ui, "Rewind", |ui| {
                 ui.checkbox(&mut cfg.speed.rewind, "Keep rewind history (hold F8)");
                 if !st.rewind_available && cfg.speed.rewind {
                     ui.label(RichText::new("Not available: the machine cannot save its state yet").weak());
@@ -1943,6 +2121,8 @@ impl Ui {
             for f in Filter::ALL {
                 ui.radio_value(&mut cfg.video.filter, f, f.label());
             }
+            ui.checkbox(&mut cfg.video.mono, "Black and white TV")
+                .on_hover_text("The picture as a black-and-white set showed it: brightness only, with any filter");
             display::settings_menu(ui, &mut cfg.video);
             display::look_menu(ui, &mut cfg.video);
             ui.separator();
@@ -1979,7 +2159,7 @@ impl Ui {
             ui.label(RichText::new("Statistics and the frame budget: Tools > Performance").small().weak());
         }).response));
 
-        ids.push(popup_of(&ui.menu_button("Audio", |ui| {
+        ids.push(popup_of(&settings_menu_button(ui, "Audio", |ui| {
             if let Some(desc) = input.audio {
                 ui.label(RichText::new(desc).weak());
             } else {
@@ -2005,7 +2185,7 @@ impl Ui {
             }
         }).response));
 
-        ids.push(popup_of(&ui.menu_button("Input", |ui| {
+        ids.push(popup_of(&settings_menu_button(ui, "Input", |ui| {
             ui.label(RichText::new("Keyboard").strong());
             ui.radio_value(&mut cfg.input.keyboard_mode, KeyboardMode::Symbolic, "Symbolic (type characters)");
             ui.radio_value(&mut cfg.input.keyboard_mode, KeyboardMode::Positional, "Positional (Spectrum layout)");
@@ -2101,7 +2281,7 @@ impl Ui {
             #[cfg(feature = "ai")]
             if ui
                 .button("AI designer")
-                .on_hover_text("Claude builds and changes the game project with you (uses your Anthropic API key)")
+                .on_hover_text("Work on this project with the Claude API, Claude Code CLI or Codex CLI")
                 .clicked()
             {
                 self.open_tab(TabId::Designer);
@@ -2238,6 +2418,14 @@ impl Ui {
             if item(ui, "Keyboard shortcuts", "") {
                 self.open_tab(TabId::Keys);
             }
+            let topic = self.help_topic(layout);
+            if ui.button("Help for this view").on_hover_text(topic.title).clicked() {
+                self.help.browser.show_task(topic);
+                ui.close();
+            }
+            if item(ui, "Search Studio help", "") { self.help.browser.search(topic); }
+            if item(ui, "Hints and tips", "") { self.help.browser.show_tips(topic); }
+            ui.separator();
             if item(ui, "This game's controls", &keys::hint(Key::Controls)) {
                 self.open_tab(TabId::Controls);
             }
@@ -2414,6 +2602,25 @@ impl Ui {
             .open_memory(None)
             .show(|ui| {
                 ui.set_min_width(160.0);
+                if (input.status.paused || input.status.debug_stopped)
+                    && let Some(r) = self.picture.filter(|r| r.contains(at) && r.is_positive())
+                    && let Some((x, y)) = crate::video::paper_pixel((at.x - r.left()) / r.width(), (at.y - r.top()) / r.height(), input.display)
+                {
+                    ui.label(format!("Spectrum pixel ({x}, {y})"));
+                    let offset = zx_unit::call::bitmap_offset(usize::from(x / 8), usize::from(y)) as u16;
+                    let attr = 6144 + (y / 8) * 32 + x / 8;
+                    let recording = input.status.travel.as_ref().is_some_and(|t| t.on && t.history.recording);
+                    for (label, off) in [("Who drew this pixel?", offset), ("Who coloured this cell?", attr)] {
+                        if ui.add_enabled(recording, egui::Button::new(label))
+                            .on_hover_text("Find the last recorded write to this byte in the displayed screen bank")
+                            .on_disabled_hover_text("Turn on Rewind and run the game to record some history first").clicked()
+                        {
+                            actions.push(Action::Travel(travel::TravelAct::Cmd(crate::emu::TravelCmd::ScreenWriter(off))));
+                            ui.close();
+                        }
+                    }
+                    ui.separator();
+                }
                 self.menus(ui, cfg, layout, input, actions, false)
             });
         if shown.is_none() {
@@ -2427,7 +2634,7 @@ impl Ui {
             self.requests.push(Request::Mode(UiMode::Play));
             ui.close();
         }
-        if ui.add(egui::Button::new("Studio mode (docks)").selected(studio).shortcut_text(keys::hint(Key::ToggleMode))).clicked() {
+        if ui.add(egui::Button::new("Studio mode (docks)").selected(studio && layout.workspace_tab().is_none()).shortcut_text(keys::hint(Key::ToggleMode))).clicked() {
             self.requests.push(Request::Mode(UiMode::Studio));
             ui.close();
         }
@@ -2475,7 +2682,7 @@ impl Ui {
                     continue;
                 }
                 // (Swapped, the Editor is out of its dock for the frame.)
-                let open = layout.side_of(t).is_some() || (t == TabId::Assembler && self.swap.editor.is_some());
+                let open = layout.workspace_tab() == Some(t) || layout.side_of(t).is_some() || (t == TabId::Assembler && self.swap.editor.is_some());
                 let label = format!("{}  {}", t.info().icon, t.info().title);
                 if ui.add(egui::Button::new(label).selected(open)).clicked() {
                     if open {
@@ -2633,6 +2840,17 @@ pub fn open_windows(ui: &mut Ui, list: &[String]) {
                 m.playing = false;
                 m.go_to(s[10..].parse().unwrap_or(0));
                 m.rig.go_to(s[10..].parse().unwrap_or(0));
+            }
+            s if s.starts_with("aseprite:") || s.starts_with("tiled:") => {
+                let (kind, file) = s.split_once(':').unwrap();
+                let target = if kind == "aseprite" {studio::OpenTarget::Aseprite} else {studio::OpenTarget::Tiled};
+                let path = std::path::Path::new(file);
+                ui.studio.show_animation();
+                match std::fs::read(path) {
+                    Ok(bytes) => ui.studio.gfx.import_external(target, path, &bytes),
+                    Err(e) => ui.note(messages::Note::failed("open", path, e)),
+                }
+                ui.open_tab(TabId::Studio);
             }
             s if s.starts_with("anim:") => {
                 ui.studio.open_asset(std::path::Path::new(&s[5..]));
@@ -2808,6 +3026,28 @@ const MENU_EDGE: f32 = 36.0;
 const MENU_GRACE: f64 = 0.5;
 
 /// The popup of a menu button.
+/// `ui.menu_button` for a menu that is a settings panel (sliders, drop-downs,
+/// sections that open and close) rather than a list of commands: a click
+/// inside does not close it, only a click outside does. Without this, egui
+/// closes the whole menu on any click inside, so opening a section such as
+/// "Beam and light" closed Video > Picture settings and the user had to open
+/// it again to see the section (found by the user, 2026-12-08). Commands in
+/// such a menu close it themselves with `ui.close()`.
+pub(crate) fn settings_menu_button<'a, R>(
+    ui: &mut egui::Ui,
+    atoms: impl egui::IntoAtoms<'a>,
+    add_contents: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<Option<R>> {
+    use egui::containers::menu;
+    let keep_open = menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    let (response, inner) = if menu::is_in_menu(ui) {
+        menu::SubMenuButton::new(atoms).config(keep_open).ui(ui, add_contents)
+    } else {
+        menu::MenuButton::new(atoms).config(keep_open).ui(ui, add_contents)
+    };
+    egui::InnerResponse::new(inner.map(|i| i.inner), response)
+}
+
 fn popup_of(r: &egui::Response) -> egui::Id {
     egui::Popup::default_response_id(r)
 }
@@ -2828,6 +3068,27 @@ fn item(ui: &mut egui::Ui, text: &str, shortcut: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn layout_retry_delivers_each_action_once() {
+        let ctx = egui::Context::default();
+        let mut passes = 0;
+        let (mut output, actions) = super::run_frame_with_actions(&ctx, Default::default(), |root| {
+            passes += 1;
+            if passes == 1 {
+                root.ctx().request_discard("opening the build output");
+                vec![super::Action::Open, super::Action::TogglePause, super::Action::TogglePause]
+            } else {
+                vec![super::Action::TogglePause, super::Action::TogglePause, super::Action::Screenshot]
+            }
+        });
+        output.textures_delta.clear();
+        assert_eq!(passes, 2);
+        assert_eq!(
+            actions,
+            [super::Action::Open, super::Action::TogglePause, super::Action::TogglePause, super::Action::Screenshot]
+        );
+    }
+
     use super::*;
     use crate::video::{self, PxRect};
 
@@ -2867,8 +3128,7 @@ mod tests {
             refresh_hz: None,
             display: &display,
         };
-        let mut actions = Vec::new();
-        let mut out = ctx.run_ui(raw, |root| actions = ui.draw(root, cfg, &input));
+        let (mut out, actions) = super::run_frame_with_actions(ctx, raw, |root| ui.draw(root, cfg, &input));
         out.textures_delta.clear();
         actions
     }

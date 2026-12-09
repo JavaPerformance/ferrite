@@ -1,0 +1,17 @@
+[[test]]
+name = "Bottom bed transmits the middle wavelength"
+function = "transmitted"
+args = [1, 7, 2]
+expect = { result = 1 }
+
+[[test]]
+name = "Rotating the sun wraps the roof colour"
+function = "transmitted"
+args = [2, 0, 1]
+expect = { result = 0 }
+
+[[test]]
+name = "The row offset contributes to the spectrum"
+function = "transmitted"
+args = [0, 2, 2]
+expect = { result = 1 }

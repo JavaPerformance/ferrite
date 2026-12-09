@@ -13,9 +13,8 @@
 //! `sprite_scan` also finds a sprite shown split, part old and part new,
 //! which `tear_scan` passes (each byte read is old or new).
 //!
-//! The tests here measure; `kit_demos_never_tear_on_the_48k` is the
-//! regression test of the fix and is ignored until the Kit has one (the
-//! demos tear on the 48K today: see the doc). `cells_on_the_48k` checks
+//! The shipping demos have a smaller 48K workload. A full six-sprite
+//! scene remains the positive control for tearing. `cells_on_the_48k` checks
 //! the opt-in `SPR_CELLS` (no split, no tear; it still overruns).
 
 use std::collections::HashMap;
@@ -155,27 +154,51 @@ fn demos() -> [(&'static str, fn() -> Project, &'static str, &'static str); 3] {
 
 const FRAMES: usize = 1500;
 
-/// The regression test of a fix: each Kit demo on the 48K, 1,500 frames
-/// (after 50 to settle), no torn frame. Ignored until the Kit has the fix
-/// (docs/kit2/BEAMRACE-48K.md).
+/// Force the original six-sprite playfield on the 48K for the positive
+/// controls and the separate cell-renderer stress test.
+fn full_scene(mut p: Project) -> Project {
+    let file = p.manifest().unwrap().source;
+    let src = String::from_utf8(p.read(&file).unwrap()).unwrap();
+    let (count, floor) = match file.as_str() {
+        "main.asm" => ("NBALLS48    equ 2", "TOP48       equ 40"),
+        "main.c" => ("#define NBALLS48 2", "#define TOP48 40"),
+        "main.bas" => ("CONST NBALLS48 AS UByte = 2", "CONST TOP48 AS UByte = 40"),
+        _ => panic!("unexpected demo source {file}"),
+    };
+    assert!(src.contains(count) && src.contains(floor));
+    let src = src.replace(count, &count.replace(" 2", " 5")).replace(floor, &floor.replace(" 40", " 16"));
+    p.generated.insert(file, src.into_bytes());
+    p
+}
+
+/// Measure the normal, unmodified tape on both supported machines.
 #[test]
-#[ignore]
-fn kit_demos_never_tear_on_the_48k() {
-    let mut bad = Vec::new();
-    for (name, p, tap, entry) in demos() {
-        let out = build(p());
-        let mut m = boot(Model::Spectrum48k, &out, tap, entry);
-        for _ in 0..50 {
-            m.run_frame();
+fn shipping_demo_sprite_budget() {
+    for (name, project, tape, entry) in demos() {
+        let out = build(project());
+        for (model, expected) in [(Model::Spectrum48k, 3), (Model::Spectrum128k, 6)] {
+            let mut m = boot(model, &out, tape, entry);
+            for _ in 0..100 {
+                m.run_frame();
+            }
+            let tab = sym(&out, "SPR_TAB");
+            let visible = (0..8).filter(|slot| m.peek(tab + 32 * slot) & 1 != 0).count();
+            assert_eq!(visible, expected, "{name} {model:?}: visible sprites");
+            let ship = tab + 5 * 32 + 1;
+            let x = m.peek(ship);
+            m.key(zx::Key::P, true);
+            for _ in 0..10 {
+                m.run_frame();
+            }
+            assert!(m.peek(ship) > x, "{name} {model:?}: ship should move right");
         }
-        let r = tear_scan(&mut m, FRAMES);
-        let s = show(name, &out, &r);
-        eprintln!("{s}");
-        if r.torn_frames > 0 {
-            bad.push(s);
+        for steer in [false, true] {
+            let r = scan_demo(&out, tape, entry, 0, steer);
+            eprintln!("{name}, shipping 48K, steered={steer}: {r}");
+            assert!(r.groups > 1000, "{r}");
+            assert_eq!((r.split_groups, r.torn_bytes, r.overruns, r.missed), (0, 0, 0, 0), "{name}: {r}");
         }
     }
-    assert!(bad.is_empty(), "torn frames on the 48K:\n{}", bad.join("\n"));
 }
 
 /// The detector finds what the user saw: the asm demo on the 48K tears
@@ -183,14 +206,14 @@ fn kit_demos_never_tear_on_the_48k() {
 /// same demo with SPR_INTERLEAVE is measured next to it.
 #[test]
 fn the_detector_sees_the_demo_tear() {
-    let out = build(demo::project());
+    let out = build(full_scene(demo::project()));
     let mut m = boot(Model::Spectrum48k, &out, "kitdemo.tap", "main");
     for _ in 0..50 {
         m.run_frame();
     }
     let r0 = tear_scan(&mut m, FRAMES);
-    eprintln!("{}", show("kit demo (asm), as built", &out, &r0));
-    let mut p = demo::project();
+    eprintln!("{}", show("kit demo (asm), six-sprite control", &out, &r0));
+    let mut p = full_scene(demo::project());
     let mut main = b"SPR_INTERLEAVE equ 1\n".to_vec();
     main.extend_from_slice(&p.read("main.asm").unwrap());
     p.generated.insert("main.asm".into(), main);
@@ -201,7 +224,7 @@ fn the_detector_sees_the_demo_tear() {
     }
     let r1 = tear_scan(&mut m, FRAMES);
     eprintln!("{}", show("kit demo (asm), SPR_INTERLEAVE", &out, &r1));
-    assert!(r0.torn_frames > 100, "the demo should tear on the 48K today");
+    assert!(r0.torn_frames > 100, "the full-load positive control should tear");
     assert!(r0.changed > 10_000, "the sprites should move");
 }
 
@@ -211,7 +234,7 @@ fn the_detector_sees_the_demo_tear() {
 /// top line in between (then it shows erased or half drawn).
 #[test]
 fn demo_sprite_timeline_on_the_48k() {
-    let out = build(demo::project());
+    let out = build(full_scene(demo::project()));
     let mut m = boot(Model::Spectrum48k, &out, "kitdemo.tap", "main");
     for _ in 0..50 {
         m.run_frame();
@@ -614,21 +637,18 @@ fn scan_demo(out: &zx_pack::BuildOutput, tap: &str, entry: &str, lag: usize, ste
     sprite_scan(&mut m, out, FRAMES, lag, steer)
 }
 
-/// Step 1's baselines: today's Kit (erase all, then draw all, on the shown
-/// screen) for the three demos, idle and steered. Measures; the groups
-/// split and tear today.
+/// The original six-sprite workload, served by the current Kit and compilers,
+/// must still expose both split groups and torn bytes in the detector.
 #[test]
-fn sprite_scan_baselines_today() {
-    let mut lines = Vec::new();
+fn six_sprite_positive_control_tears() {
     for (name, p, tap, entry) in demos() {
-        let out = build(p());
+        let out = build(full_scene(p()));
         for steer in [false, true] {
             let r = scan_demo(&out, tap, entry, 0, steer);
-            let s = format!("{name}, today, {}: {r}", if steer { "steered" } else { "idle" });
+            let s = format!("{name}, six-sprite control, {}: {r}", if steer { "steered" } else { "idle" });
             eprintln!("{s}");
-            assert!(r.torn_bytes > 10_000 && r.groups > 1000, "{s}");
+            assert!(r.split_groups > 0 && r.torn_bytes > 10_000 && r.groups > 1000, "{s}");
             assert_eq!(r.overruns, 0, "{s}");
-            lines.push(s);
         }
     }
 }
@@ -663,7 +683,7 @@ fn cells_demos() -> Vec<(&'static str, zx_pack::BuildOutput, &'static str, &'sta
     demos()
         .into_iter()
         .map(|(name, p, tap, entry)| {
-            let out = build_with(p(), &[("SPR_CELLS", "1")], &[]);
+            let out = build_with(full_scene(p()), &[("SPR_CELLS", "1")], &[]);
             // its memory: the shadow $C000-$DAFF and SPR_CMEM ($E000) must be free
             let end = out.symbols.iter().find(|(s, _)| s == "mirror_end").map(|x| x.1).unwrap();
             assert!(end <= 0xE000, "{name}: the mirror ends at {end:#06X}");

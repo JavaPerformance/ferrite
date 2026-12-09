@@ -111,7 +111,7 @@ fn contents(ui: &mut egui::Ui, cfg: &Config, actions: &mut Vec<Action>, out: &mu
             actions.push(Action::ProjectOpen);
         }
         #[cfg(feature = "ai")]
-        if big(ui, "✨  AI designer", "Claude builds the game with you (your API key)").clicked() {
+        if big(ui, "✨  AI designer", "Build a game with Claude or Codex using your API key or CLI login").clicked() {
             out.focus = Some(TabId::Designer);
         }
         ui.horizontal(|ui| {

@@ -143,6 +143,8 @@ pub struct Machine {
     tape_start: Option<TapeStart>,
     /// The inserted tape's file name (for `Tape128Mode::Auto`).
     tape_name: String,
+    /// This recording needs the ROM to sample the tape signal.
+    tape_real_signal: bool,
     /// Runs the CPU in turbo mode (`bus.turbo > 1`).
     engine: Box<dyn z80::fast::Engine + Send>,
     /// Stop points currently given to the engine, and as a bitmap.
@@ -163,6 +165,31 @@ pub struct Machine {
     last_usage: Option<crate::FrameUsage>,
     /// Performance recording (`set_perf`).
     perf: Option<Box<crate::perf::PerfState>>,
+}
+
+/// These specific recordings reached play through the real signal in the
+/// compatibility sweep. Match the unwrapped file bytes so other editions
+/// and unrelated tapes with the same name still use the fast ROM trap.
+/// The edge accelerator and host fast-forward remain available.
+fn tape_requires_real_signal(data: &[u8]) -> bool {
+    const RECORDINGS: &[(usize, u64)] = &[
+        (1733, 0x923a573f657d3930), // Master Mind
+        (3645, 0xccfc99fcc19be38d), // Anagrams
+        (4190, 0x373d90adc466ab74), // Alien Blaster
+        (5856, 0xebbcaf1bb043011a), // Gardener of Doom
+        (6096, 0x24684a8d500f5416), // Galaxis
+        (18174, 0x620df1854cca804d), // Warren, The
+        (20351, 0xf475a3add42e3b62), // Xen
+        (21966, 0x47ddd1940b97fcae), // Admiral Graf Spee
+        (34225, 0x097e078b446a58a2), // Pitfall ZX
+        (35293, 0x814a7cd8fe7ea8f7), // Hajoverseny
+        (39924, 0xb7eb836320113666), // Thompson Twins Adventure, The
+    ];
+    if !RECORDINGS.iter().any(|(size, _)| *size == data.len()) {
+        return false;
+    }
+    let hash = data.iter().fold(0xcbf29ce484222325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
+    RECORDINGS.contains(&(data.len(), hash))
 }
 
 impl Machine {
@@ -190,6 +217,7 @@ impl Machine {
             slt: None,
             tape_start: None,
             tape_name: String::new(),
+            tape_real_signal: false,
             tones: VecDeque::new(),
             tone_phase: 0.0,
             tone_level: false,
@@ -1302,7 +1330,7 @@ impl Machine {
             self.save_trap();
             return true;
         }
-        let fast = self.options.tape_fast_load;
+        let fast = self.options.tape_fast_load && !self.tape_real_signal;
         let auto = self.options.tape_auto_play;
         if auto && self.loader.auto_stopped_at.is_some() {
             // Back to loading soon after auto-play stopped the tape: the
@@ -1824,12 +1852,14 @@ impl Machine {
                 // At the BASIC prompt / menu (CPU in ROM): reset and load.
                 let idle = self.tape_would_start();
                 self.insert_tape(tape);
+                self.tape_real_signal = tape_requires_real_signal(data);
                 self.tape_name = name.to_string();
+                let signal = if self.tape_real_signal { " (real-signal loading)" } else { "" };
                 let tape_start = if idle { self.start_tape(self.options.tape_128_mode) } else { None };
                 Ok(LoadInfo {
                     kind: LoadKind::Tape,
                     model_changed: None,
-                    message: Some(format!("{name}: {blocks} blocks{}{notes}", if idle { ", loading" } else { "" })),
+                    message: Some(format!("{name}: {blocks} blocks{}{signal}{notes}", if idle { ", loading" } else { "" })),
                     tape_start,
                 })
             }
@@ -1872,6 +1902,7 @@ impl Machine {
     fn insert_tape(&mut self, tape: Tape) {
         self.tape_start = None;
         self.tape_name.clear();
+        self.tape_real_signal = false;
         let model = self.bus.model;
         let mut p = TapePlayer::new(tape, model.cpu_hz());
         p.set_48k_mode(model.is_48k_class());
@@ -2033,6 +2064,7 @@ impl Machine {
         self.bus.tape = None;
         self.tape_start = None;
         self.tape_name.clear();
+        self.tape_real_signal = false;
     }
 
     pub(crate) fn tape_player_mut(&mut self) -> Option<&mut TapePlayer> {
@@ -2483,6 +2515,19 @@ impl Machine {
         b.advance(now);
         let d = b.eject(drive & 3)?;
         d.modified().then(|| d.to_trd())
+    }
+
+    /// Mounted track data and its TR-DOS catalogue, without converting or replacing the disk.
+    pub fn beta_mounted_disk(&self, drive: usize) -> Option<&zx_beta::Disk> {
+        self.bus.beta.as_ref()?.disk(drive)
+    }
+
+    /// Synchronize the running controller to the current time before a host save or acknowledgement.
+    pub fn beta_mounted_disk_mut(&mut self, drive: usize) -> Option<&mut zx_beta::Disk> {
+        let now = self.fdc_now();
+        let beta = self.bus.beta.as_mut()?;
+        beta.advance(now);
+        beta.disk_mut(drive)
     }
 
     /// The disk in a drive as a TRD image, and whether it changed.

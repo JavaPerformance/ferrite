@@ -773,9 +773,15 @@ fn info(m: &zx_pack::Manifest, files: &[File], picture: Option<Picture>, date: &
         files: files.to_vec(),
         loading: loading(files, divmmc),
         date: date.to_string(),
-        model_id: match m.model {
-            Target::Spectrum48k => "48k",
-            Target::Spectrum128k => "128k",
+        // The machine the web page plays it on: the manifest's `best` when
+        // it names one the emulator has (Glimmerwood: built for the 48K,
+        // best on the 128K), else the build target.
+        model_id: match m.best.map(|b| b.id()).filter(|&id| zx::Model::from_id(id).is_some()) {
+            Some(id) => id,
+            None => match m.model {
+                Target::Spectrum48k => "48k",
+                Target::Spectrum128k => "128k",
+            },
         },
     }
 }

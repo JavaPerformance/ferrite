@@ -159,6 +159,9 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
     {
         log::error!("{e}");
     }
+    if project.is_some() && cli.open_window.last().is_some_and(|w| w == "music" || w.starts_with("music:") || w == "music-play") {
+        ui.open_tab(crate::config::TabId::Music);
+    }
     if demo {
         ui.controls.game = crate::demo::game();
         ui.controls.game_started(true);
@@ -255,7 +258,8 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
     }
     // S8: the crash detector beside the history, as the emulation thread's.
     let mut crash = crate::crash::CrashWatch::new();
-    let crash_debug = ui.project.debug_info().map(|d| std::sync::Arc::new(d.clone()));
+    let mut crash_debug = ui.project.debug_info().map(|d| std::sync::Arc::new(d.clone()));
+    crash.set_build(ui.project.build_facts(crash_debug.clone()));
     for i in 0..frames {
         frames_run = i + 1;
         // The script is done: one more frame shows its last step's effect.
@@ -432,10 +436,7 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
             let mode = video::motion::effective(mv.mode, mv.warned);
             let why = video::motion::decide(mode, None, false, false);
             video::motion::set_status(video::motion::status_line(mode, why, None, &Default::default()));
-            let mut actions = Vec::new();
-            let mut full = egui_ctx.run_ui(raw, |root| {
-                actions = ui.draw(root, &mut ui_cfg, &input);
-            });
+            let (mut full, actions) = crate::ui::run_frame_with_actions(&egui_ctx, raw, |root| ui.draw(root, &mut ui_cfg, &input));
             if let Some(r) = script.as_mut() {
                 for a in &actions {
                     r.note_action(format!("{a:?}"));
@@ -445,6 +446,9 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
             // The few actions a script needs here: a built tape to run,
             // the graphics studio.
             for a in actions {
+                if script.as_mut().is_some_and(|r| r.apply_dialog(&a, &mut ui, &mut ui_cfg)) {
+                    continue;
+                }
                 if let Some(t) = travel.as_mut() {
                     t.action(&mut m, &a);
                     // S7: the Study panel's mark and its session (saved as
@@ -524,6 +528,19 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
                             log::error!("{e}");
                         }
                     }
+                    crate::ui::Action::ProjectClose => {
+                        ui.close_project(&mut ui_cfg, None);
+                    }
+                    crate::ui::Action::ProjectCloseAnswer(answer) => {
+                        ui.close_project(&mut ui_cfg, Some(answer));
+                    }
+                    crate::ui::Action::Source(crate::emu::SourceCmd::SetDebugInfo(info)) => {
+                        if let Some(s) = source.as_mut() {
+                            s.set_debug_info(info.clone());
+                        }
+                        crash_debug = info;
+                    }
+                    crate::ui::Action::Source(crate::emu::SourceCmd::SetBuild(facts)) => crash.set_build(facts),
                     crate::ui::Action::ShowTab(t) => ui.open_tab(t),
                     // S5: a finding's replay, held at its moment.
                     crate::ui::Action::OpenReplayAt { path, frame } => {
@@ -568,17 +585,21 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
                 (m.framebuffer(), w as u32, h as u32)
             }
         };
+        let ai_capture = ui.ai_capture_requested();
         let out = r.render(FrameInput {
             framebuffer: &mut |sink: &mut dyn FnMut(&[u32], u32, u32)| sink(fb, fw, fh),
             display: &display,
             area,
             egui: test_ui.then_some((prims.as_slice(), egui_ctx.pixels_per_point())),
-            readback: last || shot.is_some(),
+            readback: last || shot.is_some() || ai_capture,
             meta: video::FrameMeta { seq: Some(i), discontinuity: i == 0, time: Some(i as f64 * 0.02), ..Default::default() },
         });
         render_time += t.elapsed();
         match out {
             Ok(Outcome::Presented(rb)) => {
+                if ai_capture {
+                    ui.ai_capture_ready(screenshot::studio_png(rb.as_ref()));
+                }
                 if let (Some(s), Some(rb)) = (&shot, &rb) {
                     let mut path = cli.script_out.clone().unwrap_or_default().join(&s.name);
                     if path.extension().is_none() {
@@ -595,8 +616,15 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
                     readback = rb;
                 }
             }
-            Ok(Outcome::Skipped) => {}
+            Ok(Outcome::Skipped) => {
+                if ai_capture {
+                    ui.ai_capture_ready(Err("The Studio frame was skipped.".into()));
+                }
+            }
             Err(e) => {
+                if ai_capture {
+                    ui.ai_capture_ready(Err(format!("Could not capture the Studio window: {e}")));
+                }
                 log::error!("render: {e}");
                 return ExitCode::FAILURE;
             }
@@ -652,8 +680,9 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
         ),
         None => String::new(),
     };
-    let script_info = match &script {
+    let script_info = match &mut script {
         Some(r) => {
+            r.finish_dialogs();
             for f in &r.failures {
                 println!("script: {f}");
             }

@@ -168,7 +168,7 @@ impl Ui {
                 self.swap_in(ctx, layout);
             }
         }
-        if !Self::swapped(layout) {
+        if !Self::swapped(layout) || layout.workspace_tab().is_some() {
             return;
         }
         let mut out = Vec::new();
@@ -204,7 +204,7 @@ impl Ui {
         if Self::swapped(layout) && layout.side_of(TabId::Assembler).is_none() {
             self.swap_out(ctx, layout);
         }
-        let on = layout.mode == UiMode::Studio && !input.fullscreen;
+        let on = layout.mode == UiMode::Studio && !input.fullscreen && layout.workspace_tab().is_none();
         if let Some(s) = &mut layout.swap {
             s.suspended = !on;
         }
@@ -448,6 +448,7 @@ impl Ui {
     /// A popup or a question has the keys.
     fn focus_busy(&self, ctx: &egui::Context) -> bool {
         ctx.any_popup_open() || egui::Popup::is_any_open(ctx) || self.palette.open || self.assembler.modal_open()
+            || self.project.confirming_close()
     }
 }
 

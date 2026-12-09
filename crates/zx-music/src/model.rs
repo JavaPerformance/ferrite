@@ -17,6 +17,7 @@ pub const MAX_ORNAMENT_LEN: usize = 255;
 pub const MAX_POSITIONS: usize = 255;
 
 /// A whole module.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Song {
     /// Up to 32 characters each.
@@ -43,9 +44,11 @@ pub struct Song {
     /// list are kept in the module too.
     pub patterns: Vec<Pattern>,
     /// Samples 1-31 (`samples[0]` is unused and must be `None`).
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Vec::is_empty"))]
     pub samples: Vec<Option<Sample>>,
     /// Ornaments 0-15. `None` for ornament 0 means the standard empty one
     /// (one offset of 0); a note uses ornament 0 until told otherwise.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "Vec::is_empty"))]
     pub ornaments: Vec<Option<Ornament>>,
 }
 
@@ -80,6 +83,7 @@ impl Default for Song {
 }
 
 /// Rows of three channels. All channels have the same length.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Pattern {
     pub rows: Vec<Row>,
@@ -92,6 +96,7 @@ impl Pattern {
 }
 
 /// One row: the three channels plus the two things the AY has only once.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Row {
     /// Envelope period (R11/R12) for the channels that set an envelope
@@ -105,6 +110,7 @@ pub struct Row {
 
 /// One channel of one row. Every field is optional: what is not given
 /// keeps its previous value.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct Cell {
     pub note: Note,
@@ -131,6 +137,7 @@ impl Cell {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Note {
     /// No note: the channel goes on as it was.
@@ -157,6 +164,7 @@ pub fn note_name(note: u8) -> String {
 
 pub(crate) const NOTE_NAMES: [&str; 12] = ["C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"];
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EnvelopeCmd {
     /// The hardware envelope off for this channel (samples can no longer
@@ -173,6 +181,7 @@ pub enum EnvelopeCmd {
 }
 
 /// The effect column (one per channel and row).
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
     /// Slide the tone period by `step` every `delay` frames (positive step
@@ -197,6 +206,7 @@ pub enum Effect {
 }
 
 /// An instrument: one tick per frame, looping from `loop_start` to the end.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sample {
     pub loop_start: u8,
@@ -211,6 +221,7 @@ impl Sample {
 }
 
 /// One frame of a sample.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SampleTick {
     /// Added to the note's tone period.
@@ -308,6 +319,7 @@ impl SampleTick {
     }
 }
 
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum VolumeSlide {
     #[default]
@@ -319,6 +331,7 @@ pub enum VolumeSlide {
 }
 
 /// Per-frame note offsets (arpeggios), looping from `loop_start`.
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ornament {
     pub loop_start: u8,

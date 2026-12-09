@@ -15,6 +15,21 @@ use crate::ui::travel::TravelAct;
 impl App {
     pub(super) fn travel_action(&mut self, window: &Window, a: TravelAct) {
         match a {
+            TravelAct::OpenWriterSource(file, line) => {
+                if let Some(dir) = self.ui.project.dir() {
+                    match self.ui.assembler.open_at(&dir.join(file), line) {
+                        Ok(_) => self.ui.open_tab(TabId::Assembler),
+                        Err(e) => self.ui.toast(crate::emu::Level::Warning, e),
+                    }
+                } else {
+                    self.ui.toast(crate::emu::Level::Warning, "Open the matching project to see this source file");
+                }
+            }
+            TravelAct::Cmd(TravelCmd::ScreenWriter(offset)) => {
+                self.ui.travel.ask(0x4000 + offset);
+                self.ui.open_tab(TabId::History);
+                self.emu.send(Command::Travel(TravelCmd::ScreenWriter(offset)));
+            }
             TravelAct::Cmd(c) => self.emu.send(Command::Travel(c)),
             TravelAct::SaveReplay => {
                 let stem = self.replay_stem();

@@ -180,34 +180,7 @@ game_input:
         ld (in_new),a
         ret
 
-; pause: everything holds (the music hushes, the border goes blue) until
-; H is pressed again.
-pause:
-        call .release
-        ld a,(mus_on)
-        push af
-        xor a
-        ld (mus_on),a
-        ld a,1
-        out ($FE),a
-.wait:  call frame_sync
-        ld a,$BF
-        in a,($FE)
-        and $10
-        jr nz,.wait
-        call .release
-        pop af
-        ld (mus_on),a
-        xor a
-        out ($FE),a
-        ret
-.release:
-        call frame_sync
-        ld a,$BF
-        in a,($FE)
-        and $10
-        jr z,.release
-        ret
+; pause: in rare.asm (contended RAM: it only waits).
 
 ; ---------------------------------------------------------------------
 ; level_start: build level g_level and play its intro.

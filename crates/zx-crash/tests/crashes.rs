@@ -223,3 +223,148 @@ fn a_jump_to_zero_is_a_reset_on_the_48k_and_the_128k() {
         assert_eq!(rep.culprit.as_ref().map(|c| c.line), Some(6), "{model:?}: {}", rep.summary);
     }
 }
+
+/// BASIC enters machine code through the ROM's `USR` routine: PUSH BC at
+/// $34BA, RET at $34BB. Code entered so (a tape's boot code, not the
+/// build's) that then jumps into the screen is a crash, and the walk-back
+/// names that jump, never the ROM's RET as "a stack imbalance" (the false
+/// "Why did it crash?" on a tape's start, docs/studio/S8.md "Known bug").
+#[test]
+fn the_rom_usr_entry_is_never_a_stack_imbalance() {
+    let b = asm_build("imbalance.asm", IMBALANCE_ASM);
+    let map = CodeMap::from_debug(&b.debug);
+    let mut m = Machine::new(Model::Spectrum48k);
+    m.set_options(zx::Options { tape_sound: false, ..Default::default() });
+    for _ in 0..150 {
+        m.run_frame();
+    }
+    // A boot stub at $F000, outside the build: wait about 25 frames
+    // (LD HL,0 · DEC HL · LD A,H · OR L · JR NZ), then JP $4800.
+    let stub = [0x21, 0x00, 0x00, 0x2B, 0x7C, 0xB5, 0x20, 0xFB, 0xC3, 0x00, 0x48];
+    for (i, x) in stub.iter().enumerate() {
+        m.poke(0xF000 + i as u16, *x);
+    }
+    // JR $ in the screen: where it stays.
+    m.poke(0x4800, 0x18);
+    m.poke(0x4801, 0xFE);
+    assert!(zx_crash::is_usr_ret(&m, zx_crash::USR_RET), "the 48K ROM's USR routine");
+    // RANDOMIZE USR 61440 at its last two instructions: BC = the address.
+    let ret = m.cpu().pc;
+    let s = m.cpu().sp.wrapping_sub(2);
+    m.poke(s, ret as u8);
+    m.poke(s.wrapping_add(1), (ret >> 8) as u8);
+    let c = m.cpu_mut();
+    c.sp = s;
+    c.bc = 0xF000;
+    c.pc = 0x34BA;
+    c.halted = false;
+    let mut h = History::new(Settings::default());
+    h.begin(&m, Origin::load("usr", None));
+    let mut det = Detector::new(Model::Spectrum48k);
+    let frame = |h: &mut History, m: &mut Machine| {
+        h.before_frame(m);
+        while m.run_frame().breakpoint {}
+        h.after_run(m);
+    };
+    // Seen in the stub itself (the detector does not know who entered
+    // it): the walk-back finds no bad jump, and never blames the ROM.
+    frame(&mut h, &mut m);
+    let sign = det.check(&m, &map).expect("the stub is not the build's code").kind;
+    let rep = walk_back(&mut h, &mut m, &map, Some(&b.debug), sign, &|_| None).expect("walk-back");
+    assert_ne!(rep.cause, CauseKind::StackImbalance, "{}", rep.summary);
+    assert!(rep.transfer.as_ref().is_none_or(|t| t.pc != zx_crash::USR_RET), "{}", rep.summary);
+    let end = h.end();
+    h.seek(&mut m, end).unwrap();
+    h.take_over(&m);
+    // Then its jump into the screen: that jump is named.
+    det.rearm();
+    let mut sign = None;
+    for _ in 0..200 {
+        frame(&mut h, &mut m);
+        if (0xF000..0xF00B).contains(&m.cpu().pc) {
+            continue;
+        }
+        if let Some(s) = det.check(&m, &map) {
+            sign = Some(s.kind);
+            break;
+        }
+    }
+    let mut audio = Vec::new();
+    m.take_audio(&mut audio);
+    let sign = sign.expect("the jump into the screen is noticed");
+    let rep = walk_back(&mut h, &mut m, &map, Some(&b.debug), sign, &|_| None).expect("walk-back");
+    let t = rep.transfer.as_ref().unwrap_or_else(|| panic!("{sign:?}: no transfer: {}", rep.markdown()));
+    assert_ne!(rep.cause, CauseKind::StackImbalance, "{}", rep.summary);
+    assert_ne!(t.pc, zx_crash::USR_RET, "{}", rep.summary);
+    assert_eq!((t.pc, t.target), (0xF008, 0x4800), "{}", rep.summary);
+}
+
+/// Code the line table leaves out is still code: a `rept` block's copies
+/// (the assembler lists one), and what a program writes into RAM as it
+/// runs (the Game Kit's IM 2 vector `JP kit_isr`, its hooks' RET).
+#[test]
+fn rept_blocks_and_ram_hooks_are_code() {
+    const REPT: &str = "        org $8000\nstart:\n        ld b,4\nfill:\n        rept 32\n        ld (hl),a\n        inc l\n        endr\n        djnz fill\n        ret\ntable:  db 1,2,3\n        end start\n";
+    let b = asm_build("rept.asm", REPT);
+    let map = CodeMap::from_debug(&b.debug);
+    let end = 0x8000 + 2 + 64 + 3;
+    for a in 0x8000..end {
+        assert_eq!(map.is_code(a, None), Some(true), "${a:04X} (the rept block runs to ${end:04X})");
+    }
+    assert_eq!(map.is_code(0x9000, None), Some(false), "past the build");
+    let mut m = Machine::new(Model::Spectrum48k);
+    for _ in 0..150 {
+        m.run_frame();
+    }
+    for (a, bytes) in b.image() {
+        for (i, x) in bytes.iter().enumerate() {
+            m.poke(a + i as u16, *x);
+        }
+    }
+    let det = Detector::new(Model::Spectrum48k);
+    let at = |m: &mut Machine, pc: u16, bytes: &[u8]| {
+        for (i, x) in bytes.iter().enumerate() {
+            m.poke(pc + i as u16, *x);
+        }
+        let c = m.cpu_mut();
+        c.pc = pc;
+        c.iff1 = true;
+        c.halted = false;
+        det.sign_of(m, &map)
+    };
+    assert_eq!(at(&mut m, 0xBFBF, &[0xC3, 0x00, 0x80]), None, "JP into the build's code: the IM 2 vector");
+    assert_eq!(at(&mut m, 0xBB00, &[0xC9]), None, "RET: a hook");
+    assert_eq!(at(&mut m, 0xBB10, &[0xC3, 0x00, 0x90]), Some(SignKind::NonCode), "JP to memory that is not code");
+    assert_eq!(at(&mut m, 0xBB20, &[0x00, 0x00]), Some(SignKind::NonCode), "data");
+    assert_eq!(at(&mut m, 0x4800, &[0xC9]), Some(SignKind::NonCode), "the screen is never code");
+    let mut audio = Vec::new();
+    m.take_audio(&mut audio);
+}
+
+/// The map can tell whether its build is the program in memory.
+#[test]
+fn the_map_knows_whether_its_build_is_in_memory() {
+    let b = asm_build("imbalance.asm", IMBALANCE_ASM);
+    let mut map = CodeMap::from_debug(&b.debug);
+    let mut m = Machine::new(Model::Spectrum48k);
+    assert_eq!(map.in_memory(&m), None, "no image to compare");
+    map.expect_image(&b.image());
+    assert!(map.has_image());
+    assert_eq!(map.in_memory(&m), Some(false), "not loaded");
+    for (a, bytes) in b.image() {
+        for (i, x) in bytes.iter().enumerate() {
+            m.poke(a + i as u16, *x);
+        }
+    }
+    assert_eq!(map.in_memory(&m), Some(true), "loaded");
+    // A byte patched by the program: still the build.
+    let (a, _) = b.image()[0].clone();
+    m.poke(a + 1, 0x55);
+    assert_eq!(map.in_memory(&m), Some(true), "a byte patched");
+    for (a, bytes) in b.image() {
+        for i in 0..bytes.len() {
+            m.poke(a + i as u16, 0xE5);
+        }
+    }
+    assert_eq!(map.in_memory(&m), Some(false), "another program over it");
+}

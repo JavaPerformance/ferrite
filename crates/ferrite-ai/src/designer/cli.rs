@@ -39,14 +39,12 @@ use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 use super::{
@@ -55,6 +53,10 @@ use super::{
 };
 use crate::mcp::{FerriteMcp, McpHttpServer, StepBudget, ToolActivity};
 use crate::workspace::{RESERVED_DIR, SharedWorkspace};
+
+#[path = "cli_studio.rs"]
+mod studio;
+pub use studio::studio_prompt;
 
 /// The environment variable that carries the MCP bearer token to Codex.
 pub const TOKEN_ENV: &str = "FERRITE_MCP_TOKEN";
@@ -441,41 +443,23 @@ pub fn system_prompt(kind: CliKind) -> String {
 /// tools that do not exist. The user's message goes in on stdin
 /// (stream-json), the MCP token in a 0600 file, not on the command line.
 pub fn claude_args(cfg: &CliConfig, mcp_config: &Path, resume: Option<&str>) -> Vec<OsString> {
-    let mut a: Vec<OsString> = [
-        "-p",
-        "--input-format",
-        "stream-json",
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--include-partial-messages",
-        "--tools",
-        "",
-        "--strict-mcp-config",
-        "--mcp-config",
-    ]
-    .into_iter()
-    .map(OsString::from)
-    .collect();
-    a.push(mcp_config.as_os_str().to_owned());
-    a.extend(
-        [
-            "--allowedTools",
-            "mcp__ferrite__*",
-            "--permission-mode",
-            "dontAsk",
-            "--permission-prompts",
-            "none",
-            "--setting-sources",
-            "project,local",
-            "--disable-slash-commands",
-            "--system-prompt",
-        ]
-        .into_iter()
-        .map(OsString::from),
-    );
-    a.push(system_prompt(CliKind::ClaudeCode).into());
-    a.extend(["--max-turns".into(), (cfg.max_steps.max(1) + 2 * STEP_GRACE).to_string().into()]);
+    claude_turn_args(cfg, Some(mcp_config), resume)
+}
+
+fn claude_turn_args(cfg: &CliConfig, mcp_config: Option<&Path>, resume: Option<&str>) -> Vec<OsString> {
+    let mut a = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+        "--tools", "", "--strict-mcp-config", "--mcp-config"].map(OsString::from).to_vec();
+    let (instructions, max_turns) = if let Some(path) = mcp_config {
+        a.push(path.into());
+        a.extend(["--include-partial-messages", "--allowedTools", "mcp__ferrite__*"].map(OsString::from));
+        (system_prompt(CliKind::ClaudeCode), cfg.max_steps.max(1) + 2 * STEP_GRACE)
+    } else {
+        a.extend([r#"{"mcpServers":{}}"#, "--no-session-persistence"].map(OsString::from));
+        (studio::INSTRUCTIONS.to_string(), 1)
+    };
+    a.extend(["--permission-mode", "dontAsk", "--permission-prompts", "none",
+        "--setting-sources", "project,local", "--disable-slash-commands", "--system-prompt"].map(OsString::from));
+    a.extend([instructions.into(), "--max-turns".into(), max_turns.to_string().into()]);
     if let Some(m) = cfg.model.as_deref().filter(|m| !m.trim().is_empty()) {
         a.extend(["--model".into(), m.trim().into()]);
     }
@@ -595,6 +579,13 @@ pub fn codex_args(
     resume: Option<&str>,
     features: Option<&HashSet<String>>,
 ) -> Vec<OsString> {
+    codex_turn_args(cfg, project, Some(url), resume, features, None)
+}
+
+fn codex_turn_args(
+    cfg: &CliConfig, project: &Path, mcp_url: Option<&str>, resume: Option<&str>,
+    features: Option<&HashSet<String>>, image: Option<&Path>,
+) -> Vec<OsString> {
     let mut a: Vec<OsString> = vec!["exec".into()];
     if resume.is_some() {
         a.push("resume".into());
@@ -611,18 +602,29 @@ pub fn codex_args(
     c("sandbox_mode", toml_str("read-only"));
     c("approval_policy", toml_str("never"));
     c("web_search", toml_str("disabled"));
-    c("mcp_servers.ferrite.url", toml_str(url));
-    c("mcp_servers.ferrite.bearer_token_env_var", toml_str(TOKEN_ENV));
-    c("mcp_servers.ferrite.default_tools_approval_mode", toml_str("approve"));
-    c("mcp_servers.ferrite.tool_timeout_sec", "86400".into());
-    c("mcp_servers.ferrite.startup_timeout_sec", "30".into());
-    c("mcp_servers.ferrite.required", "true".into());
-    c("developer_instructions", toml_str(&system_prompt(CliKind::Codex)));
+    if let Some(url) = mcp_url {
+        c("mcp_servers.ferrite.url", toml_str(url));
+        c("mcp_servers.ferrite.bearer_token_env_var", toml_str(TOKEN_ENV));
+        c("mcp_servers.ferrite.default_tools_approval_mode", toml_str("approve"));
+        c("mcp_servers.ferrite.tool_timeout_sec", "86400".into());
+        c("mcp_servers.ferrite.startup_timeout_sec", "30".into());
+        c("mcp_servers.ferrite.required", "true".into());
+        c("developer_instructions", toml_str(&system_prompt(CliKind::Codex)));
+    } else {
+        c("developer_instructions", toml_str(studio::INSTRUCTIONS));
+        c("mcp_servers", "{}".into());
+    }
     if cfg.compact_at_tokens > 0 {
         c("model_auto_compact_token_limit", cfg.compact_at_tokens.to_string());
     }
     if let Some(e) = cfg.effort.as_deref().filter(|e| !e.trim().is_empty()) {
         c("model_reasoning_effort", toml_str(e.trim()));
+    }
+    if mcp_url.is_none() {
+        a.push("--ephemeral".into());
+        if let Some(image) = image {
+            a.extend(["--image".into(), image.into()]);
+        }
     }
     if let Some(f) = features {
         for name in CODEX_DISABLE.iter().filter(|n| f.contains(**n)) {
@@ -1322,6 +1324,37 @@ struct State {
     context_tokens: u64,
 }
 
+/// A Studio window belongs to one request. Starting a private CLI turn
+/// keeps its tool image out of the user's resumable text conversation.
+#[derive(Clone, Copy)]
+enum CliHistory<'a> {
+    Conversation(Option<&'a str>),
+    AttachedWindow,
+}
+
+impl<'a> CliHistory<'a> {
+    fn resume(self) -> Option<&'a str> {
+        match self {
+            Self::Conversation(id) => id,
+            Self::AttachedWindow => None,
+        }
+    }
+
+    fn transient(self) -> bool {
+        matches!(self, Self::AttachedWindow)
+    }
+
+    fn configure(self, kind: CliKind, args: &mut Vec<OsString>) {
+        if self.transient() {
+            match kind {
+                CliKind::ClaudeCode => args.push("--no-session-persistence".into()),
+                // `exec` takes this flag before the final stdin prompt.
+                CliKind::Codex => args.insert(1, "--ephemeral".into()),
+            }
+        }
+    }
+}
+
 enum Msg {
     Line(String),
     Eof,
@@ -1351,12 +1384,11 @@ impl CliSession {
     /// A session on `workspace`; continues the project's saved CLI session.
     pub fn new(config: CliConfig, workspace: SharedWorkspace) -> Result<CliSession, DesignerError> {
         let machine = workspace.lock().unwrap_or_else(|e| e.into_inner()).cancel.clone();
-        let (tx, _) = watch::channel(false);
         let mut s = CliSession {
             config,
             ws: workspace,
             approval: Arc::new(AllowAll),
-            cancel: CancelHandle { tx: Arc::new(tx), machine, running: Arc::new(AtomicBool::new(false)) },
+            cancel: CancelHandle::new(machine),
             state: State::default(),
             program: None,
             features: None,
@@ -1482,6 +1514,7 @@ impl CliSession {
     pub fn send(&mut self, user_message: &str, mut on_event: impl FnMut(DesignerEvent) + Send) -> Result<SendOutcome, DesignerError> {
         self.cancel.begin();
         let r = self.run(user_message, &mut on_event);
+        self.ws.lock().unwrap_or_else(|e| e.into_inner()).set_studio_view(None);
         self.cancel.end();
         r
     }
@@ -1491,7 +1524,8 @@ impl CliSession {
         let program = self.program()?;
         self.state = self.load_state();
         let mut message = text.to_string();
-        if self.state.session_id.is_none()
+        let attached = self.ws.lock().unwrap_or_else(|e| e.into_inner()).studio_view.is_some();
+        if !attached && self.state.session_id.is_none()
             && !self.state.handoff_done
             && self.config.handoff
             && let Some((t, n)) = handoff_transcript(&self.ws, HANDOFF_MAX_CHARS)
@@ -1503,10 +1537,16 @@ impl CliSession {
             message = handoff_prompt(&t, text);
         }
         let resume = self.state.session_id.clone();
+        let history = if attached {
+            on_event(DesignerEvent::Notice("The attached window uses a fresh private CLI turn. Your earlier text conversation will resume on the next text-only message.".into()));
+            CliHistory::AttachedWindow
+        } else {
+            CliHistory::Conversation(resume.as_deref())
+        };
         // One budget for the whole message (a failed resume made no calls).
         let steps = StepBudget::new(self.config.max_steps);
         on_event(DesignerEvent::Steps { used: 0, limit: steps.limit() });
-        let mut a = self.run_once(&program, &message, resume.as_deref(), &steps, on_event)?;
+        let mut a = self.run_once(&program, &message, history, &steps, on_event)?;
         if a.resume_failed {
             on_event(DesignerEvent::Notice(format!(
                 "The earlier {} session could not be resumed; starting a new one",
@@ -1514,7 +1554,7 @@ impl CliSession {
             )));
             self.state.session_id = None;
             self.save_state();
-            a = self.run_once(&program, &message, None, &steps, on_event)?;
+            a = self.run_once(&program, &message, CliHistory::Conversation(None), &steps, on_event)?;
         }
         for e in a.last {
             on_event(e);
@@ -1539,11 +1579,12 @@ impl CliSession {
         &mut self,
         program: &Path,
         message: &str,
-        resume: Option<&str>,
+        history: CliHistory<'_>,
         steps: &Arc<StepBudget>,
         on_event: &mut dyn FnMut(DesignerEvent),
     ) -> Result<Attempt, DesignerError> {
         let kind = self.config.kind;
+        let resume = history.resume();
         let cancelled = |requests| Attempt {
             outcome: SendOutcome { stop: StopKind::Cancelled, text: String::new(), cost_usd: 0.0, requests },
             last: vec![DesignerEvent::Done(StopKind::Cancelled)],
@@ -1576,7 +1617,9 @@ impl CliSession {
         match kind {
             CliKind::ClaudeCode => {
                 let f = write_mcp_config(&self.ws, &http.url(), http.token())?;
-                cmd.args(claude_args(&self.config, &f.0, resume));
+                let mut args = claude_args(&self.config, &f.0, resume);
+                history.configure(kind, &mut args);
+                cmd.args(args);
                 _config_file = Some(f);
                 for (k, v) in claude_env(&self.config) {
                     cmd.env(k, v);
@@ -1589,7 +1632,9 @@ impl CliSession {
                 // Codex's stream does not name the model.
                 self.state.model = self.config.model.clone().unwrap_or_default();
                 let feats = self.features.as_ref().and_then(|f| f.as_ref());
-                cmd.args(codex_args(&self.config, &root, &http.url(), resume, feats));
+                let mut args = codex_args(&self.config, &root, &http.url(), resume, feats);
+                history.configure(kind, &mut args);
+                cmd.args(args);
                 cmd.env(TOKEN_ENV, http.token());
                 for k in CODEX_ENV_REMOVE {
                     cmd.env_remove(k);
@@ -1716,6 +1761,7 @@ impl CliSession {
                                 }
                                 on_event(e);
                             }
+                            Parsed::Session(_) if history.transient() => {}
                             Parsed::Session(id) => {
                                 if self.state.session_id.as_deref() != Some(id.as_str()) || !self.state.handoff_done {
                                     self.state.session_id = Some(id);
@@ -1890,6 +1936,27 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn studio_window_cli_history_is_one_turn_for_both_logins() {
+        let conversation = CliHistory::Conversation(Some("previous-text"));
+        let private = CliHistory::AttachedWindow;
+        assert_eq!(conversation.resume(), Some("previous-text"));
+        assert_eq!(private.resume(), None);
+        for (kind, flag) in [(CliKind::ClaudeCode, "--no-session-persistence"), (CliKind::Codex, "--ephemeral")] {
+            for (history, expect_private) in [(conversation, false), (private, true)] {
+                let cfg = CliConfig::new(kind);
+                let mut args = match kind {
+                    CliKind::ClaudeCode => claude_args(&cfg, Path::new("/mcp"), history.resume()),
+                    CliKind::Codex => codex_args(&cfg, Path::new("/project"), "u", history.resume(), None),
+                };
+                history.configure(kind, &mut args);
+                assert_eq!(args.iter().any(|a| a == flag), expect_private);
+                assert_eq!(args.iter().any(|a| a == "previous-text"), !expect_private);
+                assert_eq!(args.iter().any(|a| a == "--resume" || a == "resume"), !expect_private);
+            }
+        }
     }
 
     #[test]

@@ -322,6 +322,11 @@ impl ClashStudio {
         self.plan != self.saved || (!self.exists && !self.plan.sprites.is_empty())
     }
 
+    /// The source file for the pending colour-plan edits.
+    pub fn dirty_path(&self) -> Option<PathBuf> {
+        self.dir.as_ref().filter(|_| self.dirty()).map(|dir| dir.join(PLAN_FILE))
+    }
+
     fn note(&mut self, s: Status, t: impl Into<String>) {
         self.status = Some((s, t.into()));
     }
@@ -331,7 +336,12 @@ impl ClashStudio {
         if self.dir.as_deref() == dir {
             return;
         }
+        if let Some(job) = self.job.take() {
+            job.cancel.store(true, Ordering::Relaxed);
+        }
         self.dir = dir.map(Path::to_path_buf);
+        self.actions.clear();
+        self.status = None;
         self.game = None;
         self.session = None;
         self.heat = None;
@@ -339,6 +349,10 @@ impl ClashStudio {
         self.cell = None;
         self.undo.clear();
         self.redo.clear();
+        self.text.clear();
+        self.exists = false;
+        self.plan = Plan::default();
+        self.saved = Plan::default();
         self.reload();
     }
 

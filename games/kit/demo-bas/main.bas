@@ -1,14 +1,12 @@
-' Ferrite Game Kit demo in BASIC: ../demo/main.asm (and ../demo-c/main.c)
-' ported. A tile map, text, five bouncing sprites over it and one you move
-' (keys O P Q A, SPACE: a sound), all at 50 fps; double buffered on the
-' 128K, racing the beam on the 48K. Every call goes straight to the Kit
-' routine in the registers its contract names (kit.bas is generated from
-' the Kit's ;@ lines); kit_spr(i) is a sprite slot, kit_bg_map the map.
-' (kit.bas and its extensions are zxc's: zxc check --compat lists them.)
+' Kit demo. Two bouncing balls on the 48K, five on the 128K, and a ship
+' controlled with O P Q A. SPACE plays a sound.
 #include "kit.bas"
 #include "asm.bas"
 
 CONST NBALLS AS UByte = 5
+CONST NBALLS48 AS UByte = 2
+CONST TOP48 AS UByte = 40
+DIM ballCount, playTop AS UByte
 CONST SHIP AS UByte = NBALLS              ' the ship's sprite slot
 
 DIM balls(NBALLS - 1, 1) AS Byte          ' dx, dy of each ball
@@ -45,7 +43,7 @@ END FUNCTION
 
 SUB moveBalls
     DIM i, x, y AS UByte
-    FOR i = 0 TO NBALLS - 1
+    FOR i = 0 TO ballCount - 1
         x = kit_spr(i).x + balls(i, 0)
         IF x >= 238 THEN
             balls(i, 0) = -balls(i, 0)
@@ -53,7 +51,7 @@ SUB moveBalls
         END IF
         kit_spr(i).x = x
         y = kit_spr(i).y + balls(i, 1)
-        IF y < 16 OR y >= 176 THEN
+        IF y < playTop OR y >= 176 THEN
             balls(i, 1) = -balls(i, 1)
             y = kit_spr(i).y + balls(i, 1)
         END IF
@@ -65,7 +63,7 @@ SUB moveShip(BYREF s AS kit_sprite, k AS UByte)
     IF (k bAND KIT_IN_RIGHT) AND s.x < 238 THEN s.x = s.x + 2
     IF (k bAND KIT_IN_LEFT) AND s.x >= 2 THEN s.x = s.x - 2
     IF (k bAND KIT_IN_DOWN) AND s.y < 175 THEN s.y = s.y + 2
-    IF (k bAND KIT_IN_UP) AND s.y >= 18 THEN s.y = s.y - 2
+    IF (k bAND KIT_IN_UP) AND s.y >= playTop + 2 THEN s.y = s.y - 2
     IF kit_in_new bAND KIT_IN_FIRE THEN kit_sfx_play(sfxZap, 1)
 END SUB
 
@@ -76,12 +74,18 @@ kit_srand($1234)
 drawMap()
 kit_cls(0)
 kit_bg_draw_rows(0, 24)
-kit_print_str("FERRITE GAME KIT DEMO" + CHR$(KIT_TXT_NL) + "48K: BEAM RACE  128K: DOUBLE BUF", _
+kit_print_str("FERRITE GAME KIT DEMO" + CHR$(KIT_TXT_NL) + "48K: 3 SPRITES   128K: 6 SPRITES", _
               0, 0, KIT_BRIGHT + KIT_INK_YELLOW)
 kit_start()
-FOR b = NBALLS TO 1 STEP -1
+ballCount = NBALLS
+playTop = 16
+IF kit_machine = 0 THEN
+    ballCount = NBALLS48
+    playTop = TOP48
+END IF
+FOR b = ballCount TO 1 STEP -1
     slot = b - 1
-    kit_spr_set(slot, (kit_rand() bAND 127) + 40, (kit_rand() bAND 127) + 20, _
+    kit_spr_set(slot, (kit_rand() bAND 127) + 40, (kit_rand() bAND 127) + playTop + 4, _
                 gfx_ball, KIT_SPR_OWN_INK, KIT_BRIGHT + KIT_INK_RED)
     balls(slot, 0) = randomDir()
     balls(slot, 1) = randomDir()

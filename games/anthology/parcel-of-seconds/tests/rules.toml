@@ -1,0 +1,17 @@
+[[test]]
+name = "Western approach to fifth-column roadworks is blocked"
+function = "obstructed"
+args = [5, 4]
+expect = { result = 1 }
+
+[[test]]
+name = "West road stays open"
+function = "obstructed"
+args = [0, 4]
+expect = { result = 0 }
+
+[[test]]
+name = "Fourth obstruction on the northern row"
+function = "obstructed"
+args = [6, 1]
+expect = { result = 1 }

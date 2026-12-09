@@ -1,0 +1,17 @@
+[[test]]
+name = "First joint controls the far partner"
+function = "mirrorJoint"
+args = [0]
+expect = { result = 7 }
+
+[[test]]
+name = "Second string turns the third right-hand joint"
+function = "mirrorJoint"
+args = [1]
+expect = { result = 6 }
+
+[[test]]
+name = "Last left joint turns first right joint"
+function = "mirrorJoint"
+args = [3]
+expect = { result = 4 }

@@ -34,6 +34,8 @@ egui-winit = { version = "0.37", default-features = false, features = ["wayland"
 cpal = "0.18"
 gilrs = "0.11"
 rfd = "0.17"
+tempfile = "3"
+url = "2"
 png = "0.18"
 gif = "0.14"
 # The built-in Z80 assembler (no dependencies).
@@ -44,7 +46,7 @@ zx-gfx = { path = "../zx-gfx" }
 # per-machine previews, cost and critique (ui/gfx/).
 zx-assets = { path = "../zx-assets" }
 # Music studio: AY tracker (PT3), Z80 player, beeper effects.
-zx-music = { path = "../zx-music" }
+zx-music = { path = "../zx-music", features = ["serde"] }
 # Game project: build pipeline (ZX0, TAP/TZX, turbo loader).
 zx-pack = { path = "../zx-pack" }
 # Tapes as audio: File > Export > Tape as audio (WAV), --to-wav.
@@ -73,6 +75,7 @@ ferrite-ai = { path = "../ferrite-ai", optional = true }
 keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"], optional = true }
 # JSON: the library, the AI panel and the DAP server (`--dap`, U7.6).
 serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 # JPEG import in the graphics studio (pure Rust).
 jpeg-decoder = { version = "0.3", default-features = false }
 # Unzipping instruction texts from the library.

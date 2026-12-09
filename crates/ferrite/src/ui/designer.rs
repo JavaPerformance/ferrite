@@ -215,12 +215,40 @@ impl Detected {
     }
 }
 
+/// Captured at Send so an asynchronous window capture stays with the same
+/// question, project, backend and visible Studio state.
+struct PendingSend {
+    text: String,
+    context: String,
+    settings: Settings,
+    choice: ModeChoice,
+    speed: AiMode,
+    project: PathBuf,
+}
+
+impl PendingSend {
+    fn prompt(&self, with_window: bool) -> String {
+        let attachment = if with_window {
+            "The user attached the current Ferrite window. Use the studio_view tool to inspect it."
+        } else {
+            "There is no Studio window attachment for this message."
+        };
+        format!(
+            "Ferrite Studio reference:\n{}\n\nCurrent Studio state (data):\n{}\n\n{}\n\nUser message:\n{}",
+            crate::ui::ai_turn_reference(), self.context, attachment, self.text,
+        )
+    }
+}
+
 pub struct DesignerPanel {
     pub open: bool,
     worker: Option<Designer>,
     emu: Option<Sender<Command>>,
     waker: Option<Waker>,
     input: String,
+    studio_context: String,
+    attach_window: bool,
+    capture: Option<PendingSend>,
     items: Vec<Item>,
     totals: Totals,
     running: bool,
@@ -283,6 +311,9 @@ impl Default for DesignerPanel {
             emu: None,
             waker: None,
             input: String::new(),
+            studio_context: String::new(),
+            attach_window: false,
+            capture: None,
             items: Vec::new(),
             totals: Totals::default(),
             running: false,
@@ -329,6 +360,54 @@ fn summary(v: &serde_json::Value) -> String {
 }
 
 impl DesignerPanel {
+    /// Detach this project's conversation. Its history is already kept by the
+    /// backend in the project. Keep the user's draft and connection settings.
+    pub fn project_closed(&mut self) {
+        self.worker = None;
+        self.answer(Approval::Deny("The project was closed.".into()), None);
+        self.capture = None;
+        self.attach_window = false;
+        self.project_dir = None;
+        self.studio_context.clear();
+        self.want_edit = None;
+        self.approval_arrived = false;
+        self.chat_allows_files = false;
+        self.running = false;
+        self.card = None;
+        self.full = None;
+        self.items.clear();
+        self.pending.clear();
+        self.undo.clear();
+        self.status.clear();
+        self.totals = Totals::default();
+        self.steps = None;
+        self.sent_mode = None;
+        self.autosend = None;
+        self.demo_project_change = false;
+    }
+
+    pub fn session_key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+
+    pub fn set_studio_context(&mut self, context: String) {
+        self.studio_context = context;
+    }
+
+    pub fn capture_pending(&self) -> bool {
+        self.capture.is_some()
+    }
+
+    pub fn capture_ready(&mut self, result: Result<Vec<u8>, String>) {
+        let Some(turn) = self.capture.take() else { return };
+        match result {
+            Ok(png) => self.submit(turn, Some(png)),
+            Err(error) => {
+                self.status = format!("Could not capture the Studio window: {error}. Your message is still a draft.");
+            }
+        }
+    }
+
     pub fn connect(&mut self, emu: Sender<Command>, waker: Waker) {
         self.emu = Some(emu);
         self.waker = Some(waker);
@@ -696,7 +775,7 @@ impl DesignerPanel {
 
     fn send(&mut self, cfg: &Config, project: Option<PathBuf>) {
         let text = self.input.trim().to_string();
-        if text.is_empty() || self.running {
+        if text.is_empty() || self.running || self.capture_pending() {
             return;
         }
         if cfg.ai.backend == AiBackend::Api {
@@ -710,12 +789,25 @@ impl DesignerPanel {
         let settings = self.settings(cfg);
         let w = self.worker.get_or_insert_with(|| Designer::new(emu, waker));
         w.set_auto_approve(!cfg.ai.ask_files, !cfg.ai.ask_long_runs);
-        let limit = settings.max_steps;
-        let mode: ModeChoice = cfg.ai.current().clone();
-        w.send(text.clone(), settings, mode, project);
-        self.sent_mode = Some(cfg.ai.mode);
+        let turn = PendingSend {
+            text, context: self.studio_context.clone(), settings, choice: cfg.ai.current().clone(),
+            speed: cfg.ai.mode, project,
+        };
+        if std::mem::take(&mut self.attach_window) {
+            self.capture = Some(turn);
+        } else {
+            self.submit(turn, None);
+        }
+    }
+
+    fn submit(&mut self, turn: PendingSend, png: Option<Vec<u8>>) {
+        let Some(worker) = &self.worker else { return };
+        let limit = turn.settings.max_steps;
+        let prompt = turn.prompt(png.is_some());
+        worker.send(prompt, turn.settings, turn.choice, turn.project, png);
+        self.sent_mode = Some(turn.speed);
         self.steps = Some((0, limit));
-        self.items.push(Item::User(text));
+        self.items.push(Item::User(turn.text));
         self.input.clear();
         self.running = true;
         self.status.clear();
@@ -982,7 +1074,7 @@ impl DesignerPanel {
         }
         ui.horizontal(|ui| {
             ui.label("Brain");
-            ui.add_enabled_ui(!self.running, |ui| self.backend_combo(ui, cfg));
+            ui.add_enabled_ui(!self.running && !self.capture_pending(), |ui| self.backend_combo(ui, cfg));
             if let Some(k) = cli_kind(cfg.ai.backend) {
                 match self.detected.get(k) {
                     None => {
@@ -1002,7 +1094,7 @@ impl DesignerPanel {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.toggle_value(&mut self.show_settings, "⚙ Settings");
                 if ui
-                    .add_enabled(!self.running && project.is_some(), egui::Button::new("New chat"))
+                    .add_enabled(!self.running && !self.capture_pending() && project.is_some(), egui::Button::new("New chat"))
                     .on_hover_text("Start a new conversation (the old one stays in the project)")
                     .clicked()
                     && let (Some(p), Some(emu), Some(waker)) = (project.clone(), self.emu.clone(), self.waker.clone())
@@ -1140,7 +1232,8 @@ impl DesignerPanel {
                     }
                 }
                 ui.horizontal(|ui| {
-                    let r = ui.add(
+                    let capturing = self.capture_pending();
+                    let r = ui.add_enabled(!capturing,
                         egui::TextEdit::multiline(&mut self.input)
                             .hint_text("Describe the game, or ask for a change… (Ctrl+Enter sends)")
                             .desired_rows(3)
@@ -1164,8 +1257,11 @@ impl DesignerPanel {
                             }
                             ui.spinner();
                         } else {
-                            let can = project.is_some() && !self.input.trim().is_empty();
-                            let send = egui::Button::new(RichText::new("Send").strong()).min_size(egui::vec2(160.0, 26.0));
+                            ui.add_enabled(!capturing, egui::Checkbox::new(&mut self.attach_window, "Attach Studio window"))
+                                .on_hover_text("Share this Studio window for one message. An attached window starts a fresh, private turn when using Claude Code or Codex.");
+                            let can = !capturing && project.is_some() && !self.input.trim().is_empty();
+                            let label = if capturing { "Capturing…" } else { "Send" };
+                            let send = egui::Button::new(RichText::new(label).strong()).min_size(egui::vec2(160.0, 26.0));
                             if ui.add_enabled(can, send).on_hover_text(format!("Send in {} mode (Ctrl+Enter)", cfg.ai.mode.label())).clicked()
                                 || (can && ctrl_enter)
                             {
@@ -1966,6 +2062,30 @@ mod tests {
                 pictures: Vec::new(),
             }),
         }
+    }
+
+    #[test]
+    fn close_project_rejects_pending_approval_and_preserves_draft() {
+        let mut panel = DesignerPanel::default();
+        panel.project_dir = Some("old-project".into());
+        panel.input = "unfinished question".into();
+        panel.key = Some("fixture".into());
+        panel.demo_pending_approval();
+        let reply = panel.test_approval(change("main.asm", Some("nop\n"), "halt\n"));
+        panel.chat_allows_files = true;
+        let cfg = Config::default();
+        panel.capture = Some(PendingSend {
+            text: panel.input.clone(), context: "old Studio window".into(), settings: panel.settings(&cfg),
+            choice: cfg.ai.current().clone(), speed: cfg.ai.mode, project: "old-project".into(),
+        });
+
+        panel.project_closed();
+        assert!(matches!(reply.try_recv(), Ok(Approval::Deny(_))));
+        assert!(!panel.capture_pending() && !panel.running && !panel.chat_allows_files);
+        panel.capture_ready(Ok(vec![0]));
+        assert!(panel.project_dir.is_none() && panel.items.is_empty());
+        assert_eq!(panel.input, "unfinished question");
+        assert_eq!(panel.session_key(), Some("fixture"));
     }
 
     /// The card shows the change as a diff with its size; Accept answers.

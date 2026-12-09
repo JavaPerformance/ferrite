@@ -48,6 +48,8 @@ const FB_BYTES: usize = zx::SCREEN_WIDTH * zx::SCREEN_HEIGHT * 4;
 #[derive(Clone, Debug, PartialEq)]
 pub struct DisplaySettings {
     pub filter: Filter,
+    /// Black and white (`VideoCfg::mono`): the frame is uploaded as luma.
+    pub mono: bool,
     /// Visible part of the framebuffer: x, y, w, h (border setting).
     pub crop: [u32; 4],
     /// Width / height of one Spectrum pixel (1.0 = square).
@@ -66,6 +68,41 @@ pub struct DisplaySettings {
 /// The picture's height in output pixels at the last present (the menus
 /// say how fine a mask it can show).
 static PICTURE_H: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+// The last presented tube size includes brightness-dependent raster bloom.
+static RASTER_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1.0f32.to_bits());
+
+/// Map a point on the tube back to the pixel fetched by the ULA, using the
+/// geometry in crt_main.glsl. The border and letterboxing have no screen RAM.
+pub fn paper_pixel(u: f32, v: f32, ds: &DisplaySettings) -> Option<(u16, u16)> {
+    if !(0.0..1.0).contains(&u) || !(0.0..1.0).contains(&v) {
+        return None;
+    }
+    let (mut x, mut y) = (2.0 * u - 1.0, 2.0 * v - 1.0);
+    if matches!(ds.filter, Filter::Crt | Filter::Pal) {
+        let k = ds.crt.curvature.max(0.0);
+        let sy = 1.0 + x * x * k / 24.0;
+        if ds.crt.curvature_shape != CurvatureShape::Cylindrical {
+            x *= 1.0 + y * y * k / 32.0;
+        }
+        y *= sy;
+        if x.abs() > 1.0 || y.abs() > 1.0 {
+            return None;
+        }
+        let bloom = if ds.crt.raster_bloom > 0.0 {
+            f32::from_bits(RASTER_SCALE.load(std::sync::atomic::Ordering::Relaxed))
+        } else {
+            1.0
+        };
+        let scale = (1.0 - 2.0 * (ds.crt.overscan / 100.0).clamp(0.0, 0.2)) / bloom;
+        x *= scale;
+        y *= scale;
+    }
+    let [cx, cy, w, h] = ds.crop;
+    let px = ((x + 1.0) * 0.5 * w as f32 + cx as f32).floor() as i32 - zx::PAPER_X as i32;
+    let py = ((y + 1.0) * 0.5 * h as f32 + cy as f32).floor() as i32 - zx::PAPER_Y as i32;
+    ((0..256).contains(&px) && (0..192).contains(&py)).then_some((px as u16, py as u16))
+}
 
 pub fn last_picture_height() -> Option<u32> {
     Some(PICTURE_H.load(std::sync::atomic::Ordering::Relaxed)).filter(|&h| h > 0)
@@ -173,6 +210,7 @@ pub fn pal_pixel_aspect(model: zx::Model) -> f32 {
 pub fn display_settings(cfg: &crate::config::Config, model: zx::Model) -> DisplaySettings {
     DisplaySettings {
         filter: cfg.video.filter,
+        mono: cfg.video.mono,
         crop: cfg.video.border.crop(),
         pixel_aspect: match cfg.video.aspect {
             crate::config::Aspect::Pal => pal_pixel_aspect(model),
@@ -644,6 +682,7 @@ impl Renderer {
             let mut key = last_key;
             let meta = input.meta;
             let want_light = input.display.crt.raster_bloom > 0.0;
+            let mono = input.display.mono;
             let mut avg_light = None;
             (input.framebuffer)(&mut |px: &[u32], w: u32, h: u32| {
                 let n = (w * h) as usize;
@@ -654,7 +693,7 @@ impl Renderer {
                 let k = match meta.seq {
                     Some(s) => s ^ ((w as u64) << 48),
                     None => frame_hash(&px[..n], w),
-                };
+                } ^ ((mono as u64) << 47); // switching black and white re-uploads
                 if Some(k) == last_key {
                     return;
                 }
@@ -668,7 +707,14 @@ impl Renderer {
                         }
                     }
                 }
-                frame.staging.bytes_mut()[..n * 4].copy_from_slice(fb_bytes(&px[..n]));
+                if mono {
+                    let dst = &mut frame.staging.bytes_mut()[..n * 4];
+                    for (d, &p) in dst.chunks_exact_mut(4).zip(&px[..n]) {
+                        d.copy_from_slice(&mono_pixel(p).to_ne_bytes());
+                    }
+                } else {
+                    frame.staging.bytes_mut()[..n * 4].copy_from_slice(fb_bytes(&px[..n]));
+                }
                 if want_light {
                     avg_light = Some(mean_light(&px[..n]));
                 }
@@ -786,6 +832,7 @@ impl Renderer {
                 ker: pal_signal.ker,
                 taps: pal_signal.taps,
             };
+            RASTER_SCALE.store(params.light[3].to_bits(), std::sync::atomic::Ordering::Relaxed);
             // Phosphor persistence (D8): the trail decays in real time, to
             // 10 % after `persistence_ms` (green; red phosphor glows longer,
             // blue shorter), from when it was last written.
@@ -1250,6 +1297,35 @@ fn frame_hash(px: &[u32], w: u32) -> u64 {
 }
 
 /// View a framebuffer as bytes (little-endian 0xFFRRGGBB = B, G, R, A).
+/// A black-and-white TV's view of an ARGB pixel: its brightness (Rec. 601
+/// luma, as a black-and-white set shows the composite signal) in all three
+/// channels. The Spectrum's eight colours keep their order: black, blue,
+/// red, magenta, green, cyan, yellow, white.
+pub fn mono_pixel(p: u32) -> u32 {
+    let (a, r, g, b) = (p >> 24, (p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF);
+    let y = (299 * r + 587 * g + 114 * b + 500) / 1000;
+    (a << 24) | (y << 16) | (y << 8) | y
+}
+
+#[cfg(test)]
+mod mono_tests {
+    use super::mono_pixel;
+    #[test]
+    fn black_and_white_keeps_the_spectrum_colours_in_brightness_order() {
+        // Black, blue, red, magenta, green, cyan, yellow, white (normal).
+        let pal = [0xFF00_0000u32, 0xFF00_00D7, 0xFFD7_0000, 0xFFD7_00D7, 0xFF00_D700, 0xFF00_D7D7, 0xFFD7_D700, 0xFFD7_D7D7];
+        let y: Vec<u32> = pal.iter().map(|&p| mono_pixel(p) & 0xFF).collect();
+        assert!(y.windows(2).all(|w| w[0] < w[1]), "{y:?}");
+        for &p in &pal {
+            let m = mono_pixel(p);
+            assert_eq!(m >> 24, 0xFF, "alpha kept");
+            assert!((m >> 16) & 0xFF == m & 0xFF && (m >> 8) & 0xFF == m & 0xFF, "grey");
+        }
+        assert_eq!(mono_pixel(0xFFFF_FFFF), 0xFFFF_FFFF);
+        assert_eq!(mono_pixel(0xFF00_0000), 0xFF00_0000);
+    }
+}
+
 pub fn fb_bytes(px: &[u32]) -> &[u8] {
     // SAFETY: any u32 slice is a valid byte slice of four times the length.
     unsafe { std::slice::from_raw_parts(px.as_ptr() as *const u8, std::mem::size_of_val(px)) }
@@ -1281,6 +1357,7 @@ mod tests {
     fn settings(par: f32, integer: bool) -> DisplaySettings {
         DisplaySettings {
             filter: Filter::Sharp,
+            mono: false,
             crop: crate::config::Border::Full.crop(),
             pixel_aspect: par,
             integer_scaling: integer,

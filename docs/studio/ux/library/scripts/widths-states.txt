@@ -33,7 +33,7 @@ wait 10
 #narrow click "☰ Sources"
 #narrow wait 10
 click "📚 Catalogue"
-wait-until "Catalogue of" 600
+wait-until "titles" 600
 click "Search titles"
 type "horace"
 key Enter

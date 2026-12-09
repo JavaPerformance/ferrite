@@ -1,8 +1,8 @@
 ; =====================================================================
 ; Ferrite Game Kit demo: the smallest complete program using the kit.
-; A tile map, text, five bouncing sprites over it, one sprite you move
-; (keys O P Q A, SPACE: a sound), all at 50 fps. Double buffered on the
-; 128K, racing the beam on the 48K.
+; Two bouncing balls on the 48K, five on the 128K, plus the player's ship.
+; O P Q A move it and SPACE plays a sound. The 48K leaves time for the
+; visible-screen redraw above the playfield. The 128K uses a hidden screen.
 ; Build: ferrite_games::demo::project() (cargo test -p ferrite-games --test kit)
 ; =====================================================================
 
@@ -23,7 +23,11 @@ MIRROR_START equ $DB00          ; same bytes in bank 0 and bank 7
 GLYPHS      equ $F800           ; 2 KB glyph planes (font + tiles)
 balls       equ VARS            ; 7 x (dx, dy)
 ticks       equ VARS+16         ; word: main loop iterations
-NBALLS      equ 5
+NBALLS      equ 5               ; ship is always in slot 5
+NBALLS48    equ 2
+TOP48       equ 40              ; first sprite line on the single screen
+ball_count  equ VARS+18
+play_top    equ VARS+19
 
         org $8000
 start:  di
@@ -84,7 +88,18 @@ start:  di
         call kit_copy_screen
         ld a,1
         call db_enable          ; double buffer on a 128K
+        ld a,(machine)
+        or a
         ld b,NBALLS
+        ld c,16
+        jr nz,.limits
+        ld b,NBALLS48
+        ld c,TOP48
+.limits:
+        ld a,c
+        ld (play_top),a
+        ld a,b
+        ld (ball_count),a
 .ball:  push bc
         ld a,b
         dec a
@@ -95,7 +110,9 @@ start:  di
         ld d,a                  ; x
         call rand
         and 127
-        add a,20
+        ld hl,play_top
+        add a,(hl)
+        add a,4
         ld c,a                  ; y
         ld b,d
         pop af
@@ -166,9 +183,11 @@ move_balls:
         add a,(ix+S_X)
 .xok:   ld (ix+S_X),a
         inc l
+        ld a,(play_top)
+        ld b,a
         ld a,(ix+S_Y)
         add a,(hl)
-        cp 16
+        cp b
         jr c,.yflip
         cp 176
         jr c,.yok
@@ -179,7 +198,8 @@ move_balls:
 .yok:   ld (ix+S_Y),a
         pop af
         inc a
-        cp NBALLS
+        ld hl,ball_count
+        cp (hl)
         jr nz,.b
         ret
 
@@ -212,7 +232,9 @@ move_ship:
 .u:     bit 3,b
         jr z,.f
         ld a,(ix+S_Y)
-        cp 18
+        ld hl,play_top
+        sub 2
+        cp (hl)
         jr c,.f
         dec (ix+S_Y)
         dec (ix+S_Y)
@@ -228,7 +250,7 @@ sfx_zap:
         db 6,120,-10,$A1        ; noisy tail
         db 0
 
-title:  db "FERRITE GAME KIT DEMO",1,0,1,"48K: BEAM RACE  128K: DOUBLE BUF",0
+title:  db "FERRITE GAME KIT DEMO",1,0,1,"48K: 3 SPRITES   128K: 6 SPRITES",0
 
         include "../core.asm"
         include "../screen.asm"

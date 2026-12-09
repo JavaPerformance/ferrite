@@ -297,6 +297,17 @@ pub(crate) struct Gen<'a> {
     /// its loop depth, or (`loop-freq`) its estimated executions
     /// (`ra::block_freq`).
     pub(crate) bw: Vec<u64>,
+    /// Register allocation round 2 (`chain-walk`): HL holds `p + k` after
+    /// a word store through `p` walked it, `p` in no register (set by the
+    /// store, `walk_in` for the next instruction only), and the value whose
+    /// rescue that store skipped.
+    walk: Option<(Value, i16)>,
+    /// `cold-calls`: the blocks it weighs as rare (there `call-save` pushes
+    /// a value across each call rather than storing it once for a run of
+    /// calls: 2 bytes a call against 8 or more).
+    cold: Vec<bool>,
+    walk_in: Option<(Value, i16)>,
+    walk_skip: Option<Value>,
     /// `loop-iy`: the loop pointer kept in IY, and the home of the
     /// caller's IY.
     iy: Vec<iyloop::IyLoop>,
@@ -659,6 +670,10 @@ impl<'a> Gen<'a> {
             live: None,
             depth: vec![0; f.blocks.len()],
             bw: vec![1; f.blocks.len()],
+            walk: None,
+            cold: Vec::new(),
+            walk_in: None,
+            walk_skip: None,
             iy: Vec::new(),
             iy_home: None,
             djnz_ctr: Vec::new(),
@@ -756,6 +771,15 @@ impl<'a> Gen<'a> {
             for y in &self.iy {
                 self.remat[y.p.0 as usize] = Some(Remat::Iy(0));
             }
+        }
+        // Register allocation round 2 (`cold-calls`): rare calls inside
+        // loops that walk a table through IY (game objects: a call there
+        // is an event) weigh one loop level less. Not in IX frames, where
+        // `call-save` does not push: the saves around the rare calls would
+        // be stores.
+        if self.o.next.cold_calls && !self.o.next.loop_ra && !self.o.debug && !self.ix {
+            let heads: Vec<BlockId> = self.iy.iter().map(|y| y.header).collect();
+            self.cold = ra::cold_calls(f, &lp, &heads, &mut self.bw);
         }
         if self.o.next.djnz && !self.o.debug {
             self.djnz_ctr = djnz_counters(f, &lp);
@@ -920,6 +944,11 @@ impl<'a> Gen<'a> {
         }
         crate::peep::clear_tail_ok(&mut self.lines);
         relax(&mut self.lines);
+        // (register allocation round 2, `jump-thread`: never larger, then
+        // relaxed again)
+        if self.o.next.jump_thread && self.o.peephole && !self.o.debug && crate::peep::thread_jumps(&mut self.lines) {
+            relax(&mut self.lines);
+        }
         if self.o.next.djnz && self.o.peephole && !self.o.debug {
             crate::peep::djnz(&mut self.lines);
         }
@@ -1276,6 +1305,8 @@ impl<'a> Gen<'a> {
         let f = self.f;
         let blk = f.block(b);
         self.cur_block = b;
+        self.walk = None;
+        self.walk_in = None;
         if self.s2() {
             self.enter_block2(b, entry);
             self.bind_block(b);
@@ -1314,6 +1345,10 @@ impl<'a> Gen<'a> {
                 }
                 self.pins = uses.clone();
                 self.inst_uses = uses;
+                // (constants and addresses emit no code)
+                if !matches!(i.op, IOp::Const(_) | IOp::Addr(..)) {
+                    self.walk_in = self.walk.take();
+                }
             }
             self.inst(i.res, &i.op);
             if let Some(r) = i.res {
@@ -1739,6 +1774,7 @@ impl<'a> Gen<'a> {
             && self.dirty(v)
             && self.live(v)
             && !self.saved_free.contains(&v)
+            && self.walk_skip != Some(v)
         {
             let need = match self.w(v) {
                 1 if self.s2() => self.find8(v, 0, Some(x)).is_none(),
@@ -2621,11 +2657,44 @@ impl<'a> Gen<'a> {
     // ------------------------------------------------------------ arithmetic
 
     fn bin(&mut self, v: Value, o: BinOp, x: Value, y: Value) {
+        if self.o.next.signed_half && o == BinOp::SDiv && self.num(y) == Some(2) && matches!(self.w(v), 1 | 2) {
+            self.signed_half(v, x);
+            return;
+        }
         match self.w(v) {
             1 => self.bin8(v, o, x, y),
             2 => self.bin16(v, o, x, y),
             4 => self.bin32(v, o, x, y),
             _ => {}
+        }
+    }
+
+    /// SRA rounds down. Biasing negative dividends by one first gives signed
+    /// division's truncation toward zero, including the most negative input.
+    fn signed_half(&mut self, v: Value, x: Value) {
+        let pair = if self.w(v) == 2 { Some(self.target16(v, x)) } else { None };
+        let (high, operand) = if let Some(p) = pair {
+            self.load16(p, x);
+            self.lock16(p);
+            self.overwrite16(p);
+            (p.halves().0, rr(p))
+        } else {
+            let q = self.target8(v, x);
+            self.load8(q, x);
+            self.overwrite(q);
+            (q, r(q))
+        };
+        let shift = self.new_label("half");
+        self.e(Mn::Bit, vec![n(7), r(high)]);
+        self.e(Mn::Jr, vec![cc(Cc::Z), lab(&shift)]);
+        self.e(Mn::Inc, vec![operand]);
+        self.label(&shift);
+        self.e(Mn::Sra, vec![r(high)]);
+        if let Some(p) = pair {
+            self.e(Mn::Rr, vec![r(p.halves().1)]);
+            self.def16(v, p);
+        } else {
+            self.def8_in(v, high);
         }
     }
 
@@ -2906,6 +2975,56 @@ impl<'a> Gen<'a> {
         true
     }
 
+    /// Register allocation round 2 (`mem-ctr`): a DJNZ loop counter that
+    /// lives in its home (the register search found no register for it
+    /// across the loop) is decremented there, at its latch: `dec (ix+d)`, or
+    /// `ld hl,home / dec (hl)` when HL holds nothing still needed, instead of
+    /// `ld a,(home) / dec a / ld (home),a` (9 T and 3 bytes less, 19 T in an
+    /// IX frame; A is kept). The latch's test reads the decrement's Z flag
+    /// and the edge back finds the new count in its home. `v = x - 1`, `x`
+    /// dies here and shares `v`'s home.
+    fn mem_step(&mut self, v: Value, x: Value) -> bool {
+        if !self.o.next.mem_ctr || !self.s2() || !self.o.next.djnz {
+            return false;
+        }
+        let cv = self.class[v.0 as usize];
+        let latch = self.cur_block;
+        if !self.djnz_ctr.iter().any(|(c, l)| *l == latch && self.class[c.0 as usize] == cv) {
+            return false;
+        }
+        if !self.same_home(v, x) || self.rm(v).is_some() || self.bloc[cv as usize].is_some() || self.w(x) != 1 {
+            return false;
+        }
+        if !self.in_mem(x) || self.find8(x, 0, None).is_some() || !self.dies(x) {
+            return false;
+        }
+        let h = self.home_of(v);
+        let op = match h {
+            Home::Ix(_) => self.hop(h, 0),
+            Home::Static(_) => {
+                let free = [H, L].iter().all(|r| {
+                    !self.is_locked(*r)
+                        && match self.regs[r.idx()] {
+                            Reg::Byte(w, _) => !self.live(w),
+                            Reg::Empty => true,
+                        }
+                });
+                if !free {
+                    return false;
+                }
+                self.overwrite16(HL);
+                let a = self.himm(h, 0);
+                self.e(Mn::Ld, vec![rr(HL), Op::Imm(a)]);
+                ind(HL)
+            }
+        };
+        self.pins.clear();
+        self.e(Mn::Dec, vec![op]);
+        self.zf = Some(v);
+        self.mark_home(v);
+        true
+    }
+
     fn bin8(&mut self, v: Value, o: BinOp, mut x: Value, mut y: Value) {
         if self.fold_pending[x.0 as usize] || self.fold_pending[y.0 as usize] {
             if self.fold_alu(v, o, x, y) {
@@ -2930,6 +3049,9 @@ impl<'a> Gen<'a> {
                 if let Some(c) = k {
                     let c = c & 0xFF;
                     if matches!((o, c), (BinOp::Add | BinOp::Sub, 1 | 0xFF)) {
+                        if (o == BinOp::Add) == (c == 0xFF) && self.mem_step(v, x) {
+                            return;
+                        }
                         let q = self.target8(v, x);
                         if q != A {
                             self.load8(q, x);
@@ -3229,6 +3351,20 @@ impl<'a> Gen<'a> {
                 let k = k.map(|c| if o == BinOp::Sub { c.wrapping_neg() & 0xFFFF } else { c });
                 if let Some(c) = k {
                     let s = c as u16 as i16;
+                    // (`chain-walk`: HL is `x + kk` after a word store)
+                    if let Some((wp, kk)) = self.walk_in
+                        && wp == x
+                        && (0..=3).contains(&(s - kk))
+                        && [H, L].iter().all(|y| self.regs[y.idx()] == Reg::Empty && !self.is_locked(*y))
+                    {
+                        self.walk_in = None;
+                        self.overwrite16(HL);
+                        for _ in 0..s - kk {
+                            self.e(Mn::Inc, vec![rr(HL)]);
+                        }
+                        self.def16(v, HL);
+                        return;
+                    }
                     if c & 0xFF == 0 && c != 0 {
                         // Whole pages: only the high byte changes.
                         let p = self.target16(v, x);
@@ -4480,6 +4616,23 @@ impl<'a> Gen<'a> {
         }
     }
 
+    /// Register allocation round 2 (`chain-walk`): is the next instruction
+    /// `p + c` (1 <= c <= 4) and the last use of `p`? A word store through
+    /// `p` in HL then leaves HL at `p + 1`, and `p + c` is `inc hl` from
+    /// there: `p` need not be copied to another pair first (`ptr-chain`
+    /// makes `p + 20` after a store to `p + 18` such an instruction).
+    fn walk_next(&self, p: Value) -> bool {
+        if !self.o.next.chain_walk || !self.s2() || self.remaining[p.0 as usize] != 1 || self.live_out_cur.has(p) || self.rm(p).is_some() {
+            return false;
+        }
+        let blk = self.f.block(self.cur_block);
+        let Some(nx) = blk.insts[self.cur_inst + 1..].iter().find(|i| !i.op.is_debug() && !matches!(i.op, IOp::Const(_) | IOp::Addr(..))) else { return false };
+        match nx.op {
+            IOp::Bin(BinOp::Add, a, c) | IOp::PtrAdd(a, c) if a == p && self.w(p) == 2 => self.num(c).is_some_and(|c| (1..=4).contains(&(c & 0xFFFF))),
+            _ => false,
+        }
+    }
+
     fn store(&mut self, p: Value, x: Value) {
         let w = self.w(x);
         match self.addr_mode(p) {
@@ -4598,10 +4751,20 @@ impl<'a> Gen<'a> {
                                 (r(qh), r(ql))
                             }
                         };
+                        // (`chain-walk`: the address's last use is the next
+                        // instruction, `p + c`: reached from the walked HL)
+                        let walk = self.walk_next(p);
+                        if walk {
+                            self.walk_skip = Some(p);
+                        }
                         self.overwrite16(HL);
+                        self.walk_skip = None;
                         self.e(Mn::Ld, vec![ind(HL), sl]);
                         self.e(Mn::Inc, vec![rr(HL)]);
                         self.e(Mn::Ld, vec![ind(HL), sh]);
+                        if walk {
+                            self.walk = Some((p, 1));
+                        }
                     }
                     _ => {
                         let ox = self.opnd(x);
@@ -5288,11 +5451,13 @@ impl<'a> Gen<'a> {
         }
         let blk = self.f.block(self.cur_block);
         let reads = |u: &Value| *u == v || matches!(self.remat[u.0 as usize], Some(Remat::Byte { src, .. }) if src == v);
+        // (`cold-calls`: in a rare block, across a run of calls too)
+        let cold = self.cold.get(self.cur_block.0 as usize).copied().unwrap_or(false);
         for (n, i) in blk.insts.iter().skip(self.cur_inst + 1).filter(|i| !i.op.is_debug()).enumerate() {
             if i.op.uses().iter().any(reads) {
                 return true;
             }
-            if n >= 6 || matches!(i.op, IOp::Call(..) | IOp::Asm(_)) {
+            if matches!(i.op, IOp::Asm(_)) || !cold && (n >= 6 || matches!(i.op, IOp::Call(..))) {
                 return false;
             }
         }

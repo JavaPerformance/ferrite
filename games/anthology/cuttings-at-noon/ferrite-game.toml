@@ -1,0 +1,19 @@
+name = "cuttings"
+title = "Cuttings at Noon"
+author = "Ferrite"
+year = 2026
+model = "48k"
+models = ["48k"]
+best = "48k"
+source = "main.bas"
+sources = ["../basic-support/machine.asm", "data.asm"]
+formats = ["tap"]
+compress = true
+
+[compile]
+opt = "speed"
+
+[kit]
+path = "../../kit"
+modules = ["core", "screen", "input"]
+strip = true

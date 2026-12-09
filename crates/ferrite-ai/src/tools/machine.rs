@@ -131,6 +131,14 @@ pub fn tools() -> Vec<Tool> {
             screenshot,
         ),
         Tool::new(
+            "studio_view",
+            "Read the Ferrite Studio window snapshot attached to this message, including its visible tools, panels and emulated screen. \
+             When no window was attached, returns a text status. Use screenshot for the current emulated Spectrum frame.",
+            Effect::ReadOnly,
+            object(json!({}), &[]),
+            studio_view,
+        ),
+        Tool::new(
             "screen_text",
             "Read the 32x24 character screen as text by matching each 8x8 cell against the ROM font (and the font \
              CHARS points to, or one at font_address). Cells that match no character show as '?'. Cheap: use it to \
@@ -694,6 +702,20 @@ fn screenshot(ws: &mut Workspace, a: &Args) -> Result<ToolOutput, String> {
     let paper = a.str("area") == Some("paper");
     let (png, w, h) = screenshot_png(&ws.machine, scale(a), paper);
     Ok(ToolOutput::text(format!("screenshot {w}x{h}, {}", status_line(ws))).with_image(png, w, h))
+}
+
+fn studio_view(ws: &mut Workspace, _: &Args) -> Result<ToolOutput, String> {
+    let Some(png) = &ws.studio_view else {
+        return Ok(ToolOutput::text("No Studio window was attached to this message. The screenshot tool can show the emulated Spectrum frame."));
+    };
+    // The app's in-memory capture encoder writes an RGB PNG with an IHDR.
+    let header = png.get(..24).filter(|h| h.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")).ok_or("Invalid Studio window image.")?;
+    let width = u32::from_be_bytes(header[16..20].try_into().unwrap());
+    let height = u32::from_be_bytes(header[20..24].try_into().unwrap());
+    if png.len() > 5 * 1024 * 1024 / 2 || !(1..=1600).contains(&width) || !(1..=1600).contains(&height) {
+        return Err("The Studio window image exceeds the attachment limits.".into());
+    }
+    Ok(ToolOutput::text(format!("Ferrite Studio window attached to this message ({width}x{height}).")).with_image(png.clone(), width, height))
 }
 
 fn attr_text(a: u8) -> String {

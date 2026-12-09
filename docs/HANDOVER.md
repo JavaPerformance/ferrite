@@ -6,6 +6,8 @@ and the plan for the track you take up. Everything a new agent needs
 should be here or linked from here. If something isn't, the history is in
 `docs/OVERNIGHT-2026-12-07.md`.
 
+**Current pickup, 9 December 2026.** Read the [Ferrite AI operator guide](studio/AI-REFERENCE.md) for the distinction between host, guest and project and for two reproducible operating exercises. The [release checks](RELEASE-QUALIFICATION.md) cover the Studio, individual workloads, packaging and outstanding native acceptance. The [collection index](../games/anthology/README.md) opens the twenty playable source projects. The 200-page manual is `Ferrite-Studio-Manual.pdf` in desktop distributions and `tmp/creator-release/Ferrite-Studio-Manual.pdf` in this checkout. The user deferred the original steered 48K six-object sprite demo. Section 0 below is the historical handover.
+
 ## 0. READ THIS FIRST: state at 18:20 on 2026-12-08 (Claude's usage nearly exhausted)
 
 Claude's weekly usage was at 96 % when this was written, so these jobs may
@@ -21,7 +23,7 @@ and in `docs/OVERNIGHT-2026-12-07.md`.
 * **The disk:** cleaned to 141 GB free at 18:10.
 
 **Next, in this order:**
-1. **The S8 false-alarm bug** (small; `docs/studio/S8.md`, "Known bug").
+1. **S8 false crash alerts** were fixed on December 9. See job J below.
 2. **Register allocation rounds 2-4** (PROGRESS.md "Register allocation, round 1", "next rounds"):
    * loop counters in registers with DJNZ;
    * invariant and stride hoisting;
@@ -31,6 +33,44 @@ and in `docs/OVERNIGHT-2026-12-07.md`.
 4. **The C plan:** data sections, which need the user's go-ahead.
 5. **The rest of part B:** U6.2-U6.6, U4.1 D10, D11 and D13, and each stage's leftovers (section 0.3).
 6. **The ESP32 board as a target** (ROADMAP, "Future").
+
+**E. Glimmerwood polish: DONE 22:15.**
+* **The late frame is fixed:** 0 late frames on the 48K, 128K and +3 (`gw_budget`; 1.0 had 0, 5 and 6). The HUD now draws at most 3 glyphs a frame, and lantern icons only on a lit/out change.
+* **The release tapes are re-blessed:** .tap 28,872 B, `d7eb892f...`; .tzx 29,258 B, `91864b49...`. The old ones are in tmp/glimmerwood-polish/release-before/.
+* **Tests:** games 287, studio 451, `kit1_identity` and GW2's replay pass.
+* **Not applied:** the creature art. A draft is in tmp/glimmerwood-polish/art-proposal/, for the user to judge.
+* **Still open:** see games/showcase/README.md "Known gaps". The busiest 128K frame has only about 500 T to spare, and the 48K three-garden beam race went from 0 to 0.55 % (limit 2 %) because the autopilot's route changed.
+
+**J. False crash alerts. Completed December 9.** Both the regular Studio and the fast PGO build passed headless checks for Saltglass, Tideway and Glimmerwood, including Glimmerwood 2 on the 128K. Both still explained a deliberate stack imbalance. The implementation, regressions and limits are in [the S8 report](studio/S8.md). The full verification results and screenshots are in [the local verification record](../tmp/job-j-verify-RlDC5a/README.md).
+
+**I. Tideway sound: DONE 01:15.**
+* **On the 128K:** an engine using the AY envelope sawtooth, with 5 gears, gliding every frame through `tw_isr` on the Kit's ISR hook (no Kit change). The nearest car has a doppler voice on channel B, and channel C carries continuous screech or gravel. The effects are decayed in software.
+* **On the 48K:** screech chirps.
+* **Cost and rates:** about 12 kT an update. The rates are unchanged: 128K rate 5 with 0 late updates, 48K rate 6 with 3 late.
+* **Memory:** 221 bytes left below ROAD_TAB.
+* **Tests:** games 288; the screenshots are identical. The tape is games/tideway/build/tideway.tap (15,500 B).
+* **Listening:** the WAVs and plots are in tmp/tideway-sound/, for the user's ears.
+
+**H. Tideway speed: DONE 00:30 (2026-12-09).**
+* **Cheaper updates:** each update costs about 10-13 % less (128K median 292.6 to 262.5 kT, 90th percentile 341.9 to 295.4) through road.asm, scale.asm and main.c changes. The output is byte-exact, and all 15 Tideway screenshots are identical.
+* **Same rates:** still 10/s on the 128K and 8.3/s on the 48K. Rate 4 still runs 2.4 % late. The 128K now has 0 late updates, and the 48K has 3 instead of 15.
+* **The compiler's rounds gave Tideway nothing measurable,** because its time is in the Kit's asm.
+* **Next for rate 4:** rewrite road_draw so runs are written as their ends are found (about 25 kT). See games/tideway/README.md "Speed".
+* **Gates:** games 287, kit1_identity, kit10, kit_contracts. The tape is games/tideway/build/tideway.tap.
+
+**G. Glimmerwood's playable web page: built locally, NOT published.** It is at tmp/glimmerwood-web/2026-12-08/web.
+* **How it was made:** `ferrite --release games/showcase --release-outputs web,play`. The release then moved out of games/showcase into tmp/.
+* **Checks:** 8 release checks pass, and release-browser.mjs passes 3 of 3 offline. Since the user found it, a model switch from the menu reloads the game on the new machine (ports/web/web/js/app.js `setModel` and `playRelease(model)`; the browser test checks it). The page plays on the 128K, after a fix in crates/ferrite/src/release.rs: the page now uses the manifest's `best`.
+* **Publishing waits for the user's explicit yes.** The proposed home is a new public repo `JavaPerformance/glimmerwood`, holding only the page, with GitHub Pages. A Pages site is public, and it includes the compiled wasm emulator.
+
+**F. Register allocation, round 2: DONE 23:20.** `mem-ctr`, `cold-calls`, `chain-walk` and `jump-thread` are `--next` defaults (`ZXC_NEXT_EXTRA=no-ra2` brings back round 1's code).
+* **Gains:**
+  * GW2 `step` −3.2 to −3.6 %, whole update −0.9 to −1.5 %, C −37 B;
+  * blit_step's compiler share is 1.01x;
+  * bench geomean 2.460x;
+  * Low Orbit's +12 B undone.
+* **Not reached:** hoisting (item 2). The next rounds are in PROGRESS.md "Register allocation, round 2".
+* **Small loss:** the Kit's demo-c is +7 B. The fix was reverted because it moved a golden's timing.
 
 ### 0.1 The jobs of 2026-12-08 afternoon (all finished)
 
@@ -86,7 +126,6 @@ See UPLAN "U6.1", with shots in `docs/studio/ux/u61/`. It added the piano roll, 
   ready (`ports/web/tests/chrome.mjs`). Headless Chrome is
   `/usr/bin/google-chrome-beta --headless=new --no-sandbox`, with its own
   profile, offline.
-* **A known bug, to fix first (small):** S8's crash detector raises a false "Why did it crash?" when a tape starts. The ROM's `USR` entry (PUSH BC; RET at $34BA/$34BB) and the compressed tape's start-up code are taken for a crash. The diagnosis and the fix are in `docs/studio/S8.md`, "Known bug".
 * **Each stage's leftovers**, listed in its done note in
   `docs/PART-B-STAGES.md` and in S7.md, S8.md and MEMORY.md.
 * **The user to check on a real monitor:** U4.1's D9 (motion at 100-200 Hz)
@@ -195,6 +234,8 @@ See `docs/studio/CRT.md` §12/§14, `docs/studio/DISPLAY-GUIDE.md` and `ports/we
 ### Finished: S8, an AI that plays and explains (14:05)
 
 See `docs/studio/S8.md`, with shots in `docs/studio/ux/s8/`. It added the crates `zx-crash` (the crash walk-back: three constructed crashes traced to the right line with no model) and `zx-playreport` (the play report: on Swarm, deterministic per seed), the AI tools `explain_crash`, `source_of`, `who_wrote_at` and `play_report`, and the "Why did it crash?" banner and window. Left: S8.md section 7 ("ask anything about the run", a shadow stack, and others).
+
+December 9 follow-up. Job J fixed the crash banner during healthy tape starts. Section 0 lists the verification record and both rebuilt binaries passed the same UI checks.
 
 ### Finished: U5.3, the animation studio (13:29)
 

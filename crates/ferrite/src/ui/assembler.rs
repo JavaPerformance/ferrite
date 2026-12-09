@@ -701,8 +701,14 @@ pub fn highlight_for(lang: Lang, text: &str, font: FontId) -> LayoutJob {
 }
 
 /// The same file (the same path, or the same file reached another way).
-fn same_file(a: &Path, b: &Path) -> bool {
+pub(super) fn same_file(a: &Path, b: &Path) -> bool {
     a == b || matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(x), Ok(y)) if x == y)
+}
+
+fn under_project(path: &Path, dir: &Path) -> bool {
+    let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+    path.strip_prefix(dir).is_ok_and(|rel| !rel.components().any(|c| c == std::path::Component::ParentDir))
+        || matches!((dir.canonicalize(), path.canonicalize()), (Ok(root), Ok(file)) if file.starts_with(&root))
 }
 
 fn file_name(p: &Path) -> String {
@@ -2119,27 +2125,44 @@ impl Assembler {
     /// build).
     pub fn dirty_under(&self, dir: Option<&Path>) -> Vec<u64> {
         let Some(dir) = dir else { return Vec::new() };
-        let canon = std::fs::canonicalize(dir).ok();
         self.docs
             .iter()
-            .filter(|d| d.dirty())
-            .filter(|d| {
-                d.path.as_deref().is_some_and(|p| {
-                    p.starts_with(dir)
-                        || canon.as_ref().is_some_and(|c| std::fs::canonicalize(p).is_ok_and(|q| q.starts_with(c)))
-                })
-            })
+            .filter(|d| d.dirty() && d.path.as_deref().is_some_and(|p| under_project(p, dir)))
             .map(|d| d.id)
             .collect()
     }
 
-    /// Save these tabs (to their files).
-    pub fn save_ids(&mut self, ids: &[u64]) {
-        for d in self.docs.iter_mut().filter(|d| ids.contains(&d.id)) {
-            if let Some(p) = d.path.clone() {
-                d.save_to(p);
+    pub(super) fn paths_for(&self, ids: &[u64]) -> Vec<PathBuf> {
+        self.docs.iter().filter(|d| ids.contains(&d.id)).filter_map(|d| d.path.clone()).collect()
+    }
+
+    /// The caller has resolved all changes to files belonging to this project.
+    pub(super) fn project_closed(&mut self, dir: &Path) {
+        for i in (0..self.docs.len()).rev() {
+            if self.docs[i].path.as_deref().is_some_and(|p| under_project(p, dir)) {
+                self.remove_doc(i);
             }
         }
+        self.project_dir = None;
+        self.want_build = None;
+        self.want_reveal = None;
+        self.want_move = None;
+        self.build_unchecked = false;
+        self.build_prompt = None;
+        self.files_cache = None;
+        self.quick = None;
+        self.fif = FindInFiles::default();
+    }
+
+    /// Save these tabs (to their files).
+    pub fn save_ids(&mut self, ids: &[u64]) -> Result<(), String> {
+        let mut result = Ok(());
+        for d in self.docs.iter_mut().filter(|d| ids.contains(&d.id)) {
+            if let Some(p) = d.path.clone() && !d.save_to(p) && result.is_ok() {
+                result = Err(d.status.clone());
+            }
+        }
+        result
     }
 
     /// A build was asked for with these tabs changed: ask first.
@@ -2151,7 +2174,7 @@ impl Assembler {
         let Some((run, ids)) = self.build_prompt.take() else { return };
         match a {
             BuildAnswer::Save => {
-                self.save_ids(&ids);
+                let _ = self.save_ids(&ids);
                 self.want_build = Some(run);
                 self.build_unchecked = true;
             }
@@ -2256,10 +2279,7 @@ impl Assembler {
 
     /// The file is part of the open game project.
     fn in_project(&self, p: &Path) -> bool {
-        self.project_dir.as_deref().is_some_and(|d| {
-            p.starts_with(d)
-                || matches!((std::fs::canonicalize(p), std::fs::canonicalize(d)), (Ok(a), Ok(b)) if a.starts_with(&b))
-        })
+        self.project_dir.as_deref().is_some_and(|d| under_project(p, d))
     }
 
     /// Run find in files for the field's text.
@@ -4307,6 +4327,7 @@ mod tests {
     #[test]
     fn untitled_c_tab() {
         let text = std::fs::read_to_string(crate::ui::code::lang::tests::games().join("kit/demo-c/main.c")).unwrap();
+        let kit_include = text.lines().position(|line| line == "#include \"kit.h\"").unwrap();
         let mut a = Assembler::new(None, Some(text.clone()));
         let d = a.doc().unwrap();
         assert!(d.path.is_none());
@@ -4322,7 +4343,7 @@ mod tests {
         crate::ui::code::lang::tests::wait_for(&mut a.lang, "the C check", |s| s.checked(id, v));
         let diags = a.lang.diagnostics(id, v);
         assert_eq!(diags.len(), 1, "{diags:?}");
-        assert_eq!((diags[0].source, diags[0].line), ("c", 6), "on #include \"kit.h\": {diags:?}");
+        assert_eq!((diags[0].source, diags[0].line), ("c", kit_include), "on #include \"kit.h\": {diags:?}");
         assert!(!a.lang.flood(id, v));
         // Chosen: asm (floods: the first few marked), then Text (no checks).
         a.docs[0].set_lang_choice(Some(Lang::Asm));

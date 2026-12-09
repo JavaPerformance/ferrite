@@ -1,0 +1,29 @@
+model = "48k"
+
+[[test]]
+name = "A laser hit chips the gun while the road remains locked"
+function = "damage_gate"
+args = [1]
+memory = [{address="_gate_hp",value=3}, {address="_gates",value=0}]
+expect_memory = [{address="_gate_hp",value=2}, {address="_gates",value=0}]
+
+[[test]]
+name = "The last hit releases exactly one gate"
+function = "damage_gate"
+args = [1]
+memory = [{address="_gate_hp",value=1}, {address="_gates",value=1}, {address="_score_tens",value=10}]
+expect_memory = [{address="_gate_hp",value=0}, {address="_gates",value=2}, {address="_score_tens",value=20}]
+
+[[test]]
+name = "A pulse against a wreck cannot score a second gate"
+function = "damage_gate"
+args = [1]
+memory = [{address="_gate_hp",value=0}, {address="_gates",value=2}, {address="_score_tens",value=20}]
+expect_memory = [{address="_gate_hp",value=0}, {address="_gates",value=2}, {address="_score_tens",value=20}]
+
+[[test]]
+name = "Actors outside the playfield leave the dashboard intact"
+routine = "actor"
+registers = {B=24, C=160, D=0, E=71}
+memory = [{address=0x5083,value=165}, {address=0x5a83,value=90}]
+expect_memory = [{address=0x5083,value=165}, {address=0x5a83,value=90}]

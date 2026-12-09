@@ -117,6 +117,8 @@ impl Program {
 pub struct Options {
     /// Only tests whose name or routine contains this (case-insensitive).
     pub filter: Option<String>,
+    /// Keep the completed setup and resolved arguments for interactive debugging.
+    pub debug_fixtures: bool,
     /// Only this test file (`tests/maths.toml` or `maths.toml`).
     pub file: Option<String>,
     /// Write PNG snapshots that are missing or differ, instead of failing.
@@ -124,9 +126,26 @@ pub struct Options {
     pub cancel: Option<Arc<AtomicBool>>,
 }
 
+/// The build and setup of the recorded run. Tests in a file share its RAM image.
+#[derive(Clone, Debug)]
+pub struct DebugFixture {
+    setup: Arc<Vec<u8>>,
+    call: CallSpec,
+}
+
+impl DebugFixture {
+    /// Restore file setup, typed arguments, stack and entry PC without running an instruction.
+    pub fn restore(&self, m: &mut Machine) -> Result<(), String> {
+        m.load_state(&self.setup)?;
+        call::prepare(m, &self.call)?;
+        Ok(())
+    }
+}
+
 /// The result of one test.
 #[derive(Clone, Debug, Default)]
 pub struct TestResult {
+    pub fixture: Option<DebugFixture>,
     pub file: String,
     pub line: usize,
     pub name: String,
@@ -148,6 +167,7 @@ pub struct TestResult {
 /// The result of a run.
 #[derive(Clone, Debug, Default)]
 pub struct Report {
+    pub debug_info: Option<Arc<zxc_debug::DebugInfo>>,
     pub title: String,
     pub model: Option<Model>,
     /// The project did not build.
@@ -281,7 +301,9 @@ pub fn run_files(program: &Program, files: &[TestFile], project: Option<&dyn Pro
     let t0 = Instant::now();
     let mut runner = Runner::new(program);
     runner.cancel = opts.cancel.clone();
+    runner.debug_fixtures = opts.debug_fixtures;
     let mut report = Report {
+        debug_info: program.project.as_ref().filter(|_| opts.debug_fixtures).map(|p| Arc::new(p.build.debug.clone())),
         title: program.title.clone(),
         model: Some(program.model),
         build_ms: program.build_ms,
@@ -331,6 +353,7 @@ pub fn run_files(program: &Program, files: &[TestFile], project: Option<&dyn Pro
 
 /// A machine per model, with its clean state.
 pub struct Runner<'a> {
+    debug_fixtures: bool,
     program: &'a Program,
     machines: HashMap<Model, (Machine, Result<Vec<u8>, String>)>,
     pub load_ms: f64,
@@ -339,7 +362,7 @@ pub struct Runner<'a> {
 
 impl<'a> Runner<'a> {
     pub fn new(program: &'a Program) -> Runner<'a> {
-        Runner { program, machines: HashMap::new(), load_ms: 0.0, cancel: None }
+        Runner { program, debug_fixtures: false, machines: HashMap::new(), load_ms: 0.0, cancel: None }
     }
 
     fn cancelled(&self) -> bool {
@@ -376,6 +399,7 @@ impl<'a> Runner<'a> {
                 }),
             },
         };
+        let start = start.map(Arc::new);
         let mut out = Vec::new();
         for t in tests {
             if self.cancelled() {
@@ -399,7 +423,7 @@ impl<'a> Runner<'a> {
                     if let Err(e) = m.load_state(state) {
                         r.failures.push(e);
                     } else {
-                        run_test(m, program, t, &mut r, project, update, cancel.clone());
+                        run_test(m, program, t, &mut r, project, update, cancel.clone(), self.debug_fixtures.then_some(state));
                     }
                 }
             }
@@ -533,6 +557,7 @@ fn run_test(
     project: Option<&dyn ProjectFiles>,
     update: bool,
     cancel: Option<Arc<AtomicBool>>,
+    debug_setup: Option<&Arc<Vec<u8>>>,
 ) {
     if let Some(e) = &t.error {
         r.failures.push(e.clone());
@@ -638,6 +663,9 @@ fn run_test(
             return;
         }
     };
+    if let Some(setup) = debug_setup {
+        r.fixture = Some(DebugFixture { setup: setup.clone(), call: spec });
+    }
     r.tstates = Some(c.tstates);
     r.end = Some(c.end);
     let f = &mut r.failures;

@@ -296,9 +296,18 @@ impl Studio {
         Some(e)
     }
 
+    /// Engine measurements belong to the game against which they ran.
+    pub fn set_project(&mut self, dir: Option<&std::path::Path>) {
+        if self.project.as_deref() != dir {
+            self.project = dir.map(std::path::Path::to_path_buf);
+            self.engine = None;
+            self.engine_result = None;
+        }
+    }
+
     /// The page (under the graphics studio's toolbar).
     pub fn ui(&mut self, ui: &mut egui::Ui, s: &mut Session, env: &Env<'_>) {
-        self.project = env.project.map(std::path::Path::to_path_buf);
+        self.set_project(env.project);
         if let Some(rx) = &self.engine
             && let Ok(r) = rx.try_recv()
         {

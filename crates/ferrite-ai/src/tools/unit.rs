@@ -88,6 +88,7 @@ fn options(ws: &Workspace, a: &Args) -> Options {
         file: a.str("file").map(str::to_string),
         update_snapshots: a.bool_or("update_snapshots", false),
         cancel: Some(ws.cancel.clone()),
+        ..Default::default()
     }
 }
 

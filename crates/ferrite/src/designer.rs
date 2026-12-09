@@ -77,7 +77,7 @@ pub enum FromWorker {
 }
 
 enum Job {
-    Send { text: String, settings: Settings, mode: ModeChoice, project: PathBuf },
+    Send { text: String, settings: Settings, mode: ModeChoice, project: PathBuf, studio_view: Option<Vec<u8>> },
     Reset { settings: Settings, project: PathBuf },
 }
 
@@ -153,11 +153,17 @@ impl AutoApprove {
     }
 }
 
+enum WorkerState {
+    Idle,
+    BorrowingMachine(CancelHandle),
+    Closed,
+}
+
 pub struct Designer {
     tx: Sender<Job>,
     pub rx: Receiver<FromWorker>,
-    cancel: Arc<Mutex<Option<CancelHandle>>>,
-    busy: Arc<AtomicBool>,
+    state: Arc<Mutex<WorkerState>>,
+    emu: Sender<Command>,
     auto: Arc<AutoApprove>,
 }
 
@@ -165,17 +171,16 @@ impl Designer {
     pub fn new(emu: Sender<Command>, waker: Waker) -> Designer {
         let (tx, jobs) = mpsc::channel();
         let (out, rx) = mpsc::channel();
-        let cancel = Arc::new(Mutex::new(None));
-        let busy = Arc::new(AtomicBool::new(false));
+        let state = Arc::new(Mutex::new(WorkerState::Idle));
         let auto = Arc::new(AutoApprove::default());
-        let (c, b, a) = (cancel.clone(), busy.clone(), auto.clone());
+        let (worker_state, worker_emu, approvals) = (state.clone(), emu.clone(), auto.clone());
         let r = std::thread::Builder::new()
             .name("ai-designer".into())
-            .spawn(move || worker(jobs, out, emu, waker, c, b, a));
+            .spawn(move || worker(jobs, out, worker_emu, waker, worker_state, approvals));
         if let Err(e) = r {
             log::error!("cannot start the designer thread: {e}");
         }
-        Designer { tx, rx, cancel, busy, auto }
+        Designer { tx, rx, state, emu, auto }
     }
 
     /// Which questions to answer "allow" without asking (takes effect at
@@ -187,17 +192,14 @@ impl Designer {
 
     /// Send a message with the speed mode's model and effort (a mode
     /// change keeps the session and its conversation).
-    pub fn send(&self, text: String, settings: Settings, mode: ModeChoice, project: PathBuf) {
-        self.busy.store(true, Ordering::SeqCst);
-        let _ = self.tx.send(Job::Send { text, settings, mode, project });
+    pub fn send(&self, text: String, settings: Settings, mode: ModeChoice, project: PathBuf, studio_view: Option<Vec<u8>>) {
+        let _ = self.tx.send(Job::Send { text, settings, mode, project, studio_view });
     }
 
     /// Stop a running send (the Stop button): the API request, or the
     /// CLI's process group and the tools it is running.
     pub fn stop(&self) {
-        if let Ok(c) = self.cancel.lock()
-            && let Some(c) = c.as_ref()
-        {
+        if let WorkerState::BorrowingMachine(c) = &*self.state.lock().unwrap_or_else(|e| e.into_inner()) {
             c.cancel();
         }
     }
@@ -211,8 +213,14 @@ impl Designer {
 
 impl Drop for Designer {
     fn drop(&mut self) {
-        // A CLI must not outlive the panel.
-        self.stop();
+        // Return the running machine now. An old worker finishing later
+        // must never restore its machine over the newly opened game.
+        self.set_auto_approve(false, false);
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if let WorkerState::BorrowingMachine(handle) = std::mem::replace(&mut *state, WorkerState::Closed) {
+            handle.close();
+            let _ = self.emu.send(Command::AiEnd(None));
+        }
     }
 }
 
@@ -221,8 +229,7 @@ fn worker(
     out: Sender<FromWorker>,
     emu: Sender<Command>,
     waker: Waker,
-    cancel: Arc<Mutex<Option<CancelHandle>>>,
-    busy: Arc<AtomicBool>,
+    state: Arc<Mutex<WorkerState>>,
     auto: Arc<AutoApprove>,
 ) {
     let mut current: Option<(PathBuf, Settings, Brain)> = None;
@@ -231,6 +238,9 @@ fn worker(
         waker();
     };
     for job in jobs {
+        if matches!(*state.lock().unwrap_or_else(|e| e.into_inner()), WorkerState::Closed) {
+            break;
+        }
         match job {
             Job::Reset { settings, project } => {
                 if !current.as_ref().is_some_and(|(p, s, _)| *p == project && *s == settings) {
@@ -248,7 +258,7 @@ fn worker(
                     say(FromWorker::Event(DesignerEvent::Error { message: e.to_string(), retryable: false }));
                 }
             }
-            Job::Send { text, settings, mode, project } => {
+            Job::Send { text, settings, mode, project, studio_view } => {
                 let fresh = !current.as_ref().is_some_and(|(p, s, _)| *p == project && *s == settings);
                 if fresh {
                     current = None;
@@ -272,7 +282,6 @@ fn worker(
                             current = Some((project.clone(), settings.clone(), b));
                         }
                         Err(e) => {
-                            busy.store(false, Ordering::SeqCst);
                             say(FromWorker::Finished(Err(e)));
                             continue;
                         }
@@ -280,13 +289,16 @@ fn worker(
                 }
                 let Some((_, _, session)) = current.as_mut() else { continue };
                 session.set_mode(&mode);
-                if let Ok(mut c) = cancel.lock() {
-                    *c = Some(session.cancel_handle());
-                }
                 // Borrow the machine the user sees.
                 let ws = session.workspace().clone();
+                ws.lock().unwrap_or_else(|e| e.into_inner()).set_studio_view(studio_view);
                 let (rtx, rrx) = mpsc::channel();
-                let _ = emu.send(Command::AiBegin(rtx));
+                {
+                    let mut state = state.lock().unwrap_or_else(|e| e.into_inner());
+                    if matches!(*state, WorkerState::Closed) { break; }
+                    *state = WorkerState::BorrowingMachine(session.cancel_handle());
+                    let _ = emu.send(Command::AiBegin(rtx));
+                }
                 let borrowed = match rrx.recv_timeout(Duration::from_secs(3)) {
                     Ok((model, state)) => {
                         if let Ok(mut w) = ws.lock() {
@@ -295,21 +307,29 @@ fn worker(
                                 w.machine = m;
                             }
                         }
-                        let _ = emu.send(Command::AiShow(ws.clone()));
                         true
                     }
                     Err(_) => false,
                 };
+                {
+                    let state = state.lock().unwrap_or_else(|e| e.into_inner());
+                    if matches!(*state, WorkerState::Closed) { break; }
+                    if borrowed {
+                        let _ = emu.send(Command::AiShow(ws.clone()));
+                    }
+                }
                 let (o, w) = (out.clone(), waker.clone());
                 let r = session.send(&text, move |e| {
                     let _ = o.send(FromWorker::Event(e));
                     w();
                 });
-                let _ = emu.send(Command::AiEnd(borrowed.then_some(ws)));
-                if let Ok(mut c) = cancel.lock() {
-                    *c = None;
+                ws.lock().unwrap_or_else(|e| e.into_inner()).set_studio_view(None);
+                {
+                    let mut state = state.lock().unwrap_or_else(|e| e.into_inner());
+                    if matches!(*state, WorkerState::Closed) { break; }
+                    let _ = emu.send(Command::AiEnd(borrowed.then_some(ws)));
+                    *state = WorkerState::Idle;
                 }
-                busy.store(false, Ordering::SeqCst);
                 say(FromWorker::Finished(r.map_err(|e| e.to_string())));
             }
         }
@@ -510,6 +530,25 @@ mod tests {
     use crate::emu::tests::{spawn, wait_for};
     use ferrite_ai::designer::StopKind;
 
+    #[test]
+    fn close_project_returns_borrowed_machine_before_worker_finishes() {
+        let project = tempfile::tempdir().unwrap();
+        let (emu, commands) = mpsc::channel();
+        let designer = Designer::new(emu, Arc::new(|| {}));
+        let settings = Settings {
+            backend: AiBackend::ClaudeCode, cli_program: Some(project.path().join("no-provider")),
+            budget_usd: 0.1, api_key: None, base_url: None, max_steps: 1, compact_at_tokens: 0, cli_env: vec![],
+        };
+        designer.send("Manual test".into(), settings, Config::default().ai.current().clone(), project.path().into(), None);
+        let Command::AiBegin(reply) = commands.recv_timeout(Duration::from_secs(3)).unwrap() else {
+            panic!("The worker should ask to borrow the machine");
+        };
+        drop(designer);
+        assert!(matches!(commands.try_recv(), Ok(Command::AiEnd(None))));
+        drop(reply);
+        assert!(matches!(commands.recv_timeout(Duration::from_secs(3)), Err(mpsc::RecvTimeoutError::Disconnected)));
+    }
+
     /// "Always allow" covers its own kind of question only.
     #[test]
     fn auto_approve_covers_its_kind_only() {
@@ -572,7 +611,7 @@ mod tests {
         };
         let last_settings = settings.clone();
         let deep = ModeChoice { model: "claude-opus-5-5".into(), effort: "high".into() };
-        d.send("What is on the screen?".into(), settings, deep, dir.clone());
+        d.send("What is on the screen?".into(), settings, deep, dir.clone(), None);
         let mut events = Vec::new();
         let t0 = std::time::Instant::now();
         let outcome = loop {
@@ -618,7 +657,7 @@ mod tests {
         // new session is opened), with the mode's model and effort.
         let mut asked = None;
         let quick = ModeChoice { model: "claude-sonnet-5-5".into(), effort: "medium".into() };
-        d.send("Write a design document".into(), last_settings.clone(), quick, dir.clone());
+        d.send("Write a design document".into(), last_settings.clone(), quick, dir.clone(), None);
         let mut events = Vec::new();
         let r = loop {
             match d.rx.recv_timeout(Duration::from_secs(30)).expect("worker") {
@@ -716,7 +755,7 @@ mod tests {
         };
         let run = |text: &str, mode: (&str, &str), answer: Approval| {
             let mode = ModeChoice { model: mode.0.into(), effort: mode.1.into() };
-            d.send(text.into(), settings.clone(), mode, dir.clone());
+            d.send(text.into(), settings.clone(), mode, dir.clone(), None);
             let mut events = Vec::new();
             let mut asked = Vec::new();
             let mut opened = None;

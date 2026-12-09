@@ -189,6 +189,9 @@ impl LayoutCfg {
 
     /// The tab is on screen: studio mode, its dock open, the active tab.
     pub fn visible(&self, tab: TabId) -> bool {
+        if self.mode == UiMode::Studio && let Some(workspace) = self.workspace_tab() {
+            return tab == workspace;
+        }
         // U1.3: swapped, the Editor is in the centre.
         if tab == TabId::Assembler && self.swap.as_ref().is_some_and(|s| !s.suspended) && self.side_of(tab).is_some() {
             return self.mode == UiMode::Studio;
@@ -258,6 +261,8 @@ pub trait Tabs {
 #[derive(Debug, Default)]
 pub struct Events {
     pub closed: Vec<TabId>,
+    pub help: Option<TabId>,
+    pub selected: Option<TabId>,
 }
 
 impl DockState {
@@ -344,7 +349,7 @@ impl DockState {
             if open {
                 self.expanded(ui, layout, side, tabs, &mut ev);
             } else {
-                self.folded(ui, layout, side, tabs);
+                self.folded(ui, layout, side, tabs, &mut ev);
             }
             open
         });
@@ -415,11 +420,10 @@ impl DockState {
 
     /// The folded dock: a column of tab icons at the side, the tab strip
     /// alone at the bottom.
-    fn folded(&mut self, ui: &mut Ui, layout: &mut LayoutCfg, side: DockSide, tabs: &mut dyn Tabs) {
+    fn folded(&mut self, ui: &mut Ui, layout: &mut LayoutCfg, side: DockSide, tabs: &mut dyn Tabs, ev: &mut Events) {
         let full = ui.max_rect();
         if side == DockSide::Bottom {
-            let mut ev = Events::default();
-            let (strip, chips) = self.strip(ui, layout, side, tabs, &mut ev, full, false);
+            let (strip, chips) = self.strip(ui, layout, side, tabs, ev, full, false);
             self.targets.push(DropTarget { side, rect: full, strip: Some(strip), chips });
             ui.expand_to_include_rect(full);
             return;
@@ -449,8 +453,9 @@ impl DockState {
             if tabs.attention(t) {
                 attention_dot(ui, rect.right_top() + vec2(-5.0, 5.0));
             }
-            if r.on_hover_text(title).clicked() {
+            if r.on_hover_text(format!("{title}\n{}", super::help::tasks::for_tab(t).tip)).clicked() {
                 layout.focus(t);
+                ev.selected = Some(t);
             }
             chips.push((t, rect));
             y += 28.0;
@@ -552,15 +557,17 @@ impl DockState {
             if tabs.attention(t) {
                 attention_dot(ui, pos2(rect.min.x + 5.0, rect.min.y + 6.0));
             }
-            let resp = if compact_chip { resp.on_hover_text(tabs.title(t)) } else { resp };
             // The close button of the active tab.
+            let mut over_close = false;
             if is_active {
                 let c = Rect::from_center_size(
                     pos2(rect.max.x - pad - close_w / 2.0 + 4.0, rect.center().y),
                     vec2(16.0, 16.0),
                 );
                 let cr = ui.interact(c, id.with("close"), Sense::click());
-                cr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Close {title}")));
+                over_close = ui.rect_contains_pointer(c);
+                let label = if t == TabId::Project { "Hide Project panel".into() } else { format!("Close {title}") };
+                cr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &label));
                 let x_color = if cr.hovered() {
                     painter.rect_filled(c, 3.0, ui.visuals().widgets.hovered.bg_fill);
                     ui.visuals().strong_text_color()
@@ -568,12 +575,21 @@ impl DockState {
                     ui.visuals().weak_text_color()
                 };
                 painter.text(c.center(), Align2::CENTER_CENTER, "🗙", FontId::proportional(10.0), x_color);
-                if cr.on_hover_text("Close (middle click)").clicked() {
+                let tip = if t == TabId::Project {
+                    "Hide the Project panel. To close the game project, choose File → Close project."
+                } else {
+                    "Close (middle click)"
+                };
+                if cr.on_hover_text(tip).clicked() {
                     ev.closed.push(t);
                 }
             }
+            if !over_close {
+                resp.clone().on_hover_text(format!("{title}\n{}", super::help::tasks::for_tab(t).tip));
+            }
             if resp.clicked() {
                 layout.focus(t);
+                ev.selected = Some(t);
             }
             if resp.middle_clicked() {
                 ev.closed.push(t);
@@ -582,6 +598,10 @@ impl DockState {
                 self.drag = Some(t);
             }
             resp.context_menu(|ui| {
+                if ui.button("Help for this panel").clicked() {
+                    ev.help = Some(t);
+                    ui.close();
+                }
                 for (s, label) in [
                     (DockSide::Left, "Move to the left dock"),
                     (DockSide::Right, "Move to the right dock"),
@@ -906,7 +926,8 @@ mod tests {
         let mut h = Harness::new(crate::config::UiMode::Studio);
         h.ctx.enable_accesskit();
         h.ui.open_tab(TabId::Controls);
-        h.ui.open_tab(TabId::Music);
+        h.ui.music.open = true;
+        h.ui.requests.push(Request::Move(TabId::Music, DockSide::Bottom));
         let failures = h.run("wait 4\n", 10);
         assert!(failures.is_empty(), "{failures:?}");
         let has = |role: Role, text: &str| h.access.iter().any(|(r, l)| *r == role && l.contains(text));

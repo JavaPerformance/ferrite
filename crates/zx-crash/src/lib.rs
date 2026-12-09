@@ -81,6 +81,11 @@ pub struct Sign {
 /// build put down as code), code in 128K banks (which bank must be paged
 /// in at $C000), and the ROM. Without a build, only the screen, the ROM's
 /// empty space and $0000 count as "not code".
+///
+/// A map is only right for the program it was made from: another tape
+/// played while a project is open has its code elsewhere. With the
+/// build's image ([`CodeMap::expect_image`]) the map can tell whether
+/// that program is the one in memory ([`CodeMap::in_memory`]).
 #[derive(Clone, Debug, Default)]
 pub struct CodeMap {
     /// Code in main memory (and banked code seen flat), sorted, merged:
@@ -88,6 +93,30 @@ pub struct CodeMap {
     flat: Vec<(u32, u32)>,
     /// Code in 128K RAM banks: (bank, `[start, end)` at $C000-$FFFF).
     banked: Vec<(u8, u32, u32)>,
+    /// The build's code bytes (the image inside `flat`), to compare with
+    /// memory.
+    expect: Vec<(u16, Vec<u8>)>,
+}
+
+/// A gap in the line table counts as a `rept` block's copies when the rows
+/// around it are at most this many lines apart in one file...
+const REPT_LINES: u32 = 64;
+/// ...and it is at most this long.
+const REPT_BYTES: u32 = 4096;
+
+/// The ROM's `USR` routine (48 BASIC: the 48K ROM, and ROM 1 or 3 of the
+/// 128K-class models): `CALL FIND-INT2 · LD HL,STACK-BC · PUSH HL ·
+/// PUSH BC · RET`. Its RET at $34BB is how BASIC enters machine code.
+const USR_AT: u16 = 0x34B3;
+const USR_BYTES: [u8; 9] = [0xCD, 0x99, 0x1E, 0x21, 0x2B, 0x2D, 0xE5, 0xC5, 0xC9];
+/// The address of the `USR` routine's RET.
+pub const USR_RET: u16 = 0x34BB;
+
+/// Is the instruction at `pc` the ROM's `USR` RET (into the machine code
+/// `RANDOMIZE USR` called)? That is a legitimate entry, never a stack
+/// imbalance.
+pub fn is_usr_ret(m: &Machine, pc: u16) -> bool {
+    pc == USR_RET && USR_BYTES.iter().enumerate().all(|(i, &b)| m.peek(USR_AT + i as u16) == b)
 }
 
 impl CodeMap {
@@ -97,21 +126,110 @@ impl CodeMap {
     }
 
     /// The code of a build: every line-table row (compiler-generated code
-    /// included).
+    /// included), and the code the line table leaves out (see
+    /// [`CodeMap::unlisted`]).
     pub fn from_debug(d: &DebugInfo) -> CodeMap {
         let mut m = CodeMap::default();
-        for r in &d.lines {
-            if r.start.page == 0 && r.len > 0 {
-                m.add(r.start.addr, r.len);
+        let mut prev: Option<&zxc_debug::LineRow> = None;
+        for r in d.lines.iter().filter(|r| r.start.page == 0 && r.len > 0) {
+            let (s, e) = (r.start.addr as u32, (r.start.addr as u32 + r.len as u32).min(0x10000));
+            if let Some(p) = prev {
+                let pe = p.start.addr as u32 + p.len as u32;
+                if s > pe
+                    && let Some(from) = CodeMap::unlisted(d, p, r, pe, s)
+                {
+                    m.flat.push((from, s));
+                }
             }
+            m.flat.push((s, e));
+            prev = Some(r);
         }
         m.merge();
         m
     }
 
-    /// Add a run of code in main memory.
+    /// Where code in the gap `[pe, s)` between the rows `p` and `r`
+    /// starts, when the build loads the gap (it is inside one of its
+    /// chunks) and it is code the line table leaves out:
+    /// * a `rept` block: the assembler gives one copy of the body rows
+    ///   and the others none, so they lie between rows of one file a few
+    ///   lines apart (`rept`, the body, `endr`);
+    /// * routines the compiler adds without rows (the 128K banked-call
+    ///   stubs and `__zxc_` helpers): from the gap's first code symbol.
+    fn unlisted(d: &DebugInfo, p: &zxc_debug::LineRow, r: &zxc_debug::LineRow, pe: u32, s: u32) -> Option<u32> {
+        let loaded = d.chunks.iter().any(|c| c.start.page == 0 && c.start.addr as u32 <= pe && s <= c.start.addr as u32 + c.len);
+        if !loaded {
+            return None;
+        }
+        if p.file == r.file && p.line > 0 && r.line > p.line && r.line - p.line <= REPT_LINES && s - pe <= REPT_BYTES {
+            return Some(pe);
+        }
+        d.symbols
+            .iter()
+            .filter(|y| y.kind == zxc_debug::SymKind::Code && y.addr.page == 0 && (pe..s).contains(&(y.addr.addr as u32)))
+            .map(|y| y.addr.addr as u32)
+            .min()
+    }
+
+    /// Add a run of code in main memory (a tape's boot code, say).
     pub fn add(&mut self, start: u16, len: u16) {
-        self.flat.push((start as u32, start as u32 + len as u32));
+        if len > 0 {
+            self.flat.push((start as u32, (start as u32 + len as u32).min(0x10000)));
+            self.merge();
+        }
+    }
+
+    /// Keep the build's code bytes from its memory image (`(address,
+    /// bytes)` chunks), so [`CodeMap::in_memory`] can compare them with
+    /// the machine. Only bytes inside the map's code are kept: data
+    /// changes as the program runs.
+    pub fn expect_image(&mut self, image: &[(u16, Vec<u8>)]) {
+        self.expect.clear();
+        for (a, bytes) in image {
+            let (cs, ce) = (*a as u32, *a as u32 + bytes.len() as u32);
+            for &(s, e) in &self.flat {
+                let (s, e) = (s.max(cs).max(0x4000), e.min(ce));
+                if s < e {
+                    self.expect.push((s as u16, bytes[(s - cs) as usize..(e - cs) as usize].to_vec()));
+                }
+            }
+        }
+    }
+
+    /// Does the map have the build's code bytes to compare with memory?
+    pub fn has_image(&self) -> bool {
+        !self.expect.is_empty()
+    }
+
+    /// Is the build's code in memory, as the build put it down? None: the
+    /// map has no image to compare. Some bytes may differ: code that
+    /// patches itself, tables (`db` lines are in the line table) and a
+    /// front end's code reused as buffers (about 1 in 10 after minutes of
+    /// Low Orbit), so 3 in 4 must be equal. Another program, even another
+    /// build of the same game, matches far less (about half at most, in
+    /// the games' tapes). Code at $C000-$FFFF is read from RAM bank 0, where
+    /// a program loaded from tape has it, whichever bank is paged in.
+    pub fn in_memory(&self, m: &Machine) -> Option<bool> {
+        let (same, all) = self.code_in_memory(m)?;
+        Some(all > 0 && same * 4 >= all * 3)
+    }
+
+    /// (Bytes equal, bytes compared) of the build's code against memory.
+    pub fn code_in_memory(&self, m: &Machine) -> Option<(usize, usize)> {
+        if self.expect.is_empty() {
+            return None;
+        }
+        let bank0 = m.ram_bank(0);
+        let (mut same, mut all) = (0usize, 0usize);
+        for (a, bytes) in &self.expect {
+            for (i, &b) in bytes.iter().enumerate() {
+                let at = a.wrapping_add(i as u16);
+                let x = if at >= 0xC000 { bank0.get((at - 0xC000) as usize).copied().unwrap_or(0) } else { m.peek(at) };
+                same += (x == b) as usize;
+                all += 1;
+            }
+        }
+        Some((same, all))
     }
 
     /// Add code that lives in RAM bank `bank` at `start` ($C000-$FFFF).
@@ -205,7 +323,24 @@ pub(crate) fn is_bad(map: &CodeMap, pc: u16, op: &[u8; 4], bank: Option<u8>) -> 
         // The 48K ROM's empty space.
         return true;
     }
-    map.is_code(pc, bank) == Some(false)
+    map.is_code(pc, bank) == Some(false) && !is_hook(map, pc, op, bank)
+}
+
+/// Code a program writes into RAM as it runs, outside its build's code: a
+/// RET, or a JP into the build's code. The Game Kit's IM 2 vector
+/// (`JP kit_isr` at $BFBF) and its ISR and idle hooks are such.
+fn is_hook(map: &CodeMap, pc: u16, op: &[u8; 4], bank: Option<u8>) -> bool {
+    if (0x4000..0x5B00).contains(&pc) {
+        return false;
+    }
+    match op[0] {
+        0xC9 => true,
+        0xC3 => {
+            let to = u16::from_le_bytes([op[1], op[2]]);
+            to >= 0x4000 && map.is_code(to, bank) == Some(true)
+        }
+        _ => false,
+    }
 }
 
 /// Notices crashes after each frame, cheaply: a reset in progress (the

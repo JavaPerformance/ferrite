@@ -97,7 +97,7 @@ fn c_functions_are_called_by_name() {
                  [[test]]\nname = \"no such function\"\nfunction = \"nope\"\n";
     std::fs::write(d.join("tests/maths.toml"), tests).unwrap();
     let p = DirProject::new(&d);
-    let r = run_project(&p, &Options::default());
+    let r = run_project(&p, &Options { debug_fixtures: true, ..Default::default() });
     let text = r.text(40);
     assert!(r.build_error.is_none(), "{text}");
     let by_name = |n: &str| r.results.iter().find(|x| x.name == n).unwrap_or_else(|| panic!("{n}: {text}"));
@@ -106,6 +106,19 @@ fn c_functions_are_called_by_name() {
         assert_eq!(by_name(n).source.as_ref().map(|s| s.0.as_str()), Some("maths.c"));
     }
     let wrong = by_name("wrong on purpose");
+    let mut machine = zx::Machine::new_boxed(zx::Model::Spectrum128k);
+    wrong.fixture.as_ref().unwrap().restore(&mut machine).unwrap();
+    assert_eq!(Some(machine.cpu().pc), wrong.address);
+    let slot = machine.cpu().sp;
+    let ret = u16::from_le_bytes([machine.peek(slot), machine.peek(slot.wrapping_add(1))]);
+    let start = machine.frame_tstate();
+    for _ in 0..10_000 {
+        machine.step_instruction();
+        if machine.cpu().pc == ret { break; }
+    }
+    assert_eq!(machine.cpu().pc, ret);
+    assert_eq!(machine.cpu().hl, 4);
+    assert_eq!(u64::from(machine.frame_tstate() - start), wrong.tstates.unwrap());
     assert!(!wrong.passed);
     assert_eq!(wrong.source, Some(("maths.c".into(), 2)), "{text}");
     assert!(wrong.failures[0].contains("expected 5, got 4") && wrong.failures[0].contains("maths.c:2"), "{text}");

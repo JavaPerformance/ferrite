@@ -420,6 +420,11 @@ impl MachineCfg {
 #[serde(default)]
 pub struct VideoCfg {
     pub filter: Filter,
+    /// A black-and-white TV: the picture shown as its brightness only
+    /// (Rec. 601 luma of each pixel), with every filter. Through the PAL
+    /// filter the grey picture carries no colour signal, as on a real
+    /// black-and-white set. Off by default.
+    pub mono: bool,
     pub integer_scaling: bool,
     pub aspect: Aspect,
     pub border: Border,
@@ -458,6 +463,7 @@ impl Default for VideoCfg {
     fn default() -> Self {
         VideoCfg {
             filter: Filter::default(),
+            mono: false,
             integer_scaling: false,
             aspect: Aspect::default(),
             border: Border::default(),
@@ -1029,6 +1035,19 @@ pub struct LayoutCfg {
     /// The Spectrum picture is folded to a strip: the bottom dock takes
     /// the full height (its own size is kept for when it unfolds).
     pub picture_folded: bool,
+    /// Workspace selection lasts for this session. The dock arrangement and
+    /// each workspace's display preferences are saved independently.
+    #[serde(skip)]
+    pub graphics_workspace: bool,
+    pub graphics_preview_left: bool,
+    pub graphics_editor_share: f32,
+    #[serde(skip)]
+    pub music_workspace: bool,
+    pub music_preview_left: bool,
+    pub music_editor_share: f32,
+    pub music_composer: bool,
+    pub music_keyboard: bool,
+    pub music_signals: bool,
     /// U1.3: the Editor in the centre and the screen at the top of the
     /// left dock (`ui/swap.rs`); what to put back when it swaps back.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1057,6 +1076,15 @@ impl Default for LayoutCfg {
                 expanded: false,
             },
             picture_folded: false,
+            graphics_workspace: false,
+            graphics_preview_left: false,
+            graphics_editor_share: 0.68,
+            music_workspace: false,
+            music_preview_left: false,
+            music_editor_share: 0.68,
+            music_composer: true,
+            music_keyboard: true,
+            music_signals: true,
             swap: None,
         }
     }
@@ -1084,6 +1112,10 @@ impl LayoutCfg {
         DockSide::ALL.into_iter().find(|s| self.dock(*s).tabs.contains(&tab))
     }
 
+    pub fn workspace_tab(&self) -> Option<TabId> {
+        if self.music_workspace { Some(TabId::Music) } else if self.graphics_workspace { Some(TabId::Studio) } else { None }
+    }
+
     /// Every tab in the layout.
     pub fn tabs(&self) -> impl Iterator<Item = TabId> + '_ {
         DockSide::ALL.into_iter().flat_map(|s| self.dock(s).tabs.iter().copied())
@@ -1092,6 +1124,10 @@ impl LayoutCfg {
     /// Unknown and duplicate tabs out, the active tab one of the dock's,
     /// sizes in range.
     pub fn sanitize(&mut self) {
+        if self.music_workspace { self.graphics_workspace = false; }
+        for share in [&mut self.music_editor_share, &mut self.graphics_editor_share] {
+            *share = if share.is_finite() { share.clamp(0.35, 0.9) } else { 0.68 };
+        }
         let mut seen = std::collections::HashSet::new();
         for side in DockSide::ALL {
             let d = self.dock_mut(side);
@@ -1412,6 +1448,8 @@ impl ModeSet {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AiCfg {
+    /// Music co-composer provider and model preferences.
+    pub music: crate::ui::music::MusicAiPreferences,
     /// `backend = "api" | "claude-code" | "codex"`.
     pub backend: AiBackend,
     /// The speed mode next to Send: `mode = "quick" | "normal" | "deep"`.
@@ -1461,6 +1499,7 @@ pub const AI_STEPS_RANGE: std::ops::RangeInclusive<u32> = 5..=500;
 impl Default for AiCfg {
     fn default() -> Self {
         AiCfg {
+            music: Default::default(),
             backend: AiBackend::Api,
             mode: AiMode::Normal,
             api_modes: ModeSet::api_default(),
@@ -1777,6 +1816,31 @@ pub fn save(path: &Path, cfg: &Config) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restart_returns_to_the_saved_docks_after_using_a_workspace() {
+        for flag in ["music_workspace", "graphics_workspace"] {
+            let legacy = format!(
+                "[ui.layout]\nmode = 'studio'\n{flag} = true\nmusic_keyboard = false\n\
+                 graphics_editor_share = 0.75\n[ui.layout.left]\ntabs = ['library']\nactive = 'library'\n"
+            );
+            let mut cfg: Config = toml::from_str(&legacy).unwrap();
+            let layout = &mut cfg.ui.layout;
+            assert_eq!(layout.workspace_tab(), None);
+            assert_eq!(layout.mode, UiMode::Studio);
+            assert_eq!(layout.left.active, Some(TabId::Library));
+            assert!(!layout.music_keyboard);
+            assert_eq!(layout.graphics_editor_share, 0.75);
+            let expected = layout.clone();
+
+            layout.music_workspace = flag == "music_workspace";
+            layout.graphics_workspace = flag == "graphics_workspace";
+            let saved = toml::to_string(&cfg).unwrap();
+            assert!(!saved.contains(flag));
+            let restarted: Config = toml::from_str(&saved).unwrap();
+            assert_eq!(restarted.ui.layout, expected);
+        }
+    }
 
     #[test]
     fn roundtrip_and_partial() {

@@ -1450,38 +1450,40 @@ int main(void)
 ### 5.2 C: after
 
 ```c
-/* Ferrite Game Kit demo in C: ../demo/main.asm ported. A tile map, text,
-   five bouncing sprites over it and one you move (keys O P Q A, SPACE: a
-   sound), all at 50 fps; double buffered on the 128K, racing the beam on
-   the 48K. */
+/* Kit demo. Two bouncing balls on the 48K, five on the 128K, and a ship
+   controlled with O P Q A. SPACE plays a sound. */
 #include <stdint.h>
 #include "kit.h"
 #include "asm.h"
 
 #define NBALLS 5
+#define NBALLS48 2
+#define TOP48 40
 #define SHIP   NBALLS           /* the ship's sprite slot */
 
+static uint8_t ball_count, play_top;
 static int8_t balls[NBALLS][2]; /* dx, dy */
 uint16_t ticks;                 /* main loop iterations (read by the tests) */
 
-static const kit_sfx_step sfx_zap[] = {                       /* F16 */
-    {12, 40, 6, 15 * KIT_SFX_VOL},                 /* rising tone */
-    {6, 120, -10, 10 * KIT_SFX_VOL | KIT_SFX_NOISE},           /* noisy tail */
+static const kit_sfx_step sfx_zap[] = {
+    {12, 40, 6, 15 * KIT_SFX_VOL},                    /* rising tone */
+    {6, 120, -10, 10 * KIT_SFX_VOL | KIT_SFX_NOISE},  /* noisy tail */
     {KIT_SFX_END},
 };
 
-static const char title[] = "FERRITE GAME KIT DEMO" KIT_TXT_NL_S   /* F5, F9 */
-                            "48K: BEAM RACE  128K: DOUBLE BUF";
+static const char title[] = "FERRITE GAME KIT DEMO" KIT_TXT_NL_S
+                            "48K: 3 SPRITES   128K: 6 SPRITES";
 
 static void draw_map(void)
 {
-    uint8_t *map = &kit_bg_map[0][0];                          /* F8 */
+    uint8_t *map = &kit_bg_map[0][0];
     uint8_t *attr = &kit_bg_attr[0][0];
     for (uint8_t row = 0; row < 24; row++) {
         for (uint8_t col = 0; col < 32; col++) {
-            if (row < 2) {                       /* the HUD: blank */
+            if (row < 2) {
+                /* the HUD: blank */
                 *map++ = 0;
-                *attr++ = KIT_BRIGHT | KIT_INK_WHITE;          /* F5 */
+                *attr++ = KIT_BRIGHT | KIT_INK_WHITE;
             } else {
                 *map++ = ((col ^ row) & 3) + 128; /* tiles 128-131 */
                 uint8_t ink = row & 7;
@@ -1493,13 +1495,13 @@ static void draw_map(void)
 
 static int8_t random_dir(void)
 {
-    return (kit_rand() & 1) ? 1 : -1;                          /* F1 */
+    return (kit_rand() & 1) ? 1 : -1;
 }
 
 static void move_balls(void)
 {
-    for (uint8_t i = 0; i < NBALLS; i++) {
-        kit_sprite *s = &kit_spr[i];                           /* F8 */
+    for (uint8_t i = 0; i < ball_count; i++) {
+        kit_sprite *s = &kit_spr[i];
         int8_t *d = balls[i];
         uint8_t x = s->x + d[0];
         if (x >= 238) {
@@ -1508,7 +1510,7 @@ static void move_balls(void)
         }
         s->x = x;
         uint8_t y = s->y + d[1];
-        if (y < 16 || y >= 176) {
+        if (y < play_top || y >= 176) {
             d[1] = -d[1];
             y = s->y + d[1];
         }
@@ -1525,33 +1527,35 @@ static void move_ship(uint8_t k)
         s->x -= 2;
     if ((k & KIT_IN_DOWN) && s->y < 175)
         s->y += 2;
-    if ((k & KIT_IN_UP) && s->y >= 18)
+    if ((k & KIT_IN_UP) && s->y >= play_top + 2)
         s->y -= 2;
     if (kit_in_new & KIT_IN_FIRE)
-        kit_sfx_play(sfx_zap, 1);                    /* F2: no const warning */
+        kit_sfx_play(sfx_zap, 1);
 }
 
 int main(void)
 {
-    kit_setup();                    /* F10: init, mirror, input, sound, bg, sprites */
+    kit_setup();                    /* init, mirror, input, sound, bg, sprites */
     kit_srand(0x1234);
     draw_map();
     kit_cls(0);
     kit_bg_draw_rows(0, 24);
-    kit_print_str(title, 0, 0, KIT_BRIGHT | KIT_INK_YELLOW);   /* F1, F5, F9 */
-    kit_start();                    /* F10: copy the screen, double buffering on */
-    for (uint8_t b = NBALLS; b > 0; b--) {
+    kit_print_str(title, 0, 0, KIT_BRIGHT | KIT_INK_YELLOW);
+    kit_start();                    /* copy the screen, double buffering on */
+    ball_count = kit_machine ? NBALLS : NBALLS48;
+    play_top = kit_machine ? 16 : TOP48;
+    for (uint8_t b = ball_count; b > 0; b--) {
         uint8_t slot = b - 1;
         uint8_t x = (kit_rand() & 127) + 40;  /* separate statements: C leaves */
-        uint8_t y = (kit_rand() & 127) + 20;  /* argument order unspecified */
+        uint8_t y = (kit_rand() & 127) + play_top + 4;  /* argument order unspecified */
         kit_spr_set(slot, x, y, gfx_ball, KIT_SPR_OWN_INK, KIT_BRIGHT | KIT_INK_RED);
         balls[slot][0] = random_dir();
         balls[slot][1] = random_dir();
     }
     kit_spr_set(SHIP, 120, 100, gfx_ship, KIT_SPR_OWN_INK, KIT_BRIGHT | KIT_INK_WHITE);
     for (;;) {
-        kit_frame_begin();          /* F10: wait, flip, restore, draw sprites */
-        uint8_t k = kit_frame_end();   /* F10: finish the screen, read keys */
+        kit_frame_begin();          /* wait, flip, restore, draw the sprites */
+        uint8_t k = kit_frame_end();   /* finish the screen, read the keys */
         move_balls();
         move_ship(k);
         ticks++;
@@ -1703,36 +1707,37 @@ LOOP
 ### 5.4 BASIC: after
 
 ```basic
-' Ferrite Game Kit demo in BASIC: ../demo/main.asm (and ../demo-c/main.c)
-' ported. A tile map, text, five bouncing sprites over it and one you move
-' (keys O P Q A, SPACE: a sound), all at 50 fps; double buffered on the
-' 128K, racing the beam on the 48K.
+' Kit demo. Two bouncing balls on the 48K, five on the 128K, and a ship
+' controlled with O P Q A. SPACE plays a sound.
 #include "kit.bas"
 #include "asm.bas"
 
 CONST NBALLS AS UByte = 5
+CONST NBALLS48 AS UByte = 2
+CONST TOP48 AS UByte = 40
+DIM ballCount, playTop AS UByte
 CONST SHIP AS UByte = NBALLS              ' the ship's sprite slot
 
 DIM balls(NBALLS - 1, 1) AS Byte          ' dx, dy of each ball
 DIM ticks AS UInteger                     ' main loop iterations (read by the tests)
 
 ' The sound of SPACE: 12 frames of a rising tone, then a noisy tail.
-' Each step: frames, period, sweep (246 = -10), flags.         (F5, F16)
+' Each step: frames, period, sweep (246 = -10), flags.
 DIM sfxZap(8) AS UByte => {12, 40, 6, 15 * KIT_SFX_VOL, _
                            6, 120, 246, 10 * KIT_SFX_VOL + KIT_SFX_NOISE, _
                            KIT_SFX_END}
 
 SUB drawMap
-    DIM row, col, pen AS UByte                ' (INK is a BASIC word)
+    DIM row, col, pen AS UByte
     FOR row = 0 TO 23
         FOR col = 0 TO 31
             IF row < 2 THEN
                 ' the HUD: blank
-                kit_bg_map(row, col) = 0                              ' F8
-                kit_bg_attr(row, col) = KIT_BRIGHT + KIT_INK_WHITE    ' F5
+                kit_bg_map(row, col) = 0
+                kit_bg_attr(row, col) = KIT_BRIGHT + KIT_INK_WHITE
             ELSE
                 kit_bg_map(row, col) = ((col bXOR row) bAND 3) + 128  ' tiles 128-131
-                pen = row bAND 7
+                pen = row bAND 7                                      ' the ink
                 IF pen = 0 THEN pen = KIT_INK_BLUE
                 kit_bg_attr(row, col) = pen
             END IF
@@ -1741,21 +1746,21 @@ SUB drawMap
 END SUB
 
 FUNCTION randomDir() AS Byte
-    IF kit_rand() bAND 1 THEN RETURN 1                                ' F1
+    IF kit_rand() bAND 1 THEN RETURN 1
     RETURN -1
 END FUNCTION
 
 SUB moveBalls
     DIM i, x, y AS UByte
-    FOR i = 0 TO NBALLS - 1
-        x = kit_spr(i).x + balls(i, 0)                                ' F8
+    FOR i = 0 TO ballCount - 1
+        x = kit_spr(i).x + balls(i, 0)
         IF x >= 238 THEN
             balls(i, 0) = -balls(i, 0)
             x = kit_spr(i).x + balls(i, 0)
         END IF
         kit_spr(i).x = x
         y = kit_spr(i).y + balls(i, 1)
-        IF y < 16 OR y >= 176 THEN
+        IF y < playTop OR y >= 176 THEN
             balls(i, 1) = -balls(i, 1)
             y = kit_spr(i).y + balls(i, 1)
         END IF
@@ -1763,34 +1768,40 @@ SUB moveBalls
     NEXT i
 END SUB
 
-SUB moveShip(BYREF s AS kit_sprite, k AS UByte)                       ' F8
+SUB moveShip(BYREF s AS kit_sprite, k AS UByte)
     IF (k bAND KIT_IN_RIGHT) AND s.x < 238 THEN s.x = s.x + 2
     IF (k bAND KIT_IN_LEFT) AND s.x >= 2 THEN s.x = s.x - 2
     IF (k bAND KIT_IN_DOWN) AND s.y < 175 THEN s.y = s.y + 2
-    IF (k bAND KIT_IN_UP) AND s.y >= 18 THEN s.y = s.y - 2
-    IF kit_in_new bAND KIT_IN_FIRE THEN kit_sfx_play(sfxZap, 1)       ' F2
+    IF (k bAND KIT_IN_UP) AND s.y >= playTop + 2 THEN s.y = s.y - 2
+    IF kit_in_new bAND KIT_IN_FIRE THEN kit_sfx_play(sfxZap, 1)
 END SUB
 
 DIM b, slot, k AS UByte
 
-kit_setup()                                                           ' F10
+kit_setup()
 kit_srand($1234)
 drawMap()
 kit_cls(0)
 kit_bg_draw_rows(0, 24)
-kit_print_str("FERRITE GAME KIT DEMO" + CHR$(KIT_TXT_NL) + "48K: BEAM RACE  128K: DOUBLE BUF", _
-              0, 0, KIT_BRIGHT + KIT_INK_YELLOW)                      ' F1, F5, F9
-kit_start()                                                           ' F10
-FOR b = NBALLS TO 1 STEP -1
+kit_print_str("FERRITE GAME KIT DEMO" + CHR$(KIT_TXT_NL) + "48K: 3 SPRITES   128K: 6 SPRITES", _
+              0, 0, KIT_BRIGHT + KIT_INK_YELLOW)
+kit_start()
+ballCount = NBALLS
+playTop = 16
+IF kit_machine = 0 THEN
+    ballCount = NBALLS48
+    playTop = TOP48
+END IF
+FOR b = ballCount TO 1 STEP -1
     slot = b - 1
-    kit_spr_set(slot, (kit_rand() bAND 127) + 40, (kit_rand() bAND 127) + 20, _
-                gfx_ball, KIT_SPR_OWN_INK, KIT_BRIGHT + KIT_INK_RED)  ' F1, F2, F5
+    kit_spr_set(slot, (kit_rand() bAND 127) + 40, (kit_rand() bAND 127) + playTop + 4, _
+                gfx_ball, KIT_SPR_OWN_INK, KIT_BRIGHT + KIT_INK_RED)
     balls(slot, 0) = randomDir()
     balls(slot, 1) = randomDir()
 NEXT b
 kit_spr_set(SHIP, 120, 100, gfx_ship, KIT_SPR_OWN_INK, KIT_BRIGHT + KIT_INK_WHITE)
 DO
-    kit_frame_begin()                                                 ' F10
+    kit_frame_begin()
     k = kit_frame_end()
     moveBalls()
     moveShip(kit_spr(SHIP), k)

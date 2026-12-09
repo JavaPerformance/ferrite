@@ -2254,6 +2254,14 @@ impl Rooms {
 
     /// The map's checks: its problems, the reachability on both machines.
     fn checks_ui(&mut self, ui: &mut egui::Ui, s: &mut Session) {
+        // Reachability updates on a worker. Keep the controls below the report stationary
+        // as results arrive; long lists still scroll and their item links remain usable.
+        let height = ui.text_style_height(&egui::TextStyle::Body) * 6.0;
+        egui::ScrollArea::vertical().id_salt("map-check-results").max_height(height)
+            .auto_shrink([false, false]).show(ui, |ui| self.checks_report(ui, s));
+    }
+
+    fn checks_report(&mut self, ui: &mut egui::Ui, s: &mut Session) {
         let Some(m) = self.map(s) else { return };
         let problems = m.check(Some(&s.doc));
         for p in &problems {

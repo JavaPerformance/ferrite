@@ -121,15 +121,20 @@ impl ScriptTravel {
                 Some(h) => self.h.seek(m, h.pos).map(|_| ()),
                 None => Ok(()),
             }),
-            TravelCmd::Search { kind, addr } => {
+            TravelCmd::Search { .. } | TravelCmd::ScreenWriter(_) => {
                 let back = self.h.position();
-                let r = self.h.search_all(m, *kind, *addr);
+                let (kind, addr, bank, query) = match *c {
+                    TravelCmd::Search {kind, addr} => (kind, addr, None, self.h.search(m, kind, addr)),
+                    TravelCmd::ScreenWriter(off) => (SearchKind::LastWrite, 0x4000 + off, m.displayed_screen_byte(off).map(|(b,_)|b), self.h.screen_writer(m, off)),
+                    _ => unreachable!(),
+                };
+                let r = query.and_then(|s| self.h.finish_search(m, s));
                 let hz = self.h.frame_hz();
                 let (hits, error) = match r {
                     Ok(hits) => (hits.iter().map(|h| hit_view(m, h, hz)).collect(), None),
                     Err(e) => (Vec::new(), Some(e)),
                 };
-                self.search = Some(SearchView { kind: *kind, addr: *addr, done: true, progress: 1.0, hits, error });
+                self.search = Some(SearchView { screen_bank: bank, kind, addr, done: true, progress: 1.0, hits, error });
                 m.set_write_watch(&[]);
                 self.h.seek(m, back).map(|_| ())
             }

@@ -159,3 +159,32 @@ fn ops_static_frames() {
 fn ops_ix_frames() {
     run_all(true);
 }
+
+/// A right shift alone rounds odd negative dividends down. Both the
+/// sign correction and the low byte's incoming carry matter on the Z80.
+#[test]
+fn signed_halves_round_toward_zero_and_keep_live_dividends() {
+    for (ty, width) in [(Ty::I8, 8u32), (Ty::I16, 16u32)] {
+        let text = format!("func @half({ty}) -> {ty} {{\nb0(%0: {ty}):\n  %1 = const {ty} 2\n  %2 = sdiv {ty} %0, %1\n  ret %2\n}}\n\nfunc @keep({ty}) -> {ty} {{\nb0(%0: {ty}):\n  %1 = const {ty} 2\n  %2 = sdiv {ty} %0, %1\n  %3 = xor {ty} %2, %0\n  ret %3\n}}\n", ty = ty.name());
+        let m = zxc_ir::parse::module(&text).unwrap();
+        let mut opts = zxc_z80::Options::default();
+        opts.next.signed_half = true;
+        let mut mc = Machine::new(&m, &opts);
+        assert!(!mc.out.runtime.contains("__zxc_sdiv16"));
+        let mask = (1u64 << width) - 1;
+        for bits in 0..=mask {
+            let signed = ((bits as i32) << (32 - width)) >> (32 - width);
+            let wanted = ((signed / 2) as u64) & mask;
+            assert_eq!(mc.call(&m, "half", &[bits]).0, Some(wanted), "signed {width}-bit {signed}");
+            if width == 8 || bits & 255 <= 1 || bits & 255 >= 254 {
+                assert_eq!(mc.call(&m, "keep", &[bits]).0, Some(wanted ^ bits), "live {width}-bit {signed}");
+            }
+        }
+        opts.next.signed_half = false;
+        let mut baseline = Machine::new(&m, &opts);
+        assert!(baseline.out.runtime.contains("__zxc_sdiv16"));
+        for bits in [0, 1, 2, 3, mask / 2, mask / 2 + 1, mask - 2, mask] {
+            assert_eq!(baseline.call(&m, "half", &[bits]).0, mc.call(&m, "half", &[bits]).0);
+        }
+    }
+}

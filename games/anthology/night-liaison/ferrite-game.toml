@@ -1,0 +1,16 @@
+name = "night-liaison"
+title = "Night Liaison"
+author = "Ferrite"
+year = 2026
+model = "48k"
+source = "main.c"
+sources = ["../bare48/io.asm"]
+formats = ["tap"]
+border = 0
+paper = 0
+ink = 7
+
+[compile]
+opt = "speed"
+org = 32768
+heap = 0

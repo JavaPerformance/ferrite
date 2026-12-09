@@ -85,6 +85,10 @@ fn glimmerwood_routines() {
     assert!(r.ok(), "{}", r.text(0));
     assert!(r.passed() >= 14, "{}", r.text(0));
     // The HUD redraw is in the frame loop: its cost is part of the test.
-    let hud = r.results.iter().find(|t| t.name.starts_with("hud_digits: draws")).unwrap();
-    assert!(hud.tstates.is_some_and(|t| t < 3500), "{:?}", hud.tstates);
+    // In play it draws at most a frame's glyphs (g_hudb, polish of
+    // 2026-12-08); the whole score at once only at a garden's start.
+    let hud = r.results.iter().find(|t| t.name.starts_with("hud_digits: in play")).unwrap();
+    assert!(hud.tstates.is_some_and(|t| t < 2800), "{:?}", hud.tstates);
+    let full = r.results.iter().find(|t| t.name.starts_with("hud_digits: draws")).unwrap();
+    assert!(full.tstates.is_some_and(|t| t < 3900), "{:?}", full.tstates);
 }

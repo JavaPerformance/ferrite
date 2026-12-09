@@ -54,7 +54,7 @@ fn kind(name: &str) -> Kind {
         "asm" | "s" | "inc" | "a80" | "def" | "bas" | "bi" | "c" | "h" | "txt" | "md" | "toml" | "json" | "csv" | "pt3txt" => {
             Kind::Text
         }
-        "tap" | "tzx" | "pzx" | "csw" | "wav" | "sna" | "z80" | "szx" | "scr" | "dsk" | "trd" | "scl" | "mdr" | "rzx"
+        "tap" | "tzx" | "pzx" | "csw" | "wav" | "sna" | "z80" | "slt" | "szx" | "scr" | "dsk" | "trd" | "scl" | "fdi" | "udi" | "mdr" | "rzx"
         | "pok" => Kind::Machine,
         "obj" => Kind::Model,
         "png" | "gif" | "bmp" | "jpg" | "jpeg" => Kind::Picture,
@@ -75,10 +75,10 @@ fn icon(name: &str) -> &'static str {
         "md" | "txt" => "📄",
         "toml" | "json" | "csv" => "⚙",
         "tap" | "tzx" | "pzx" | "csw" | "wav" => "📼",
-        "sna" | "z80" | "szx" | "rzx" => "💾",
+        "sna" | "z80" | "slt" | "szx" | "rzx" => "💾",
         "scr" | "png" | "gif" | "bmp" | "jpg" | "jpeg" => "🖼",
         "obj" => "📐",
-        "dsk" | "trd" | "scl" | "mdr" => "💽",
+        "dsk" | "trd" | "scl" | "fdi" | "udi" | "mdr" => "💽",
         "pt3" | "ay" => "🎵",
         _ => "·",
     }
@@ -363,6 +363,14 @@ mod tests {
         assert_eq!(names, ["gfx", "DESIGN.md", "game.asm"]);
         assert_eq!(nodes[0].children.len(), 1);
         assert_eq!((kind("game.asm"), kind("x.TZX"), kind("a.png")), (Kind::Text, Kind::Machine, Kind::Picture));
+        assert_eq!(kind("level.SLT"), Kind::Machine);
+        for disk in ["custom.FDI", "working.udi"] {
+            assert_eq!(icon(disk), icon("disk.trd"));
+            let mut actions = Vec::new();
+            open(kind(disk), Path::new(disk), &mut actions);
+            assert!(matches!(&actions[..], [Action::OpenRecent(p)] if p == Path::new(disk)));
+        }
+        assert_eq!(icon("level.SLT"), icon("level.z80"));
         assert_eq!(kind("notes.xyz"), Kind::Other);
         // BASIC and C are sources too.
         assert_eq!((kind("main.bas"), kind("util.bi"), kind("logic.c"), kind("x.h")), (Kind::Text, Kind::Text, Kind::Text, Kind::Text));

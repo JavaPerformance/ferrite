@@ -90,6 +90,8 @@ pub struct Options {
 /// also switchable off on its own (`--fno-NAME`).
 #[derive(Clone, Debug, Default)]
 pub struct Next {
+    /// Signed byte/word division by two, rounded toward zero in registers.
+    pub signed_half: bool,
     /// 8-bit multiply by a constant as shifts and adds in A (was the
     /// 16-bit runtime multiply).
     pub mul8: bool,
@@ -159,6 +161,29 @@ pub struct Next {
     /// (`isel.rs` `lazy_bytes`), when no value sharing a class's home is
     /// defined in between.
     pub lazy_phi: bool,
+    /// Register allocation round 2 (`cold-calls`, `--next`;
+    /// `no-cold-calls` or `no-ra2` takes it out): in a loop that walks a
+    /// table through IY, a block that calls a function and is not run on
+    /// every trip weighs an eighth of its loop's weight in the register
+    /// search (`isel::ra::cold_calls`), so values live across the loop (its
+    /// counter, its invariants) keep a register and are pushed across the
+    /// rare calls (static frames only).
+    pub cold_calls: bool,
+    /// Register allocation round 2 (`mem-ctr`, `--next`; `no-mem-ctr` or
+    /// `no-ra2` takes it out): a
+    /// DJNZ counter left in its home is decremented there at the latch
+    /// (`dec (ix+d)`, `ld hl,home / dec (hl)`; `isel.rs` `mem_step`).
+    pub mem_ctr: bool,
+    /// Register allocation round 2 (`chain-walk`, `--next`; `no-chain-walk`
+    /// or `no-ra2` takes it out):
+    /// `p + c` right after a word store through `p` (its last use) is
+    /// reached from the walked HL with `inc hl` (`isel.rs` `walk_next`).
+    pub chain_walk: bool,
+    /// Register allocation round 2 (`jump-thread`, `--next`;
+    /// `no-jump-thread` or `no-ra2` takes it out): a
+    /// jump to a label whose first instruction is a jump goes to that
+    /// jump's target (`peep::thread_jumps`, before branch relaxation).
+    pub jump_thread: bool,
 }
 
 /// A hand-written routine compiled callers paste in instead of calling it.

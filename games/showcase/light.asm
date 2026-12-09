@@ -29,12 +29,13 @@ light_update:
 .up:    inc a
 .set:   ld (iy+L_STR),a
         ld (iy+L_DIRTY),1
-        ; lit <-> out: swap the lamp's glyphs
+        ; lit <-> out: swap the lamp's glyphs and its HUD icon (a step
+        ; between strengths changes neither)
         or a
         jr z,.tiles
         ld a,d
         or a
-        jr nz,.icons
+        jr nz,.same
 .tiles: push bc
         call lamp_glyphs
         pop bc

@@ -19,7 +19,7 @@ use crate::library as lib;
 use crate::ui::Action;
 
 /// Where the pane's titles come from (the sources column).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub(super) enum Source {
     /// The catalogue (ZXDB: the local copy or the ZXInfo service).
     Online,
@@ -104,6 +104,25 @@ impl LocalSort {
     }
 }
 
+/// Geometry of this source's last visible grid, also retained while its details occupy the pane.
+#[derive(Clone, Copy)]
+pub(super) struct GridPosition {
+    pub(super) order: egui::Id,
+    pub(super) cols: usize,
+    pub(super) stride: f32,
+    pub(super) offset: f32,
+    pub(super) page_rows: usize,
+    pub(super) last: usize,
+}
+
+#[derive(Default)]
+struct SavedSearch {
+    source: Option<Source>,
+    text: String,
+    items: Vec<LibItem>,
+    hits: Vec<usize>,
+}
+
 #[derive(Default)]
 pub(super) struct LocalState {
     svc: Option<FolderService>,
@@ -131,7 +150,10 @@ pub(super) struct LocalState {
     /// Grid columns (for the arrow keys), a card to scroll to, the offset.
     pub(super) cols: usize,
     pub(super) scroll_to: Option<usize>,
-    pub(super) scroll_y: f32,
+    pub(super) positions: HashMap<Source, GridPosition>,
+    pub(super) pending_card: Option<(u64, usize)>,
+    pub(super) folder_order: u64,
+    saved_search: SavedSearch,
     /// The sources column in a narrow pane.
     pub(super) sources_open: bool,
     /// The pane's rectangle, and whether it has the keyboard (a click in
@@ -140,8 +162,10 @@ pub(super) struct LocalState {
     pub(super) focused: bool,
     /// The card the keys move (Space: details; Enter: play).
     pub(super) cursor: Option<String>,
-    /// Width of the top bar's controls in one row (measured).
-    pub(super) bar_w: f32,
+    /// Last submitted or edited catalogue text and the time to run a local search.
+    pub(super) catalogue_text: String,
+    pub(super) search_at: Option<f64>,
+    pub(super) filters_open: bool,
     /// When each card picture arrived (egui time), for the fade-in.
     arrived: HashMap<String, f64>,
     /// Where the folder indexes are kept (None: the data directory).
@@ -152,7 +176,9 @@ pub(super) struct LocalState {
     match_gen: u64,
     /// Full-size screens of titles (None: the title has none).
     screens: HashMap<String, Option<egui::TextureHandle>>,
-    asked: HashSet<String>,
+    asked_covers: HashSet<String>,
+    /// The worker replaces its queue when a new part of the collection is visible.
+    visible_screens: Vec<String>,
     show_files: bool,
 }
 
@@ -167,6 +193,10 @@ impl LocalState {
 
     pub(super) fn titles_len(&self) -> usize {
         self.titles.len()
+    }
+
+    pub(super) fn generation(&self) -> u64 {
+        self.generation
     }
 
     pub(super) fn has_title(&self, name: &str) -> bool {
@@ -326,7 +356,7 @@ impl LibraryWindow {
     fn matched_entry(&mut self, t: &Title) -> Option<Arc<lib::Entry>> {
         let zid = t.zxdb_id()?.to_string();
         if let Some(e) = self.entries.get(&zid).cloned() {
-            if !e.covers.is_empty() && self.local.asked.insert(format!("cover:{zid}")) {
+            if !e.covers.is_empty() && self.local.asked_covers.insert(zid.clone()) {
                 self.service().covers(e.clone());
             }
             return Some(e);
@@ -430,10 +460,11 @@ impl LibraryWindow {
                     let tex = image.map(|img| {
                         ctx.load_texture(format!("lib-local-{id}"), crate::imageio::to_egui(&img), SCREEN_TEXTURE)
                     });
-                    if self.thumbs.len() > 600 {
-                        self.thumbs.retain(|k, _| !k.starts_with("local:"));
-                        self.local.screens.clear();
-                        self.local.asked.clear();
+                    if self.local.screens.len() >= 256 {
+                        let keep: HashSet<_> = self.local.visible_screens.iter().map(String::as_str)
+                            .chain(self.selected.as_deref()).collect();
+                        self.thumbs.retain(|id, _| !is_local(id) || keep.contains(id.as_str()));
+                        self.local.screens.retain(|id, _| keep.contains(id.as_str()));
                     }
                     if tex.is_some() {
                         self.local.arrived(&id, now);
@@ -456,6 +487,48 @@ impl LibraryWindow {
         (!files.is_empty()).then(|| ScreenJob { id: t.id.clone(), files })
     }
 
+
+    fn saved_items<'a>(&self, cfg: &'a Config) -> &'a [LibItem] {
+        match self.source() {
+            Source::Favourites => &cfg.library.favourites,
+            Source::Recent => &cfg.library.recent,
+            _ => &[],
+        }
+    }
+
+    pub(super) fn update_saved_search(&mut self, cfg: &Config) {
+        let source = self.source();
+        if !matches!(source, Source::Favourites | Source::Recent) {
+            return;
+        }
+        let query = self.query.text.trim();
+        if query.is_empty() {
+            return; // The normal unfiltered path indexes the source list directly.
+        }
+        let items = self.saved_items(cfg);
+        let saved = &mut self.local.saved_search;
+        if saved.source == Some(source) && saved.text == query && saved.items == items {
+            return;
+        }
+        let terms: Vec<_> = query.split_whitespace().map(str::to_lowercase).collect();
+        saved.hits = items.iter().enumerate().filter_map(|(i, item)| {
+            let year = item.year.map(|y| y.to_string()).unwrap_or_default();
+            let text = format!("{} {} {year}", item.title, item.publisher).to_lowercase();
+            terms.iter().all(|word| text.contains(word)).then_some(i)
+        }).collect();
+        saved.items = items.to_vec();
+        saved.text = query.to_string();
+        saved.source = Some(source);
+    }
+
+    pub(super) fn saved_count(&self, cfg: &Config) -> usize {
+        if self.query.text.trim().is_empty() { self.saved_items(cfg).len() } else { self.local.saved_search.hits.len() }
+    }
+
+    pub(super) fn saved_item<'a>(&self, cfg: &'a Config, i: usize) -> Option<&'a LibItem> {
+        let index = if self.query.text.trim().is_empty() { i } else { *self.local.saved_search.hits.get(i)? };
+        self.saved_items(cfg).get(index)
+    }
 
     /// The results of "My folders" for the search text, chips, sort and
     /// folder (kept until one of them, or the titles, change).
@@ -488,6 +561,10 @@ impl LibraryWindow {
                 hits.sort_by_cached_key(|&i| (titles[i].publisher.to_lowercase(), titles[i].title.to_lowercase()))
             }
         }
+        // A background rescan refreshes title metadata without resetting the reader's position.
+        if !self.local.hits_for.as_ref().is_some_and(|k| (k.0.as_str(), k.1, k.2, k.3) == (key.0.as_str(), key.1, key.2, key.3)) {
+            self.local.folder_order = self.local.folder_order.wrapping_add(1);
+        }
         self.local.hits = hits;
         self.local.hits_for = Some(key);
     }
@@ -497,37 +574,39 @@ impl LibraryWindow {
         self.local.random = random;
         self.local.hits_for = None;
         if random {
+            self.local.folder_order = self.local.folder_order.wrapping_add(1);
             self.local.hits = random_titles(self.local.titles.len(), 30);
         }
     }
 
     /// The screens of the cards on screen (when the setting asks for them).
-    pub(super) fn request_card_screens(&mut self, cfg: &Config, cards: &[usize]) {
-        if !cfg.library.thumbnails {
+    pub(super) fn request_card_screens(&mut self, cfg: &Config, cards: std::ops::Range<usize>) {
+        let mut visible = Vec::new();
+        if cfg.library.thumbnails {
+            for i in cards {
+                let title = match self.source() {
+                    Source::Folders => self.local.hits.get(i).and_then(|&t| self.local.title_at(t)),
+                    Source::Favourites | Source::Recent => self.saved_item(cfg, i).and_then(|x| self.local.title(&x.id)),
+                    Source::Online => None,
+                };
+                if let Some(t) = title {
+                    visible.push(t.id.clone());
+                }
+            }
+        }
+        if visible == self.local.visible_screens {
             return;
         }
-        let mut jobs = Vec::new();
-        for &i in cards {
-            let title = match self.source() {
-                Source::Folders => self.local.hits.get(i).and_then(|&t| self.local.titles.get(t)),
-                Source::Favourites => cfg.library.favourites.get(i).and_then(|x| self.local.title(&x.id)),
-                Source::Recent => cfg.library.recent.get(i).and_then(|x| self.local.title(&x.id)),
-                Source::Online => None,
-            };
-            let Some(t) = title else { continue };
-            if self.thumbs.contains_key(&t.id) || self.local.asked.contains(&t.id) {
-                continue;
-            }
-            if let Some(j) = self.screen_job(t) {
-                self.local.asked.insert(t.id.clone());
-                jobs.push(j);
-            }
+        let job = |id: &str| {
+            if self.local.screens.contains_key(id) { None } else { self.screen_job(self.local.title(id)?) }
+        };
+        let first = self.selected.as_deref().and_then(job);
+        let jobs = visible.iter().filter(|id| Some(id.as_str()) != self.selected.as_deref())
+            .filter_map(|id| job(id)).collect();
+        if let Some(svc) = &self.local.svc {
+            svc.screens(jobs, first);
         }
-        if !jobs.is_empty()
-            && let Some(svc) = &self.local.svc
-        {
-            svc.screens(jobs, None);
-        }
+        self.local.visible_screens = visible;
     }
 
     /// The folder rows of the sources column: name, titles, last scan,
@@ -589,10 +668,7 @@ impl LibraryWindow {
             }
         }
         if let Some(i) = pick {
-            self.local.sources_open = false;
-            self.local.source = Some(Source::Folders);
-            cfg.library.source = Source::Folders.id().into();
-            self.local.only_folder = Some(i);
+            self.browse_folder(cfg, Some(i));
         }
         if let Some(r) = remove {
             self.remove_folder(&r, cfg);
@@ -614,7 +690,6 @@ impl LibraryWindow {
             && let Some(job) = self.local.title(id).and_then(|t| self.screen_job(t))
             && let Some(svc) = &self.local.svc
         {
-            self.local.asked.insert(id.to_string());
             svc.screen_first(job);
         }
         true

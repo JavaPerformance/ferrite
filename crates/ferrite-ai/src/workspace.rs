@@ -38,6 +38,8 @@ pub struct BuildInfo {
 pub struct Workspace {
     pub machine: Machine,
     root: PathBuf,
+    /// The Studio window explicitly attached to the current Designer message.
+    pub(crate) studio_view: Option<Vec<u8>>,
     /// Symbols and outputs of the last assembly / build.
     pub build: BuildInfo,
     /// Named in-memory save states (`save_state` / `restore_state`).
@@ -73,6 +75,7 @@ impl Workspace {
         Ok(Workspace {
             machine: Machine::new(model),
             root,
+            studio_view: None,
             build: BuildInfo::default(),
             states: BTreeMap::new(),
             breakpoints: Vec::new(),
@@ -84,6 +87,11 @@ impl Workspace {
 
     pub fn into_shared(self) -> SharedWorkspace {
         Arc::new(Mutex::new(self))
+    }
+
+    /// Replace the current message's window attachment. Passing `None` clears it.
+    pub fn set_studio_view(&mut self, png: Option<Vec<u8>>) {
+        self.studio_view = png;
     }
 
     /// The project directory (canonical).
@@ -391,6 +399,14 @@ pub fn default_kit_dir() -> Option<PathBuf> {
     if let Some(d) = std::env::var_os("FERRITE_KIT_DIR") {
         let p = PathBuf::from(d);
         return p.is_dir().then_some(p);
+    }
+    if let Some(exe) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_owned)) {
+        for dir in ["games/kit", "../share/ferrite/games/kit", "../Resources/games/kit"] {
+            let kit = exe.join(dir);
+            if kit.join("core.asm").is_file() {
+                return Some(kit);
+            }
+        }
     }
     let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../games/kit");
     p.is_dir().then(|| p.canonicalize().unwrap_or(p))

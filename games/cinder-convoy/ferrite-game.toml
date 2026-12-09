@@ -1,0 +1,23 @@
+name = "cinder"
+title = "Cinder Convoy"
+author = "Ferrite"
+year = 2026
+model = "48k"
+models = ["48k", "128k"]
+source = "main.c"
+sources = ["machine.asm", "terrain.asm", "actors.asm", "gates.asm", "../anthology/bare48/io.asm"]
+formats = ["tap"]
+border = 0
+paper = 0
+ink = 7
+
+[compile]
+org = 32768
+opt = "speed"
+heap = 0
+
+[controls]
+drive = "Q forward, A fall back, O left, P right, or Kempston joystick"
+laser = "M or joystick fire (hold for repeat fire)"
+pulse = "Space fires a screen pulse; two charges at deployment"
+start = "M or joystick fire to deploy or restart"

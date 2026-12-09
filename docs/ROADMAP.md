@@ -15,6 +15,10 @@ Part A first, then Part B. The Spectrum Next comes after release
 
 **Handing over to another agent? Read `docs/HANDOVER.md` first.**
 
+The [9 December release qualification](RELEASE-QUALIFICATION.md) records what has been measured and which native checks are still open.
+
+The [playable twenty-game collection](../games/anthology/README.md) includes seven C, seven compiled BASIC and six assembly projects. The [programme](GAMES-PROGRAMME.md) records the original design targets and the checks that qualify them.
+
 ## Status at 2026-12-08 (updated 10:45; detail in `docs/HANDOVER.md` section 3)
 
 The tables further down are the plan as it stood on the morning of
@@ -59,6 +63,15 @@ The tables further down are the plan as it stood on the morning of
   * U4.1, U5.1-U5.3, U5.7 and U6 (part B);
   * Editor extras: signature help, quick fixes, LSP/DAP export, incremental C colouring, screen readers in the windowed app.
 
+
+
+## Decided: the studio stays a desktop binary; games publish to the web (the user, 2026-12-08)
+
+The user decided: "we keep Ferrite as a platform binary and allow for web
+publishing."
+* **The studio** stays native (Vulkan through `ash`, egui), with no wasm build planned.
+* **Games** reach the web through the release's playable page (Release > Web page > Playable, `--release-outputs play`). That page is the wasm emulator with the game.
+* **Considered and not taken:** a wasm studio would need the renderer moved to `wgpu`, the background jobs moved to web workers, projects kept in browser storage, and the USB, MCP and LSP features dropped. `wgpu` may still be worth having for macOS and Windows; that is a separate decision.
 
 ## Future: the ESP32 board as a first-class Ferrite target (the user, 2026-12-08)
 

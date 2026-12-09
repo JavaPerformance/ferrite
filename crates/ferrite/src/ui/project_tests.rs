@@ -52,7 +52,7 @@ impl TestsPanel {
         }
         let (tx, rx) = channel();
         let cancel = Arc::new(AtomicBool::new(false));
-        let opts = Options { cancel: Some(cancel.clone()), ..Default::default() };
+        let opts = Options { debug_fixtures: true, cancel: Some(cancel.clone()), ..Default::default() };
         let project = DirProject::new(dir);
         let spawned = std::thread::Builder::new().name("unit-tests".into()).spawn(move || {
             let _ = tx.send(zx_unit::run_project(&project, &opts));
@@ -65,7 +65,7 @@ impl TestsPanel {
 
     /// Run synchronously (visual tests): the first failure is opened.
     pub fn run_now(&mut self, dir: &Path) {
-        let r = zx_unit::run_project(&DirProject::new(dir), &Options::default());
+        let r = zx_unit::run_project(&DirProject::new(dir), &Options { debug_fixtures: true, ..Options::default() });
         self.finish(r);
     }
 
@@ -206,7 +206,7 @@ impl TestsPanel {
                 }
             });
             if self.open == Some(i) {
-                ui.indent(("proj-test-detail", i), |ui| details(ui, dir, t, actions));
+                ui.indent(("proj-test-detail", i), |ui| details(ui, dir, t, &r.debug_info, actions));
             }
         }
         if let Some(i) = toggle {
@@ -285,7 +285,7 @@ impl TestsPanel {
 }
 
 /// One test's details: what did not match, notes, links.
-fn details(ui: &mut egui::Ui, dir: &Path, t: &zx_unit::TestResult, actions: &mut Vec<Action>) {
+fn details(ui: &mut egui::Ui, dir: &Path, t: &zx_unit::TestResult, info: &Option<Arc<zxc_debug::DebugInfo>>, actions: &mut Vec<Action>) {
     let warn = ui.visuals().warn_fg_color;
     for f in &t.failures {
         ui.add(egui::Label::new(RichText::new(f).monospace().small().color(warn)).wrap());
@@ -299,6 +299,17 @@ fn details(ui: &mut egui::Ui, dir: &Path, t: &zx_unit::TestResult, actions: &mut
         ui.label(RichText::new(format!("{}{at}: {end}", t.routine)).small().weak());
     }
     ui.horizontal_wrapped(|ui| {
+        if let Some(fixture) = &t.fixture
+            && ui.button("Debug this test").on_hover_text("Pause at the routine's first instruction with the setup, memory, registers and stack from this run").clicked()
+        {
+            let mut m = zx::Machine::new_boxed(zx::Model::Spectrum48k);
+            match fixture.restore(&mut m) {
+                Ok(()) => actions.push(Action::DebugTest {
+                    name: t.name.clone(), failures: t.failures.clone(), state: Arc::new(m.save_state()), info: info.clone(),
+                }),
+                Err(e) => actions.push(Action::Travel(super::travel::TravelAct::Problem(e))),
+            }
+        }
         if ui.link(RichText::new(format!("Open test ({}:{})", t.file, t.line)).small()).clicked() {
             actions.push(Action::AsmOpenAt { path: dir.join(&t.file), line: t.line });
         }

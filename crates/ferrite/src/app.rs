@@ -23,7 +23,7 @@ use crate::audio::{self, AudioOutput};
 use crate::cli::{Cli, Overrides};
 use crate::config::{self, Config, CpuSpeed, DisplaySync, Joystick, Speed, TabId, UiMode};
 use crate::emu::{
-    Command, DebugCmd, EmuHandle, EmuSettings, Event, Level, NetCmd, NetConfig, PeriphCmd, RecKind, Status, TapeCmd,
+    BetaFormat, Command, DebugCmd, EmuHandle, EmuSettings, Event, Level, NetCmd, NetConfig, PeriphCmd, RecKind, Status, TapeCmd,
     lock,
 };
 use crate::input::keyboard::{Change, Keyboard, fire_key};
@@ -50,7 +50,7 @@ pub enum UserEvent {
 }
 
 const FILE_EXTENSIONS: &[&str] = &[
-    "sna", "z80", "szx", "rzx", "tap", "tzx", "pzx", "csw", "wav", "dsk", "trd", "scl", "fdi", "udi", "mdr", "img",
+    "sna", "z80", "slt", "szx", "rzx", "tap", "tzx", "pzx", "csw", "wav", "dsk", "trd", "scl", "fdi", "udi", "mdr", "img",
     "mmc", "hdf", "vhd", "rom", "scr", "pok", "fzr",
 ];
 
@@ -96,6 +96,7 @@ struct App {
 
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
+    studio_monitor: Option<(Renderer, Arc<Window>)>,
     renderer_failures: u32,
     egui_ctx: egui::Context,
     egui_state: Option<egui_winit::State>,
@@ -332,6 +333,9 @@ impl App {
         {
             ui.note(Note::wrap("Couldn't open the project", e));
         }
+        if project.is_some() && cli.open_window.last().is_some_and(|w| w == "music" || w.starts_with("music:") || w == "music-play") {
+            ui.open_tab(crate::config::TabId::Music);
+        }
         for p in &cfg.ui.symbol_files {
             match std::fs::read_to_string(p)
                 .map_err(|e| e.to_string())
@@ -350,6 +354,7 @@ impl App {
             cfg_dirty: None,
             window: None,
             renderer: None,
+            studio_monitor: None,
             renderer_failures: 0,
             egui_ctx: egui::Context::default(),
             egui_state: None,
@@ -464,6 +469,21 @@ impl App {
         }
     }
 
+    fn close_project(&mut self, answer: Option<crate::ui::ConfirmAnswer>) {
+        if !self.ui.close_project(&mut self.cfg, answer) {
+            return;
+        }
+        if self.ui.scope.key.as_deref().is_some_and(|key| key.starts_with("project:")) {
+            self.keep_game_memory();
+            let mut cfg = self.cfg.clone();
+            self.ui.scope.reset(&mut cfg);
+            self.ui.scope = Default::default();
+            self.apply_config(cfg);
+        }
+        self.save_editor_session();
+        self.mark_dirty();
+    }
+
     // ---- window and renderer ----
 
     fn create_window(&mut self, el: &ActiveEventLoop) -> Result<(), String> {
@@ -507,6 +527,86 @@ impl App {
         window.request_redraw();
         self.window = Some(window);
         Ok(())
+    }
+
+    fn pause_for_window_focus(&mut self, focused: bool) {
+        if self.cfg.ui.pause_on_focus_loss && !self.is_test() {
+            // Only undo a pause we made ourselves.
+            if !focused && !self.emu.status().paused {
+                self.paused_by_focus = true;
+                self.emu.send(Command::SetPaused(true));
+            } else if focused && self.paused_by_focus {
+                self.paused_by_focus = false;
+                self.emu.send(Command::SetPaused(false));
+            }
+        }
+    }
+
+    fn close_studio_monitor(&mut self) {
+        self.studio_monitor = None;
+        self.ui.monitor_detached = false;
+        self.ui_dirty = true;
+        if let Some(w) = &self.window { w.request_redraw(); }
+    }
+
+    fn toggle_studio_monitor(&mut self, el: &ActiveEventLoop) {
+        if self.studio_monitor.is_some() {
+            self.close_studio_monitor();
+            return;
+        }
+        let attrs = Window::default_attributes().with_title("Ferrite · Spectrum monitor")
+            .with_inner_size(LogicalSize::new(704.0, 592.0)).with_active(false);
+        let result = el.create_window(attrs).map_err(|e| e.to_string()).and_then(|w| {
+            let renderer = self.create_renderer(&w)?;
+            Ok((renderer, Arc::new(w)))
+        });
+        match result {
+            Ok(pair) => {
+                pair.1.request_redraw();
+                self.studio_monitor = Some(pair);
+                self.ui.monitor_detached = true;
+                self.ui_dirty = true;
+            }
+            Err(e) => self.ui.toast(Level::Warning, format!("Cannot open the Spectrum monitor: {e}")),
+        }
+    }
+
+    fn studio_monitor_event(&mut self, event: WindowEvent) {
+        let Some((renderer, window)) = &mut self.studio_monitor else { return };
+        match event {
+            WindowEvent::CloseRequested => self.close_studio_monitor(),
+            WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
+                if !is_synthetic || event.state == ElementState::Released {
+                    let change = self.keyboard.event(event.physical_key, &event.logical_key, event.state == ElementState::Pressed);
+                    self.send_change(change);
+                }
+            }
+            WindowEvent::Focused(focused) => {
+                if !focused { self.release_keys(); }
+                let app_focused = focused || self.window.as_ref().is_some_and(|w| w.has_focus());
+                self.pause_for_window_focus(app_focused);
+            }
+            WindowEvent::Resized(size) => {
+                renderer.resize(size.width, size.height);
+                window.request_redraw();
+            }
+            WindowEvent::RedrawRequested => {
+                let display = video::display_settings(&self.cfg, self.emu.status().model);
+                let mut framebuffer = |sink: &mut dyn FnMut(&[u32], u32, u32)| {
+                    let frame = lock(&self.emu.shared.frame);
+                    sink(&frame.pixels, frame.width, frame.height);
+                };
+                window.pre_present_notify();
+                if let Err(e) = renderer.render(FrameInput {
+                    framebuffer: &mut framebuffer, display: &display, area: None, egui: None,
+                    readback: false, meta: Default::default(),
+                }) {
+                    self.close_studio_monitor();
+                    self.ui.toast(Level::Warning, format!("Spectrum monitor closed: {e}"));
+                }
+            }
+            _ => {}
+        }
     }
 
     fn create_renderer(&self, window: &Window) -> Result<Renderer, String> {
@@ -1209,10 +1309,17 @@ impl App {
 
     fn answer_confirm(&mut self, el: &ActiveEventLoop, window: &Window, answer: ConfirmAnswer) {
         let Some((which, then)) = self.confirm_then.take() else { return };
+        let _beta_hold;
         match answer {
             ConfirmAnswer::Cancel => return,
             ConfirmAnswer::Discard => {}
             ConfirmAnswer::SaveAll => {
+                if matches!(which, Media::All | Media::Quit | Media::AllBeta | Media::Beta(_))
+                    && self.emu.status().beta.is_some()
+                {
+                    let Some(hold) = self.emu.hold_for_beta_save() else { return };
+                    _beta_hold = hold;
+                }
                 for (_, m) in self.unsaved(which) {
                     let saved = match m {
                         Media::Disk(d) => self.save_disk_dialog(window, d),
@@ -1222,7 +1329,8 @@ impl App {
                         }
                         Media::Beta(d) => {
                             let name = self.beta_name(d);
-                            self.save_beta(window, d, &name)
+                            self.beta_save_dialog(window, d, &name, BetaFormat::Udi)
+                                .is_some_and(|done| done.recv() == Ok(true))
                         }
                         Media::Mdr(d) => {
                             let name = self.mdr_name(d);
@@ -1273,14 +1381,20 @@ impl App {
         }
     }
 
-    fn save_beta(&mut self, window: &Window, drive: usize, name: &str) -> bool {
-        let name = Path::new(name).with_extension("trd").display().to_string();
-        match self.save_dialog(window, &name, "TR-DOS disk", &["trd"]) {
-            Some(path) => {
-                self.emu.send(Command::Periph(PeriphCmd::BetaSave { drive, path }));
-                true
+    fn beta_save_dialog(&mut self, window: &Window, drive: usize, name: &str, format: BetaFormat) -> Option<std::sync::mpsc::Receiver<bool>> {
+        let ext = format.extension();
+        let label = match format {
+            BetaFormat::Udi => "UDI disk with track data",
+            BetaFormat::Trd => "TR-DOS sectors",
+        };
+        let name = Path::new(name).with_extension(ext).display().to_string();
+        let selected = self.save_dialog(window, &name, label, &[ext])?;
+        match format.destination(selected) {
+            Ok(path) => Some(self.emu.save_beta(drive, path, format)),
+            Err(error) => {
+                self.ui.toast(Level::Error, error);
+                None
             }
-            None => false,
         }
     }
 
@@ -1449,9 +1563,10 @@ impl App {
                     }
                 }
             }
-            DiskAction::BetaSave(drive) => {
+            DiskAction::BetaSave(drive) | DiskAction::BetaExportTrd(drive) => {
+                let format = if matches!(a, DiskAction::BetaExportTrd(_)) { BetaFormat::Trd } else { BetaFormat::Udi };
                 let name = self.beta_name(drive);
-                self.save_beta(window, drive, &name);
+                self.beta_save_dialog(window, drive, &name, format);
             }
             DiskAction::BetaEject(drive) => {
                 if self.confirm(Media::Beta(drive), "ejecting the disk", Action::Disk(DiskAction::BetaEject(drive))) {
@@ -1767,13 +1882,16 @@ impl App {
                 }
             }
             Action::ProjectOpenPath(p) => {
-                self.keep_game_memory();
-                self.enter_game(&p.display().to_string(), format!("project:{}", p.display()), Vec::new());
                 if let Err(e) = self.ui.open_project(&p, &mut self.cfg) {
                     self.ui.note(Note::wrap("Couldn't open the project", e));
+                } else {
+                    self.keep_game_memory();
+                    self.enter_game(&p.display().to_string(), format!("project:{}", p.display()), Vec::new());
                 }
                 self.mark_dirty();
             }
+            Action::ProjectClose => self.close_project(None),
+            Action::ProjectCloseAnswer(a) => self.close_project(Some(a)),
             Action::ProjectPickFolder => {
                 let mut d =
                     rfd::FileDialog::new().set_parent(window).set_title("Where to put the new project's folder");
@@ -1808,19 +1926,31 @@ impl App {
                 let _ = id;
             }
             Action::Confirm(answer) => self.answer_confirm(el, window, answer),
+            Action::DebugTest { name, failures, state, info } => {
+                if !self.confirm(Media::All, "starting the recorded unit test", Action::DebugTest {
+                    name: name.clone(), failures: failures.clone(), state: state.clone(), info: info.clone(),
+                }) {
+                    return;
+                }
+                self.ui.debug.source.test_context = info.clone().map(|map| (map, name.clone(), failures));
+                self.ui.open_tab(if info.is_some() { TabId::Source } else { TabId::Debugger });
+                self.emu.send(Command::DebugTest { name, state, info });
+            }
             Action::AsmOpenAt { path, line } => {
                 if let Err(e) = self.ui.assembler.open_at(&path, line) {
                     self.ui.toast(Level::Warning, e);
                 }
             }
             Action::ModelPreview(path) => self.ui.model_preview.open(&path),
+            Action::StudioMonitor => self.toggle_studio_monitor(el),
             Action::MusicOpen => {
-                let mut d = rfd::FileDialog::new().set_parent(window).set_title("Open a song");
+                let mut d = rfd::FileDialog::new().set_parent(window).set_title("Open a song or cue bank");
                 if let Some(dir) = self.cfg.studio.last_dir.as_ref().or(self.cfg.ui.last_dir.as_ref()) {
                     d = d.set_directory(dir);
                 }
                 let picked = d
-                    .add_filter("Songs", &["pt3", "txt"])
+                    .add_filter("Songs and cue banks", &["fcues", "pt3", "txt", "mid", "midi"])
+                    .add_filter("Ferrite cue bank", &["fcues"])
                     .add_filter("Pro Tracker 3 module", &["pt3"])
                     .add_filter("All files", &["*"])
                     .pick_file();
@@ -2482,10 +2612,7 @@ impl App {
             display: &display_settings,
         };
         let ui = &mut self.ui;
-        let mut actions = Vec::new();
-        let mut full = self.egui_ctx.run_ui(raw, |root| {
-            actions = ui.draw(root, &mut cfg, &input);
-        });
+        let (mut full, actions) = crate::ui::run_frame_with_actions(&self.egui_ctx, raw, |root| ui.draw(root, &mut cfg, &input));
         egui_state.handle_platform_output(&window, std::mem::take(&mut full.platform_output));
         let ppp = full.pixels_per_point;
         let prims = self.egui_ctx.tessellate(std::mem::take(&mut full.shapes), ppp);
@@ -2532,6 +2659,13 @@ impl App {
     }
 
     fn redraw(&mut self, el: &ActiveEventLoop) {
+        if let Some((_, monitor)) = &self.studio_monitor {
+            if self.cfg.ui.layout.workspace_tab().is_some() && self.cfg.ui.layout.mode == crate::config::UiMode::Studio {
+                monitor.request_redraw();
+            } else {
+                self.close_studio_monitor();
+            }
+        }
         let Some(window) = self.window.clone() else { return };
         self.emu.clear_wake();
         self.process_emu_events();
@@ -2570,7 +2704,7 @@ impl App {
         // last pass's meshes, unless an event came in.
         let reuse = self.motion.reuse_ui(
             self.vblanks + 1,
-            self.ui_dirty || self.test.capture_pending,
+            self.ui_dirty || self.test.capture_pending || self.ui.ai_capture_requested(),
             self.ui_meshes.is_some(),
         );
         let mut repaint = None;
@@ -2593,7 +2727,12 @@ impl App {
         }
 
         // Render.
+        let ai_capture = self.ui.ai_capture_requested();
         if self.occluded && !self.test.capture_pending {
+            if ai_capture {
+                self.ui.ai_capture_ready(Err("Restore the Studio window and try capturing it again.".into()));
+                self.ui_dirty = true;
+            }
             return;
         }
         self.update_display_sync(&window);
@@ -2625,9 +2764,15 @@ impl App {
             self.motion_epoch.elapsed().as_secs_f64(),
         );
         video::motion::set_status(self.motion.line.clone());
-        let Some(renderer) = self.renderer.as_mut() else { return };
+        let Some(renderer) = self.renderer.as_mut() else {
+            if ai_capture {
+                self.ui.ai_capture_ready(Err("The Studio renderer is unavailable.".into()));
+                self.ui_dirty = true;
+            }
+            return;
+        };
         let display = video::display_settings(&self.cfg, status.model);
-        let readback = self.test.capture_pending;
+        let test_capture = self.test.capture_pending;
         let shared = self.emu.shared.clone();
         let mut seq = 0;
         let mut fb_copy: Option<(Vec<u32>, u32)> = None;
@@ -2650,19 +2795,19 @@ impl App {
             };
             sink(px, w, h);
             seq = f.seq;
-            if readback {
+            if test_capture {
                 fb_copy = Some((px.to_vec(), w));
             }
         };
         window.pre_present_notify();
         // Test captures show the bare picture unless the UI is under test.
-        let show_ui = self.test.frames.is_none() || self.cli.test_ui;
+        let show_ui = self.test.frames.is_none() || self.cli.test_ui || ai_capture;
         let result = renderer.render(FrameInput {
             framebuffer: &mut copy_fb,
             display: &display,
             area: if show_ui { self.picture_area } else { None },
             egui: if show_ui { self.ui_meshes.as_ref().map(|(p, ppp)| (p.as_slice(), *ppp)) } else { None },
-            readback,
+            readback: test_capture || ai_capture,
             meta: video::FrameMeta { motion, ..Default::default() },
         });
         match result {
@@ -2692,14 +2837,27 @@ impl App {
                         self.sync_check = Instant::now();
                     }
                 }
-                if let Some(rb) = rb {
+                if ai_capture {
+                    self.ui.ai_capture_ready(screenshot::studio_png(rb.as_ref()));
+                    self.ui_dirty = true;
+                    window.request_redraw();
+                }
+                if test_capture && let Some(rb) = rb {
                     self.finish_capture(el, fb_copy.as_ref().map(|(p, w)| (p.as_slice(), *w)), &rb);
                 }
             }
             Ok(Outcome::Skipped) => {
+                if ai_capture {
+                    self.ui.ai_capture_ready(Err("The Studio frame was skipped. Try again when the window is visible.".into()));
+                    self.ui_dirty = true;
+                }
                 self.repaint_at = Some(Instant::now() + Duration::from_millis(16));
             }
             Err(e) => {
+                if ai_capture {
+                    self.ui.ai_capture_ready(Err(format!("Could not capture the Studio window: {e}")));
+                    self.ui_dirty = true;
+                }
                 if e.is_device_lost() {
                     log::error!("the GPU device was lost; restarting the renderer");
                 } else {
@@ -2874,7 +3032,12 @@ impl ApplicationHandler<UserEvent> for App {
         }
     }
 
-    fn window_event(&mut self, el: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+    fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        if self.studio_monitor.as_ref().is_some_and(|(_, w)| w.id() == id) {
+            self.studio_monitor_event(event);
+            return;
+        }
+        if self.window.as_ref().is_none_or(|w| w.id() != id) { return; }
         let Some(window) = self.window.clone() else { return };
         if !matches!(event, WindowEvent::RedrawRequested) {
             self.ui_dirty = true;
@@ -2906,16 +3069,8 @@ impl ApplicationHandler<UserEvent> for App {
                     self.release_keys();
                     self.release_mouse(&window);
                 }
-                if self.cfg.ui.pause_on_focus_loss && !self.is_test() {
-                    // Only undo a pause we made ourselves.
-                    if !focused && !self.emu.status().paused {
-                        self.paused_by_focus = true;
-                        self.emu.send(Command::SetPaused(true));
-                    } else if focused && self.paused_by_focus {
-                        self.paused_by_focus = false;
-                        self.emu.send(Command::SetPaused(false));
-                    }
-                }
+                let app_focused = focused || self.studio_monitor.as_ref().is_some_and(|(_, w)| w.has_focus());
+                self.pause_for_window_focus(app_focused);
             }
             WindowEvent::Occluded(o) => {
                 self.occluded = o;

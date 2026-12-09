@@ -3048,6 +3048,110 @@ round 1". Decisions:
   code, and 300 generated programs by default, 3,000 run, against the IR
   interpreter) and `fuzz_10000`.
 
+### Register allocation round 2 decisions (2026-12-08)
+
+The measurements and checks are in PROGRESS.md "Register allocation,
+round 2". Round 1's "next rounds" items 1, 7 and 3 were built (item 2,
+hoisting, was not reached). Four switches, grouped as `ra2`, all four
+`--next` defaults (`--fno-NAME`; `ZXC_NEXT_EXTRA=no-NAME` or `no-ra2`
+takes them out, `NAME` or `ra2` puts them in a release build without
+`--next`). Each became a default only with Glimmerwood 2 smaller and
+faster, Saltglass and the benchmark not worse, and every gate passed:
+
+* **Item 1 split in two: no free register, and rare calls.** The blit
+  twin's row loop has no register free across its body (HL the screen
+  address, BC `hi` and `lo`, DE the sprite pointer), so its counter cannot
+  have one without the asm's `push hl ... pop hl` restructuring, which
+  the register cache cannot express. What it can do cheaply is step the
+  counter where it is: **`mem-ctr`** (isel.rs `mem_step`) decrements a
+  DJNZ counter that the search left in its home in place, at its latch:
+  `ld hl,home / dec (hl)` when HL holds nothing still needed (21 T and 4
+  bytes against `ld a,(home) / dec a / ld (home),a`, 30 T and 7 bytes; HL
+  is usually free at a latch, the body's address having died), or `dec
+  (ix+d)` in an IX frame (23 T and 3 bytes against 42 T and 6, no register
+  at all). The latch's test reads the decrement's Z flag (M10a's
+  `zf`), and the edge back finds the new count in its home, so nothing
+  else changes. Only the DJNZ counters (`djnz_ctr`, the counter's last use
+  is its decrement), so A is never needed there. Taking HL is noted as a
+  clobber for the search's next attempt like any other write; in the
+  Kit's demo-c that moves a counter from H (`dec h`) to memory (+7 B, run
+  once). Not noting it fixed demo-c but made Glimmerwood 2 8 B bigger
+  (`flare_ring`) and moved a write in its attract mode across the beam,
+  changing a golden picture (the screen memory the same, see PROGRESS.md
+  "Gates"), so it was left as it is.
+* **Rare calls inside loops weigh less: `cold-calls`.** The diagnosis
+  found Glimmerwood 2's counters in homes because blocks that call (a
+  collision, a lantern lit) weigh as much as the loop's hot path in
+  `ra::choose`'s penalties and in the estimate, so a register the call
+  clobbers looked as dear as a home. `ra::cold_calls` gives such blocks
+  (inside a loop, containing a call, not dominating every latch) an
+  eighth of their weight, in every use of `bw`: M10a's `loop-freq` idea
+  narrowed to calls (blocks without calls keep their loop's weight). Built
+  for every loop first, it made `step` 2.4 % faster but Glimmerwood 2 49
+  bytes bigger and Saltglass's median 0.03 % slower, for three reasons,
+  each answered:
+  * the saves in the rare blocks were stores: a value needed after a run
+    of calls is stored once by `call-save`'s rule (a push per call costs
+    more T than one store and one reload), and a byte saved through A
+    while A holds an argument is `push af / ld a,r / ld (nn),a / pop af`.
+    In a cold block the T-states hardly matter and the bytes do, so
+    `worth_saving` lets a value be pushed across each call of the run (2
+    bytes a call): Glimmerwood 2's bank 1 went from +36 to −16 bytes;
+  * in IX frames (all of Saltglass) `call-save` does not push at all, so
+    every save was a store: `cold-calls` is off there;
+  * in loops whose calls are their work (`hud_digits`: three digits, each
+    printed when it changed; `flare_ring`) a call block is not rare, and
+    the estimate then preferred worse code on the real path. Only the
+    loops that walk a table through IY (`loop-iy`'s, the game-object
+    loops, where a call is an event) are weighed so.
+  So restricted, it is smaller and faster on Glimmerwood 2 and changes
+  nothing in Saltglass or the benchmark (ROM runtime: no IY loops), so it
+  is a default with the other three. tests/ra2.rs's generator has such a
+  loop in every program (a table walked through IY with rare calls; IY
+  used in 2,968 of 3,000).
+  Tried and dropped: the cold weights in the estimate only (step −0.8 %,
+  +11 B), and for the counters' penalties only (the same code), divisors
+  4 and 2 (as big). Next: a frequency check where there is one (the PGO
+  profile), and other table loops (pointers in pairs).
+* **Item 7, `chain-walk`, in the selector, not in `ptr-chain`.** Round 1
+  measured that not chaining word accesses loses more elsewhere (Swarm
+  30 B). The back end instead knows that a word store through HL leaves
+  HL at `p + 1`: when the next instruction that emits code is `p + c` (1
+  <= c <= 4) and is `p`'s last use, the store does not rescue `p` into
+  another pair (`walk_skip`), and `p + c` is `inc hl` from the walked HL
+  (`walk`/`walk_in`, valid for that one instruction; constants and
+  addresses in between emit nothing). Low Orbit's `on_actor` loses the 12
+  bytes round 1 added.
+* **Item 3, `jump-thread`, after branch relaxation and never larger**
+  (peep.rs `thread_jumps`). Threaded before relaxation it moved targets
+  out of `jr` reach (GW2 +28 B), so it runs after: a `jr` is retargeted
+  only to a label in its reach, a `jp` stays a `jp`, and relaxation runs
+  again (it can only shorten). Positions do not move, so one pass is
+  exact. The jump that was skipped stays (code may fall into it): the
+  line table keeps every statement's address, but a breakpoint on a
+  statement that is only a jump (`continue;`, the end of an `if`) is not
+  hit on the paths that now skip it, as with any optimised code. No
+  superoptimiser proof applies (it compares straight-line code); the
+  generated programs of tests/ra2.rs (switches, `continue`, `break`,
+  nested ifs) and `fuzz_10000` check it.
+* **No new straight-line peephole forms.** `mem-ctr` and `chain-walk` are
+  instruction selection (`dec (hl)` and `inc hl` chosen by the selector,
+  the cache told what they leave), and `jump-thread` changes only jump
+  targets, so the superoptimiser has nothing to prove; correctness comes
+  from tests/ra2.rs (exact code and 300 generated programs, 3,000 run once,
+  against the IR interpreter) and `fuzz_10000`. The `worth_saving` change
+  (a push per call in a cold block) is the same `call-save` mechanism
+  over more calls.
+* **The debugger.** `mem-ctr` leaves the counter in its home (a DJNZ
+  counter is a reversed copy with no variable bound in release builds);
+  `chain-walk` ends the location of a variable bound to `p` at the store
+  (as `ptr-chain` does); `cold-calls` puts counters in registers, which
+  the debugger follows as any register location (and `peep::djnz` already
+  leaves a `dec b` alone where a variable is shown in B). Measured: the
+  debug-quality figure (release builds: 91.1 % of 762 statements with a
+  breakpoint, 80.0 % of 6,687 variable-statement locations known) is the
+  same with and without round 2.
+
 ## References (public documentation consulted)
 
 * Boriel ZX BASIC documentation, <https://zxbasic.readthedocs.io/en/latest/>:

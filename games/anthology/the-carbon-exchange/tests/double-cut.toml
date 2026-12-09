@@ -1,0 +1,11 @@
+[[test]]
+name = "Registered sheet leaves one proof and a fresh ticket"
+routine = "game_step"
+memory = [{ address = "tick", value = 1 }, { address = "pressed", value = 16 }, { address = "edition", value = 1 }, { address = "points", value = 0 }, { address = "drum", value = 10 }, { address = "selected", value = 0 }, { address = "strip_x", value = 11 }, { address = "fake", value = 3 }]
+expect_memory = [{ address = "points", value = 1 }, { address = "strip_x", value = 18 }, { address = "shear_ticks", value = 12 }, { address = "fake", value = 0 }]
+
+[[test]]
+name = "A registered counterfeit spoils the proof"
+routine = "game_step"
+memory = [{ address = "tick", value = 1 }, { address = "pressed", value = 16 }, { address = "edition", value = 2 }, { address = "points", value = 1 }, { address = "lives", value = 3 }, { address = "drum", value = 10 }, { address = "selected", value = 0 }, { address = "strip_x", value = 11 }, { address = "fake", value = 0 }]
+expect_memory = [{ address = "points", value = 1 }, { address = "lives", value = 2 }, { address = "strip_x", value = 11 }]

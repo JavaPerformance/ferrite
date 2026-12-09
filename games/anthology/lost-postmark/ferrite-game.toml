@@ -1,0 +1,22 @@
+name = "lost-postmark"
+title = "The Lost Postmark"
+author = "Ferrite"
+year = 2026
+model = "48k"
+source = "main.c"
+sources = ["post.asm"]
+formats = ["tap"]
+border = 0
+paper = 0
+ink = 7
+
+[compile]
+opt = "speed"
+org = 32768
+heap = 0
+
+[kit]
+path = "../../kit"
+modules = ["core", "screen", "input"]
+glyphs = 0xF800
+strip = true

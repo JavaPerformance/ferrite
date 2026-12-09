@@ -1,8 +1,10 @@
 # Instructions for coding agents (Codex, Claude, others)
 
-**Start with `docs/HANDOVER.md`, section 0 (the state when Claude stopped, and the jobs that were running).** It holds the current state, where every
+Start with the [Ferrite AI operator guide](docs/studio/AI-REFERENCE.md) for project and host workflows, screenshots, hardware and consent.
+
+**Read `docs/HANDOVER.md`, section 0 (the state when Claude stopped, and the jobs that were running).** It holds the current state, where every
 plan and spec lives, how to build, test and take screenshots, how work
-has been run, and what is left. Then read `docs/ROADMAP.md`.
+has been run, and what is left. Then read `docs/ROADMAP.md`, and **`docs/AGENT-TOOLS.md`: how to see the app and the emulator screen headless, the MCP tool reference, the Debug Adapter, UI scripts and the headless command lines.**
 
 The hard rules, in short (the full list is in HANDOVER.md, section 4):
 
@@ -31,7 +33,10 @@ The hard rules, in short (the full list is in HANDOVER.md, section 4):
   byte-identical, and so does the `kit1_identity` test (`crates/ferrite-games/tests/kit1_identity.rs`). Goldens may be re-blessed
   only for timing-only shifts, backed up and listed; anything else needs
   the user's OK.
-* **Game work (games and the Kit) is paused** until the user resumes it.
+* **Game scope (9 December 2026).** The user resumed work on the twenty original
+  anthology projects. Start at [the collection index](games/anthology/README.md).
+  They deferred the original steered 48K five-ball-plus-ship sprite workload.
+  Preserve its benchmark, workload and qualification record.
 * **CPU and disk:**
   * at most two heavy jobs (`-j 8`), others `-j 4`, all under
     `nice -n 10`;

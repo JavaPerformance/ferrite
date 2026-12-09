@@ -22,6 +22,9 @@ pub enum SourceCmd {
     /// A build's debug information (None: no build). Breakpoints are kept
     /// by file and line and resolved again.
     SetDebugInfo(Option<Arc<DebugInfo>>),
+    /// The same build's image and tape boot code, for the crash watch
+    /// (S8): its code map applies only while that build is in memory.
+    SetBuild(Option<Arc<crate::crash::BuildFacts>>),
     /// A breakpoint on the line removed, or one added.
     Toggle {
         file: String,
@@ -108,6 +111,10 @@ impl Emu {
                     self.perf.source_entries = self.src.engine.entries();
                     self.apply_perf();
                 }
+                Ok(())
+            }
+            SourceCmd::SetBuild(b) => {
+                self.crash.set_build(b);
                 Ok(())
             }
             SourceCmd::Toggle { file, line } => self.src.engine.toggle(&file, line).map(|_| ()),
@@ -468,6 +475,38 @@ int main(void)
         let r = zxc_debug::Regs { af: c.af, bc: c.bc, de: c.de, hl: c.hl, ix: c.ix, iy: c.iy, sp: c.sp, pc: c.pc };
         let mem = |a: u16| d.mem[a as usize];
         e.evaluate(name, &r, &mem, frame).value.unwrap_or_else(|x| format!("<{x}>"))
+    }
+
+    #[test]
+    fn debug_test_restores_banked_setup_and_stops_before_the_first_instruction() {
+        use zx_unit::{DirProject, Options, run_project};
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir(root.join("tests")).unwrap();
+        std::fs::write(root.join("ferrite-game.toml"), "name=\"banks\"\nsource=\"main.asm\"\nentry=\"start\"\n").unwrap();
+        std::fs::write(root.join("main.asm"), " org $8000\nstart: jr start\nsetup: ld bc,$7ffd\n ld a,$13\n out (c),a\n ret\ncheck: ld a,($c017)\n add a,b\n ret\n").unwrap();
+        std::fs::write(root.join("tests/bank.toml"), "model='128k'\n[setup]\ncall='setup'\n[[test]]\nname='bank three'\nroutine='check'\nregisters={B=7}\nsp=0xb000\nmemory=[{address=0xc017,value=9}]\nexpect={A=99}\n").unwrap();
+        let report = run_project(&DirProject::new(root), &Options { debug_fixtures: true, ..Default::default() });
+        assert!(report.build_error.is_none(), "{}", report.text(1));
+        let test = &report.results[0];
+        assert!(!test.passed);
+        let mut m = zx::Machine::new_boxed(zx::Model::Spectrum48k);
+        test.fixture.as_ref().expect("test reached the routine").restore(&mut m).unwrap();
+        assert_eq!(m.mapped_ram_bank(0xc017), Some(3));
+        let h = spawn(&Config::default());
+        h.send(Command::Watch { tape: false, debug: Some(DebugView::default()) });
+        h.send(Command::DebugTest { name: test.name.clone(), state: Arc::new(m.save_state()), info: report.debug_info });
+        let (status, entry) = stopped(&h);
+        assert_eq!(status.stop.as_ref().unwrap().at.as_ref().unwrap().file, "main.asm");
+        assert_eq!(entry.cpu.pc, test.address.unwrap());
+        assert_eq!(entry.cpu.sp, 0xaffe);
+        assert_eq!(entry.mem[0xc017], 9);
+        assert_eq!(entry.model, zx::Model::Spectrum128k);
+        h.send(Command::Debug(DebugCmd::StepOut));
+        let final_state = wait_for(&h, "test returned", 10.0, |s| s.debug_stopped && s.debug.as_ref().is_some_and(|d| d.cpu.sp == 0xb000));
+        let snapshot = final_state.debug.as_ref().unwrap();
+        assert_eq!(snapshot.cpu.af >> 8, 16);
+        assert_eq!(u64::from(snapshot.tstate - entry.tstate), test.tstates.unwrap());
     }
 
     #[test]

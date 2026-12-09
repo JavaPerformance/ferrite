@@ -57,6 +57,9 @@ pub struct Hit {
     pub kind: HitKind,
     /// The instruction that wrote (writes by the CPU).
     pub pc: u16,
+    pub pc_bank: Option<u8>,
+    /// Physical identity at the write, retained across later paging.
+    pub phys: Option<u32>,
     /// The CPU address written.
     pub addr: u16,
     /// T-state in the frame.
@@ -99,15 +102,25 @@ impl History {
     /// timeline: just recorded, or seeked to). `addr` is a CPU address
     /// (ignored for `Stop`).
     pub fn search(&mut self, m: &Machine, kind: SearchKind, addr: u16) -> Result<Search, String> {
+        let phys = match kind {
+            SearchKind::Stop => None,
+            _ => Some(m.physical_address(addr).ok_or_else(|| format!("${addr:04X} is ROM: nothing writes it"))?),
+        };
+        self.search_at(m, kind, addr, phys)
+    }
+
+    /// Search the bank shown by the ULA at the selected history position.
+    pub fn screen_writer(&mut self, m: &Machine, offset: u16) -> Result<Search, String> {
+        let (_, phys) = m.displayed_screen_byte(offset).ok_or("Choose a pixel in a standard Spectrum screen")?;
+        self.search_at(m, SearchKind::LastWrite, 0x4000 + offset, Some(phys))
+    }
+
+    fn search_at(&mut self, m: &Machine, kind: SearchKind, addr: u16, phys: Option<u32>) -> Result<Search, String> {
         if self.keyframes.is_empty() {
             return Err("Nothing recorded yet".into());
         }
         let from = self.pos;
         let k = self.keyframe_at(from).ok_or("Nothing recorded before this point")?;
-        let phys = match kind {
-            SearchKind::Stop => None,
-            _ => Some(m.physical_address(addr).ok_or_else(|| format!("${addr:04X} is ROM: nothing writes it"))?),
-        };
         let seg = self.keyframes[k].seg;
         let seg_start = self.segments.iter().find(|s| s.id == seg).map_or(self.start(), |s| s.start);
         Ok(Search {
@@ -144,8 +157,13 @@ impl History {
 
     /// Run a whole search (tests, tools).
     pub fn search_all(&mut self, m: &mut Machine, kind: SearchKind, addr: u16) -> Result<Vec<Hit>, String> {
+        let s = self.search(m, kind, addr)?;
+        self.finish_search(m, s)
+    }
+
+    /// Run an already resolved CPU or displayed-screen search and restore the cursor.
+    pub fn finish_search(&mut self, m: &mut Machine, mut s: Search) -> Result<Vec<Hit>, String> {
         let from = self.pos;
-        let mut s = self.search(m, kind, addr)?;
         let r = loop {
             match self.search_step(m, &mut s, Duration::from_secs(3600)) {
                 Ok(SearchOutcome::Done(h)) => break Ok(h),
@@ -208,7 +226,7 @@ impl History {
             }
             for (p, why) in stops {
                 if p < limit {
-                    hits.push(Hit { pos: p, kind: HitKind::Stop(why), pc: 0, addr: 0, t: 0, old: 0, new: 0 });
+                    hits.push(Hit { pos: p, kind: HitKind::Stop(why), pc: 0, pc_bank: None, phys: s.phys, addr: 0, t: 0, old: 0, new: 0 });
                 }
             }
             if watch {
@@ -219,7 +237,7 @@ impl History {
                         continue;
                     }
                     let kind = if w.by_cpu { HitKind::Cpu } else { HitKind::Machine };
-                    hits.push(Hit { pos: Pos::frame(frame), kind, pc: w.pc, addr: w.addr, t: w.t, old: w.old, new: w.new });
+                    hits.push(Hit { pos: Pos::frame(frame), kind, pc: w.pc, pc_bank: w.pc_bank, phys: Some(w.phys), addr: w.addr, t: w.t, old: w.old, new: w.new });
                 }
             }
             if let (Some(before), Some(p)) = (turbo_before, s.phys) {
@@ -227,7 +245,7 @@ impl History {
                 if let Some(after) = m.ram_byte(p)
                     && after != seen
                 {
-                    hits.push(Hit { pos: Pos::frame(frame), kind: HitKind::Turbo, pc: 0, addr: s.addr, t: 0, old: seen, new: after });
+                    hits.push(Hit { pos: Pos::frame(frame), kind: HitKind::Turbo, pc: 0, pc_bank: None, phys: s.phys, addr: s.addr, t: 0, old: seen, new: after });
                 }
             }
             s.done_frames += 1;
@@ -253,7 +271,7 @@ impl History {
                     .find(|mk| mk.pos == p)
                     .map(|mk| (mk.kind, mk.label.clone()))
                     .unwrap_or((MarkKind::Edit, "changed".into()));
-                hits.push(Hit { pos: p, kind: HitKind::Outside(kind, label), pc: 0, addr: s.addr, t: 0, old: b, new: a });
+                hits.push(Hit { pos: p, kind: HitKind::Outside(kind, label), pc: 0, pc_bank: None, phys: s.phys, addr: s.addr, t: 0, old: b, new: a });
             }
         }
         // Newest first.
@@ -318,7 +336,7 @@ impl History {
                     _ => true,
                 };
                 if ok {
-                    s.found.push(Hit { pos, kind: HitKind::Load(label), pc: 0, addr: s.addr, t: 0, old: v, new: v });
+                    s.found.push(Hit { pos, kind: HitKind::Load(label), pc: 0, pc_bank: None, phys: s.phys, addr: s.addr, t: 0, old: v, new: v });
                 }
             }
         }
@@ -334,7 +352,7 @@ impl History {
             HitKind::Turbo => return self.seek(m, Pos::frame(hit.pos.frame + 1)),
             _ => return self.seek(m, hit.pos),
         }
-        let phys = m.physical_address(hit.addr);
+        let phys = hit.phys;
         self.seek(m, hit.pos)?;
         let phys = phys.ok_or("ROM address")?;
         m.set_write_watch(&[phys]);

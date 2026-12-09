@@ -1159,3 +1159,129 @@ fn m12b_replay_costs() {
     report += &format!("all: step {all_step} T ({all_n} calls, {} a call), enemies_update {all_en} T, updates {all_upd} T\n", all_step / all_n.max(1));
     write("m12b_replay.txt", &report);
 }
+
+/// Register allocation round 2: every C game's compiled C bytes (the
+/// compiler's functions by their symbols, bank 1 included), uncompressed,
+/// to compare two compilers (`ZXC_NEXT_EXTRA=no-ra2` against the default).
+/// Writes M9_OUT/ra2_c_sizes.txt.
+#[test]
+#[ignore]
+fn ra2_c_sizes() {
+    use ferrite_games::*;
+    let dir = |d: &str| Project::new(games_dir().join(d));
+    let games: Vec<(&str, Project)> = vec![
+        ("demo-c", dir("kit/demo-c")),
+        ("demo-bas", dir("kit/demo-bas")),
+        ("dodge", dir("dodge")),
+        ("loworbit", loworbit::project()),
+        ("cogwhistle", cogwhistle::project()),
+        ("tideway", tideway::project()),
+        ("swarm", swarm::project()),
+        ("glimmerwood2", glimmerwood2::project()),
+        ("skerry", skerry::project()),
+        ("skerry-bas", skerry::project_bas()),
+        ("saltglass", saltglass::project()),
+        ("rooms", rooms::project()),
+    ];
+    let mut report = String::new();
+    for (name, p) in games {
+        let Ok(m) = p.manifest() else { continue };
+        let Ok(b) = p.build(&m) else {
+            report += &format!("{name}: build failed\n");
+            continue;
+        };
+        let funcs: std::collections::HashSet<String> = b.build.backend.funcs.iter().map(|f| f.symbol.clone()).collect();
+        let total: u32 = sizes(&b.output.symbols, &|n| funcs.contains(n) || n.strip_suffix("__b").is_some_and(|f| funcs.contains(f))).iter().map(|s| s.0 as u32).sum();
+        report += &format!("{name}: compiled C {total} bytes\n");
+    }
+    write("ra2_c_sizes.txt", &report);
+}
+
+/// Register allocation round 2: is Glimmerwood 2's attract-mode golden
+/// (tests/glimmerwood2.rs `title_and_attract_pictures`: the picture 400
+/// ticks into attract mode, 128K) changed by timing only? Builds before
+/// (`M12B_BEFORE`, default `no-ra2`) and after (the compiler's own), runs
+/// each 800 ticks into attract mode, and looks for each build's picture at
+/// tick 400 among the other's frames (with the updates done by then).
+/// Run without ZXC_NEXT_EXTRA. Writes M9_OUT/ra2_attract_picture.txt.
+#[test]
+#[ignore]
+fn ra2_attract_picture() {
+    use ferrite_games::kit5::{FE_ATTRACT, FE_TITLE, until_scene};
+    assert!(std::env::var_os("ZXC_NEXT_EXTRA").is_none(), "run without ZXC_NEXT_EXTRA");
+    let before = std::env::var("M12B_BEFORE").unwrap_or("no-ra2".into());
+    let p = glimmerwood2::project();
+    let golden = std::fs::read(ferrite_games::games_dir().join("glimmerwood2/tests/attract-128k.png")).unwrap();
+    let mut runs = Vec::new();
+    for extra in [before.as_str(), ""] {
+        unsafe { std::env::set_var("ZXC_NEXT_EXTRA", extra) };
+        let b = p.build(&p.manifest().unwrap()).unwrap_or_else(|e| panic!("{e}"));
+        unsafe { std::env::remove_var("ZXC_NEXT_EXTRA") };
+        let model = zx::Model::Spectrum128k;
+        let mut m = zx::Machine::new(model);
+        m.set_options(zx::Options { tape_sound: false, ..Default::default() });
+        m.load_file("glimmer2.tap", b.output.file("glimmer2.tap").unwrap()).unwrap();
+        let mut g = ferrite_games::harness::Game { m, symbols: b.output.symbols.clone(), model };
+        let main = g.sym("_main");
+        g.m.set_breakpoints(&[main]);
+        for _ in 0..6000 {
+            if g.m.run_frame().breakpoint {
+                break;
+            }
+        }
+        g.m.set_breakpoints(&[]);
+        assert!(until_scene(&mut g, FE_TITLE, 60, 1500));
+        assert!(until_scene(&mut g, FE_ATTRACT, 0, 8000));
+        // (tick, updates, picture, screen memory) from the start of attract
+        // mode, and the frame buffer at tick 400
+        let mut frames = Vec::new();
+        let mut fb = Vec::new();
+        while g.word("scn_ticks") < 800 && frames.len() < 4000 {
+            let t = g.word("scn_ticks");
+            if t >= 400 && fb.is_empty() {
+                fb = g.m.framebuffer().to_vec();
+            }
+            let mem: Vec<u8> = (0x4000u16..0x5B00).map(|a| g.m.peek(a)).collect();
+            frames.push((t, g.word("fr_updates"), ferrite_games::harness::png(&g.m, 1), mem));
+            g.m.run_frame();
+        }
+        runs.push((frames, fb, g.m.framebuffer_size()));
+    }
+    let shot = |r: &Vec<(u16, u16, Vec<u8>, Vec<u8>)>| r.iter().find(|f| f.0 >= 400).cloned().unwrap();
+    let mut report = String::new();
+    for (k, name) in ["before", "after"].iter().enumerate() {
+        let s = shot(&runs[k].0);
+        let other = &runs[1 - k].0;
+        let found: Vec<String> = other.iter().filter(|f| f.2 == s.2).map(|f| format!("tick {} (updates {})", f.0, f.1)).collect();
+        let same_mem: Vec<String> = other.iter().filter(|f| f.3 == s.3).map(|f| format!("tick {} (updates {})", f.0, f.1)).collect();
+        report += &format!(
+            "{name}: the picture at tick {} (updates {}) {} the golden; in the {} build at {}; its screen memory at {}\n",
+            s.0,
+            s.1,
+            if s.2 == golden { "is" } else { "is not" },
+            ["before", "after"][1 - k],
+            if found.is_empty() { "no frame".to_string() } else { found.join(", ") },
+            if same_mem.is_empty() { "no frame".to_string() } else { same_mem.join(", ") }
+        );
+    }
+    // where the two frame buffers differ at tick 400
+    let (w, _) = runs[0].2;
+    let (mut n, mut x0, mut y0, mut x1, mut y1) = (0usize, usize::MAX, usize::MAX, 0usize, 0usize);
+    for (i, (a, b)) in runs[0].1.iter().zip(&runs[1].1).enumerate() {
+        if a != b {
+            n += 1;
+            let (x, y) = (i % w, i / w);
+            (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+        }
+    }
+    report += &format!("frame buffers at tick 400 ({w} pixels wide): {n} pixels differ, x {x0}-{x1}, y {y0}-{y1}\n");
+    // the screen memory at every update count both builds show at a frame
+    let (mut eq, mut ne) = (0, 0);
+    for f in &runs[0].0 {
+        if let Some(g) = runs[1].0.iter().find(|g| g.1 == f.1) {
+            if g.3 == f.3 { eq += 1 } else { ne += 1 }
+        }
+    }
+    report += &format!("first frames with the same update count: screen memory equal at {eq}, different at {ne}\n");
+    write("ra2_attract_picture.txt", &report);
+}

@@ -1,11 +1,12 @@
 # Ferrite Game Kit
 
-A small, documented Z80 engine for ZX Spectrum arcade games that hold
-50 frames per second on a 48K and use the 128K's second screen and AY
-chip when they are there. It is what [Glimmerwood](../showcase/README.md)
-is built on; [`demo/`](demo/main.asm) is the smallest complete program
-(a tile map, text, six sprites, joystick or keys, a sound effect) and the
-place to start a new game.
+The Ferrite Game Kit is a Z80 engine for Spectrum arcade games. The smallest
+complete example is [the assembler demo](demo/main.asm). It draws a tile map,
+HUD, bouncing balls and a steerable ship and plays a sound. On the emulated
+48K it sustained a nominal 50 updates per second with two balls and the ship
+in each 1,500-frame idle and steered run. On the 128K the same example draws
+five balls and the ship on the hidden screen. [Glimmerwood](../showcase/README.md)
+is a complete game built with the Kit.
 
 | File | What |
 |---|---|
@@ -145,8 +146,8 @@ kit_fr_task_add(my_task, 4, 0);             /* a C function as a task */
 
 Every routine is `kit_` + its name; the first output is the result, the
 others are pointer parameters (NULL skips them); variables are `extern`s
-(`kit_frames`). `games/kit/demo-c` is the demo in C (50 fps on 48K and
-128K; `cargo test -p ferrite-games --test kit`), and `--test kit_c`
+(`kit_frames`). `games/kit/demo-c` is the C version of the demo
+(`cargo test -p ferrite-games --test kit`), and `--test kit_c`
 calls every Kit routine from C.
 
 ### From BASIC (`kit.bas`)
@@ -179,7 +180,7 @@ LOOP
 
 Record fields are read and written with `PEEK`/`POKE` at the `KIT_`
 offsets (`POKE s + KIT_S_X, 120`). `games/kit/demo-bas` is the demo in
-BASIC (50 fps on 48K and 128K, per-frame work within 2% of the C port);
+BASIC; its workload matches the C demo on each machine.
 `cargo test -p ferrite-games --test kit_basic` runs it, compiles
 `kit.bas` for every module, calls every Kit routine from BASIC and runs
 BASIC SUBs as scheduler tasks.
@@ -390,8 +391,12 @@ Measured costs (48K, uncontended, including RET; `kit` test):
 | a moving sprite, all in (sort, erase, draw, bookkeeping; no repaint) | ~5000 |
 | per sprite whose cells changed (unpaint + paint) | +~2000 |
 
-The kit demo (`games/kit/demo`) moves six painted sprites at 50 fps on
-both machines with no overrun (`kit_demo_runs_at_50fps`).
+The asm, C and BASIC Kit demos use two balls and a steerable ship on
+the 48K, with sprite top edges at line 40 or below. On the 128K they use
+five balls and the ship with double buffering. On the emulated 48K each
+language completed 1,500 idle and 1,500 steered frames at the nominal
+50 Hz with zero torn bytes, split groups, overruns or missed updates.
+See [the beam measurements](../../docs/kit2/BEAMRACE-48K.md).
 
 ## Sprites 2 (`sprites2.asm`, Kit 3)
 
@@ -651,7 +656,7 @@ ones. T-states on uncontended memory, from the routines' contracts:
 | `mx_mul16x8u` | BC x A -> A:HL (24 bits) | 225-319 | exact |
 | `mx_mul16` | HL x DE -> DEHL | 283-794 | exact |
 | `mx_mulfx` | fx88 HL x DE -> HL (rounded down) | 397-980 | exact |
-| `mx_mul16s8` | HL x E / 128 signed -> HL | 381-530 | exact |
+| `mx_mul16s8` | HL x E / 128 signed -> HL | 97-418 | exact |
 | `mx_div16_8` | HL / E -> HL, A = remainder | 288-690 | exact |
 | `mx_div16` | HL / DE -> HL, DE = remainder | 1,292-1,334 | exact |
 | `mx_div32_16` | DEHL / BC -> DEHL, BC = remainder | 1,777-3,600 | exact |

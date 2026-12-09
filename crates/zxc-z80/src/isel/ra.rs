@@ -96,6 +96,40 @@ pub(crate) fn block_freq(f: &Function, l: &zxc_ir::passes::loops::Loops) -> Vec<
     fr.iter().map(|x| ((x * 64.0).round() as u64).max(1)).collect()
 }
 
+/// Register allocation round 2 (`cold-calls`): in a loop whose header is
+/// one of `heads` (the loops that walk a table through IY), a block that
+/// calls a function and that not every trip runs (it does not dominate
+/// every latch of its innermost loop) weighs as code one loop level out
+/// (an eighth), in the register search's penalties, benefits and estimate.
+/// So a rare call no longer weighs like the loop's hot path: a counter or
+/// an invariant kept in a register is pushed across the call there
+/// (`worth_saving` lets it across a run of calls in these blocks) instead
+/// of living in its home on every trip. Only blocks with calls: other
+/// conditional code keeps its loop's weight (M9 round 2's `loop-freq`
+/// split every branch and lost on the benchmark's `c/state`, a loop
+/// without calls). Only table loops: where the calls are a loop's work
+/// (Glimmerwood 2's `hud_digits`) they are not rare. Returns the blocks
+/// so weighed.
+pub(crate) fn cold_calls(f: &Function, l: &zxc_ir::passes::loops::Loops, heads: &[BlockId], bw: &mut [u64]) -> Vec<bool> {
+    let mut cold = vec![false; f.blocks.len()];
+    for (bi, blk) in f.blocks.iter().enumerate() {
+        let b = BlockId(bi as u32);
+        if !blk.insts.iter().any(|i| matches!(i.op, IOp::Call(..))) {
+            continue;
+        }
+        let Some(li) = l.innermost(b) else { continue };
+        let lp = &l.loops[li];
+        if lp.header == b || !heads.contains(&lp.header) || lp.latches.iter().all(|&t| l.dominates(b, t)) {
+            continue;
+        }
+        if let Some(w) = bw.get_mut(bi) {
+            *w = (*w / 8).max(1);
+        }
+        cold[bi] = true;
+    }
+    cold
+}
+
 /// M10a: the static probability of each successor edge of `b` (same
 /// order as `successors`): a two-way branch with one way unlikely gives
 /// it 1/8 (it leaves the loop `b` is in, or the other way is the loop's

@@ -1,0 +1,20 @@
+name = "BellBelow"
+title = "The Bell Below"
+author = "Ferrite"
+year = 2026
+model = "48k"
+source = "main.c"
+sources = ["dispatch.c", "../c-kit/press.asm", "marquee.asm"]
+formats = ["tap"]
+border = 0
+paper = 0
+ink = 7
+
+[compile]
+opt = "speed"
+
+[kit]
+path = "../../kit"
+modules = ["core", "screen", "input"]
+strip = true
+glyphs = 0xf800

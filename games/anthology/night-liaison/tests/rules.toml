@@ -1,0 +1,11 @@
+[[test]]
+name = "A crossed call uses the paired socket"
+routine = "_connect_call"
+memory = [{ address = "_socket", value = 5 }, { address = "_train", value = 1 }, { address = "_active", hex = "04 01" }, { address = "_crossed", hex = "01 00" }, { address = "_target", hex = "01 02" }, { address = "_x+1", value = 15 }, { address = "_delivered", value = 7 }]
+expect_memory = [{ address = "_delivered", value = 8 }, { address = "_state", value = 1 }]
+
+[[test]]
+name = "Three wrong destinations close the exchange"
+routine = "_connect_call"
+memory = [{ address = "_socket", value = 5 }, { address = "_active", hex = "00 01" }, { address = "_crossed", hex = "00 00" }, { address = "_misses", value = 2 }]
+expect_memory = [{ address = "_misses", value = 3 }, { address = "_state", value = 2 }]

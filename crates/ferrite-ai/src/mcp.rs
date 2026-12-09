@@ -45,8 +45,10 @@ use crate::workspace::SharedWorkspace;
 
 /// Instructions sent to MCP clients at initialisation.
 pub const INSTRUCTIONS: &str = "Ferrite: a ZX Spectrum emulator and game studio. The tools work on one emulated \
-machine and one project directory. Typical game workflow: project_info; new_project; write DESIGN.md; \
-make_graphics / convert_image / sound_effect (beeper, all models) / music (AY, 128K) for assets; edit game.asm (patch_file, several edits per call); assemble after each round of edits; run_build to \
+machine and one project directory. Start with project_info and the Ferrite AI operator guide in \
+read_manual({\"topic\":\"studio\"}); call read_manual({}) for other topics. screenshot shows the guest; studio_view \
+requires a window attached to this request. Inspect the manifest source (C, BASIC or assembly) and model. Typical new-game workflow: new_project; write DESIGN.md; \
+make_graphics / convert_image / sound_effect (beeper, all models) / music (AY, 128K) for assets; edit the manifest sources with patch_file; assemble after each round of edits; run_build to \
 build the tape and run it; screenshot / screen_text / run_frames with inputs to play-test; frame_budget to check \
 the main loop fits in a 50 Hz frame. Do not claim something works until you have run it and looked.";
 

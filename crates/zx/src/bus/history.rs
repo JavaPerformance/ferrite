@@ -17,6 +17,8 @@ pub struct WriteHit {
     /// The instruction that wrote it (for a write not made by an
     /// instruction, the last instruction that ran before it).
     pub pc: u16,
+    /// RAM bank containing the writer at this instant, if it executed in RAM.
+    pub pc_bank: Option<u8>,
     /// T-state in the frame at the end of the write cycle.
     pub t: u32,
     pub old: u8,
@@ -85,6 +87,10 @@ impl Bus {
                 addr,
                 phys: idx as u32,
                 pc: self.insn_pc,
+                pc_bank: {
+                    let bank = self.slot_bank[(self.insn_pc >> 14) as usize];
+                    (bank != super::NOT_RAM).then_some(bank)
+                },
                 t: self.t,
                 old: self.mem[idx],
                 new: value,

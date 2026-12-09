@@ -35,6 +35,7 @@ pub fn find_port() -> Option<PathBuf> {
     if let Some(exe) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
         tries.push(exe.join("web-port"));
         tries.push(exe.join("../share/ferrite/web-port"));
+        tries.push(exe.join("../Resources/web-port"));
     }
     tries.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ports/web/dist"));
     tries.into_iter().find(|d| is_port(d))

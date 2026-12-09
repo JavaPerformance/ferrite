@@ -482,11 +482,21 @@ impl Library {
         }
     }
 
+    /// All local results from one filter and sort, if a catalogue is installed.
+    pub fn browse_catalogue(&self, q: &Query) -> Option<zxdb::CatalogueMatches> {
+        self.local().map(|catalogue| catalogue.browse(q))
+    }
+
     /// One page of results.
     pub fn search(&self, q: &Query) -> Result<SearchPage, LibError> {
         if let Some(cat) = self.local() {
             return Ok(cat.search(q));
         }
+        self.search_remote(q)
+    }
+
+    /// Read a page from the same ZXInfo source as an ongoing remote search.
+    pub fn search_remote(&self, q: &Query) -> Result<SearchPage, LibError> {
         let size = q.effective_page_size();
         if (q.page as u64 + 1) * size as u64 > MAX_RESULTS {
             return Err(LibError::NotFound(format!(

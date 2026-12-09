@@ -106,7 +106,11 @@ pub enum PeriphCmd {
     BetaSave {
         drive: usize,
         path: PathBuf,
+        format: super::BetaFormat,
+        done: std::sync::mpsc::Sender<bool>,
     },
+    /// Some acquires the hold and acknowledges it, None releases it.
+    BetaSaveHold(Option<std::sync::mpsc::Sender<()>>),
     BetaEject(usize),
     BetaMagic,
 }
@@ -134,7 +138,7 @@ impl Emu {
 
     pub(super) fn periph(&mut self, c: PeriphCmd) {
         if self.net_active()
-            && !matches!(c, PeriphCmd::SaveCard { .. } | PeriphCmd::BetaSave { .. } | PeriphCmd::MdrSave { .. })
+            && !matches!(c, PeriphCmd::SaveCard { .. } | PeriphCmd::BetaSave { .. } | PeriphCmd::BetaSaveHold(_) | PeriphCmd::MdrSave { .. })
         {
             if matches!(c, PeriphCmd::AimGun { .. }) {
                 return;
@@ -209,18 +213,17 @@ impl Emu {
                 }
                 Err(e) => self.msg(Level::Error, format!("{name}: {e}")),
             },
-            PeriphCmd::BetaSave { drive, path } => match self.machine.beta_disk(drive) {
-                Some((trd, _)) => {
-                    // Saving clears "modified" only by ejecting and re-inserting
-                    // the saved image, which keeps the drive's contents.
-                    let reinsert = trd.clone();
-                    let _ = self.machine.beta_eject(drive);
-                    let _ = self.machine.beta_insert(drive, &reinsert);
-                    self.beta_names[drive.min(3)] = path.file_name().map(|n| n.to_string_lossy().into_owned());
-                    write_in_background(path, trd, self.notify_writer());
+            PeriphCmd::BetaSave { drive, path, format, done } => self.start_beta_write(drive, path, format, done),
+            PeriphCmd::BetaSaveHold(ack) => {
+                self.beta_save_hold = ack.is_some();
+                // Apply any pending controller writes before the UI inspects dirty flags.
+                let _ = self.machine.beta_mounted_disk_mut(0);
+                self.publish_status(true);
+                if let Some(reply) = ack {
+                    let _ = reply.send(());
                 }
-                None => self.msg(Level::Warning, format!("No disk in drive {}", beta_drive_name(drive))),
-            },
+                return;
+            }
             PeriphCmd::BetaEject(drive) => {
                 let _ = self.machine.beta_eject(drive);
                 self.beta_names[drive.min(3)] = None;
@@ -313,22 +316,12 @@ impl Emu {
         }
         let old = self.status.beta.take();
         let drives = std::array::from_fn(|d| {
-            let (trd, modified) = self.machine.beta_disk(d)?;
+            let disk = self.machine.beta_mounted_disk(d)?;
             let files = match (&old, refresh_catalogue) {
                 (Some(o), false) => o.drives[d].as_ref().map(|x| x.files.clone()).unwrap_or_default(),
-                // Read from the image: names with lengths, deleted files
-                // left out (`Machine::beta_catalogue` gives names only).
-                _ => zx::beta::Disk::from_trd(&trd)
-                    .map(|disk| {
-                        disk.catalogue()
-                            .iter()
-                            .filter(|f| !f.deleted)
-                            .map(|f| format!("{}  {:>5} bytes", f.display_name(), f.length))
-                            .collect()
-                    })
-                    .unwrap_or_default(),
+                _ => disk.catalogue().iter().map(|f| format!("{}  {:>5} bytes", f.display_name(), f.length)).collect(),
             };
-            Some(BetaDrive { name: self.beta_names[d].clone().unwrap_or_else(|| "disk".into()), modified, files })
+            Some(BetaDrive { name: self.beta_names[d].clone().unwrap_or_else(|| "disk".into()), modified: disk.modified(), files })
         });
         Some(BetaStatus { drives, activity: self.machine.beta_activity() })
     }

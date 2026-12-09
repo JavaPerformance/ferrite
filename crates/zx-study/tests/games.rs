@@ -36,11 +36,27 @@ fn glimmerwood_studied_reassembles_and_finds_its_routines_and_lives() {
     let ran: Vec<&(String, u16)> = fns.iter().filter(|(_, a)| st.collected.flags[*a as usize] & 4 != 0).collect();
     let labelled = ran.iter().filter(|(_, a)| st.analysis.labels.get(a).is_some_and(|l| l.kind <= LabelKind::Smc)).count();
     let subs: Vec<u16> = st.analysis.labels.values().filter(|l| l.kind == LabelKind::Sub).map(|l| l.addr).collect();
-    let subs_src = subs.iter().filter(|a| b.symbols.iter().any(|(_, v)| v == *a)).count();
+    // A call target is "of the source" at a symbol, or inside one of the
+    // Kit's unrolled row routines, which bg.asm enters at a computed offset
+    // (`;@ patch bg_lines.cc -> fwd_copy bwd_copy`, `.cz -> fwd_zero
+    // bwd_zero`: 4 bytes a row, so `bwd_copy+8` copies two rows fewer).
+    // Glimmerwood's 2026-12-08 polish shifted its timing so that this
+    // session reaches those entries.
+    const UNROLLED: [&str; 4] = ["fwd_copy", "bwd_copy", "fwd_zero", "bwd_zero"];
+    let of_source = |a: &u16| {
+        b.symbols.iter().any(|(_, v)| v == a)
+            || b.symbols.iter().filter(|(_, v)| *v <= *a).max_by_key(|(_, v)| *v).is_some_and(|(n, v)| UNROLLED.contains(&n.as_str()) && (*a - *v) % 4 == 0)
+    };
+    let subs_src = subs.iter().filter(|a| of_source(a)).count();
     println!("routines: {} in the source map, {} ran, {} labelled at their entry; {} call targets, {} at a source symbol", fns.len(), ran.len(), labelled, subs.len(), subs_src);
     assert!(ran.len() >= 150, "{}", ran.len());
     assert!(labelled * 100 >= ran.len() * 98, "{labelled} of {}", ran.len());
-    assert_eq!(subs_src, subs.len(), "every call target is a routine of the source");
+    let missing: Vec<String> = subs.iter().filter(|a| !of_source(a)).map(|a| {
+        // The nearest symbol below it, to find it in the source.
+        let near = b.symbols.iter().filter(|(_, v)| *v <= *a).max_by_key(|(_, v)| *v);
+        match near { Some((n, v)) => format!("${a:04X} ({n}+{})", a - v), None => format!("${a:04X}") }
+    }).collect();
+    assert_eq!(subs_src, subs.len(), "every call target is a routine of the source; not a symbol: {missing:?}");
     // ROM and system variables by name, the IM 2 routine.
     assert!(st.text.contains("LAST_K:") || st.text.contains("FRAMES:"), "system variables named");
     // S7b: idioms on the real game.

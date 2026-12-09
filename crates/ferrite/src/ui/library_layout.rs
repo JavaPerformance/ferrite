@@ -41,8 +41,6 @@ pub(super) const SEARCH_ID: &str = "lib-search";
 pub(super) const GRID_ID: &str = "lib-grid";
 /// From this width the sources and the details sit beside the results.
 pub(super) const WIDE: f32 = 900.0;
-/// Below this width the top bar's controls fold into a "⋯" menu.
-const TINY: f32 = 360.0;
 
 /// The pixel aspect of a Spectrum screen: PAL (a little wide) or square.
 pub(super) fn pixel_aspect(cfg: &Config) -> f32 {
@@ -78,7 +76,7 @@ pub(super) fn picture_rect(area: egui::Rect, img: Vec2, screen: bool, aspect: f3
 
 /// How a key moves through a grid of `n` cards in `cols` columns from
 /// `cur` (None: nothing chosen yet, the first card).
-pub(super) fn grid_step(cur: Option<usize>, n: usize, cols: usize, key: egui::Key) -> Option<usize> {
+pub(super) fn grid_step(cur: Option<usize>, n: usize, cols: usize, page_rows: usize, key: egui::Key) -> Option<usize> {
     if n == 0 {
         return None;
     }
@@ -90,11 +88,11 @@ pub(super) fn grid_step(cur: Option<usize>, n: usize, cols: usize, key: egui::Ke
         egui::Key::ArrowUp => -cols,
         egui::Key::Home => i64::MIN / 2,
         egui::Key::End => i64::MAX / 2,
-        egui::Key::PageDown => cols * 3,
-        egui::Key::PageUp => -cols * 3,
+        egui::Key::PageDown => cols * page_rows.max(1) as i64,
+        egui::Key::PageUp => -cols * page_rows.max(1) as i64,
         _ => return None,
     };
-    let Some(c) = cur else { return Some(0) };
+    let Some(c) = cur else { return Some(if key == egui::Key::End { n - 1 } else { 0 }) };
     Some((c as i64).saturating_add(d).clamp(0, n as i64 - 1) as usize)
 }
 
@@ -318,10 +316,29 @@ impl LibraryWindow {
     fn set_source(&mut self, cfg: &mut Config, s: Source) {
         self.local.sources_open = false;
         if self.local.source != Some(s) {
+            if self.local.source == Some(Source::Online) {
+                self.clear_online_artwork_queue();
+                self.local.search_at = None;
+            }
+            self.local.pending_card = None;
+            self.local.scroll_to = None;
             self.local.source = Some(s);
             cfg.library.source = s.id().to_string();
             self.selected = None;
             self.local.cursor = None;
+        }
+    }
+
+    pub(super) fn browse_folder(&mut self, cfg: &mut Config, folder: Option<usize>) {
+        self.set_source(cfg, Source::Folders);
+        if self.local.only_folder != folder || self.local.random {
+            self.local.only_folder = folder;
+            self.local.random = false;
+            self.local.pending_card = None;
+            self.local.scroll_to = None;
+            self.local.cursor = None;
+            self.selected = None;
+            self.update_local_hits();
         }
     }
 
@@ -338,6 +355,7 @@ impl LibraryWindow {
             self.folder_service(cfg);
         }
         self.update_local_hits();
+        self.update_online_filter();
         // Everything is laid out from the width the pane has: nothing is
         // placed at a fixed spot, and nothing runs past the right edge.
         ui.set_max_width(ui.available_width());
@@ -351,19 +369,21 @@ impl LibraryWindow {
             self.local.sources_open = false;
             egui::Panel::left("lib-sources")
                 .resizable(true)
-                .default_size(200.0)
-                .size_range(150.0..=300.0)
+                .default_size(172.0)
+                .size_range(140.0..=260.0)
                 .show(ui, |ui| self.sources_column(ui, cfg));
         }
         let selected = self.selected.is_some();
         if wide && selected {
             egui::Panel::right("lib-details")
                 .resizable(true)
-                .default_size((ui.available_width() * 0.42).clamp(320.0, 560.0))
-                .size_range(280.0..=ui.available_width() * 0.6)
+                .default_size((ui.available_width() * 0.34).clamp(280.0, 430.0))
+                .size_range(250.0..=ui.available_width() * 0.55)
                 .show(ui, |ui| {
                     if ui.small_button("✖").on_hover_text("Close the details (Esc)").clicked() {
                         self.selected = None;
+                        self.local.focused = true;
+                        ui.memory_mut(|m| m.request_focus(egui::Id::unique(GRID_ID)));
                     }
                     self.details(ui, cfg);
                 });
@@ -376,15 +396,11 @@ impl LibraryWindow {
             } else if !wide && self.selected.is_some() {
                 if ui.button("◀ Back to the results").clicked() {
                     self.selected = None;
+                    self.local.focused = true;
+                    ui.memory_mut(|m| m.request_focus(egui::Id::unique(GRID_ID)));
                 }
                 ui.separator();
-                egui::ScrollArea::vertical()
-                    .id_salt("lib-details-narrow")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        ui.set_max_width(ui.available_width());
-                        self.details(ui, cfg)
-                    });
+                self.details(ui, cfg);
             } else {
                 self.results(ui, cfg);
             }
@@ -398,6 +414,11 @@ impl LibraryWindow {
     /// its details; Enter plays it; Esc clears the search, else closes the
     /// details.
     fn keys(&mut self, ui: &egui::Ui, cfg: &mut Config) {
+        self.update_saved_search(cfg);
+        // The open menu owns Escape and arrow keys until it closes.
+        if egui::Popup::is_any_open(ui.ctx()) {
+            return;
+        }
         let search = egui::Id::unique(SEARCH_ID);
         let grid = egui::Id::unique(GRID_ID);
         let (pressed, at) = ui.input(|i| (i.pointer.any_pressed(), i.pointer.interact_pos()));
@@ -439,6 +460,7 @@ impl LibraryWindow {
                 self.local.sources_open = false;
             } else if self.selected.is_some() {
                 self.selected = None;
+                ui.memory_mut(|m| m.request_focus(grid));
             } else if !self.query.text.is_empty() {
                 self.query.text.clear();
                 cfg.library.search.clear();
@@ -451,7 +473,6 @@ impl LibraryWindow {
         if n == 0 {
             return;
         }
-        let cur = self.local.cursor.as_ref().and_then(|s| (0..n).find(|&i| self.card_id(cfg, i).as_deref() == Some(s)));
         let keys = [
             egui::Key::ArrowRight,
             egui::Key::ArrowLeft,
@@ -463,23 +484,52 @@ impl LibraryWindow {
             egui::Key::PageUp,
         ];
         let key = ui.input(|i| keys.into_iter().find(|&k| i.key_pressed(k)));
-        if let Some(next) = key.and_then(|k| grid_step(cur, n, self.local.cols, k))
-            && let Some(id) = self.card_id(cfg, next)
-        {
-            self.local.cursor = Some(id.clone());
+        let space = ui.input(|i| i.key_pressed(egui::Key::Space));
+        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if key.is_none() && !space && !enter {
+            return;
+        }
+        let src = self.source();
+        let pending = self.local.pending_card.filter(|(seq, _)| src == Source::Online && *seq == self.seq);
+        let cur = pending.map(|(_, index)| index).or_else(|| {
+            self.local.cursor.as_deref().and_then(|id| self.card_position(cfg, id))
+        });
+        let view = self.local.positions.get(&src);
+        let page_rows = view.map_or(1, |v| v.page_rows);
+        let first = view.map_or(0, |v| (v.offset / v.stride).floor() as usize * v.cols).min(n - 1);
+        let last = view.map_or(n, |v| v.last);
+        // After mouse scrolling, the first arrow picks a visible title instead of jumping back.
+        let navigation = key.and_then(|k| {
+            if !matches!(k, egui::Key::Home | egui::Key::End) && pending.is_none()
+                && cur.is_none_or(|i| !(first..last).contains(&i))
+            {
+                if matches!(k, egui::Key::PageDown | egui::Key::PageUp) {
+                    return grid_step(Some(first), n, self.local.cols, page_rows, k);
+                }
+                return Some(first);
+            }
+            grid_step(cur, n, self.local.cols, page_rows, k)
+        });
+        if let Some(next) = navigation {
             self.local.scroll_to = Some(next);
-            // Wide, open details follow the focused card.
-            if self.selected.is_some() && ui.available_width() >= WIDE {
-                self.select(&id);
+            self.local.cursor = self.card_id(cfg, next);
+            self.local.pending_card = None;
+            if let Some(id) = self.local.cursor.clone() {
+                if self.selected.is_some() && ui.available_width() >= WIDE {
+                    self.select(&id);
+                }
+            } else if src == Source::Online {
+                self.local.pending_card = Some((self.seq, next));
+                self.prepare_online_range(cfg, next..next + 1);
             }
         }
         let cursor = self.local.cursor.clone().filter(|_| cur.is_some());
-        if ui.input(|i| i.key_pressed(egui::Key::Space))
+        if space
             && let Some(id) = &cursor
         {
             self.select(id);
         }
-        if ui.input(|i| i.key_pressed(egui::Key::Enter))
+        if enter
             && let Some(id) = cursor
         {
             self.select(&id);
@@ -489,70 +539,86 @@ impl LibraryWindow {
 
     fn top_bar(&mut self, ui: &mut egui::Ui, cfg: &mut Config, wide: bool) {
         let src = self.source();
-        let mut search = None;
-        if self.local.bar_w <= 0.0 {
-            self.local.bar_w = 600.0;
-        }
-        let w = ui.available_width();
-        let tiny = w < TINY;
-        // One row when the controls fit beside a good search box (their
-        // width is measured each frame); else the search has its row and
-        // the controls wrap below it; very narrow, they fold into "⋯".
-        let one_row = !tiny && w >= self.local.bar_w + 380.0;
+        let installed = src == Source::Online && self.has_catalogue();
+        let before = (self.query.clone(), self.years, self.year_from, self.year_to);
+        let chips_before = (self.local.filter, self.local.only_mine, self.local.sort);
+        let mut submit = None;
+        let width = ui.available_width();
+        let single_row = width >= 780.0;
         ui.horizontal(|ui| {
             if !wide {
                 ui.toggle_value(&mut self.local.sources_open, "☰ Sources")
-                    .on_hover_text("Your folders, the catalogue, favourites and recent games");
+                    .on_hover_text("Folders, catalogue, favourites and recent games");
             }
             let hint = match src {
                 Source::Online => "Search titles, publishers, authors…",
-                _ => "Search titles, publishers, years…",
+                Source::Folders => "Search titles, publishers, years…",
+                Source::Recent => "Search recently played…",
+                Source::Favourites => "Search favourites…",
             };
-            let spacing = ui.spacing().item_spacing.x;
-            let mut reserve = if src == Source::Online { 34.0 + spacing } else { 0.0 };
-            if one_row {
-                reserve += self.local.bar_w + 2.0 * spacing + 8.0;
-            } else if tiny {
-                reserve += 30.0 + spacing;
+            let reserve = if single_row && matches!(src, Source::Folders | Source::Online) { 520.0 } else if single_row { 170.0 } else { 0.0 }
+                + if src == Source::Online && !installed { 38.0 } else { 0.0 };
+            let response = ui.add(egui::TextEdit::singleline(&mut self.query.text)
+                .id(egui::Id::unique(SEARCH_ID)).hint_text(hint)
+                .desired_width((ui.available_width() - reserve).max(68.0)));
+            response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search ( / )"));
+            if response.changed() {
+                cfg.library.search.clone_from(&self.query.text);
+                self.selected = None;
+                self.local.random = false;
             }
-            let r = ui.add(
-                egui::TextEdit::singleline(&mut self.query.text)
-                    .id(egui::Id::unique(SEARCH_ID))
-                    .hint_text(hint)
-                    .desired_width((ui.available_width() - reserve).clamp(90.0, if one_row { 560.0 } else { f32::INFINITY })),
-            );
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search ( / )"));
-            if r.changed() {
-                cfg.library.search = self.query.text.clone();
-                if src != Source::Online {
-                    self.local.random = false;
-                }
+            if src == Source::Online && ((!installed && ui.button("🔍").on_hover_text("Search the catalogue").clicked())
+                || (response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))) {
+                submit = Some(false);
             }
-            if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                search = Some(false);
-            }
-            if src == Source::Online && ui.button("🔍").on_hover_text("Search (Enter)").clicked() {
-                search = Some(false);
-            }
-            if one_row {
-                let room = ui.available_width() - self.local.bar_w;
-                ui.add_space(room.max(0.0));
-                let r = ui.horizontal(|ui| self.bar_controls(ui, cfg, &mut search, false));
-                self.local.bar_w = r.response.rect.width();
-            } else if tiny {
-                ui.menu_button("…", |ui| self.bar_controls(ui, cfg, &mut search, true))
-                    .response
-                    .on_hover_text("Sort, view and card size");
+            if single_row {
+                self.browse_controls(ui, cfg, &mut submit);
             }
         });
-        if !one_row && !tiny {
-            let r = wrap_row(ui, |ui| self.bar_controls(ui, cfg, &mut search, false));
-            // What one row would need (the controls, side by side).
-            self.local.bar_w = self.local.bar_w.max(r.response.rect.width().min(700.0));
+        if !single_row {
+            wrap_row(ui, |ui| self.browse_controls(ui, cfg, &mut submit));
         }
-        // Filter chips.
-        let before = (self.query.clone(), self.years, self.year_from, self.year_to);
-        let chips_before = self.local.filter;
+        if self.local.filters_open && matches!(src, Source::Online | Source::Folders) {
+            self.filter_controls(ui, src);
+        }
+        let after = (self.query.clone(), self.years, self.year_from, self.year_to);
+        if before != after || chips_before != (self.local.filter, self.local.only_mine, self.local.sort) {
+            self.save_chips(cfg);
+        }
+        if src == Source::Online {
+            let criteria_changed = before.0.machine != self.query.machine || before.0.genre != self.query.genre
+                || before.0.only_available != self.query.only_available || before.0.sort != self.query.sort
+                || before.1 != self.years || before.2 != self.year_from || before.3 != self.year_to;
+            if criteria_changed && (installed || self.page.is_some()) {
+                submit = Some(false);
+            }
+            if installed && self.local.catalogue_text != self.query.text {
+                self.local.catalogue_text.clone_from(&self.query.text);
+                self.local.search_at = Some(ui.input(|i| i.time) + 0.18);
+            }
+            if let Some(at) = self.local.search_at {
+                let now = ui.input(|i| i.time);
+                if now >= at {
+                    if installed { submit = Some(false); }
+                    self.local.search_at = None;
+                } else {
+                    ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(at - now));
+                }
+            } else if installed && self.page.is_none() && !self.searching && self.search_error.is_none() && submit.is_none() {
+                submit = Some(false);
+            }
+        }
+        if let Some(random) = submit {
+            self.selected = None;
+            match src {
+                Source::Online => self.search(cfg, 0, random),
+                Source::Folders => self.local_random(random),
+                _ => {}
+            }
+        }
+    }
+
+    fn filter_controls(&mut self, ui: &mut egui::Ui, src: Source) {
         wrap_row(ui, |ui| match src {
             Source::Online => {
                 egui::ComboBox::from_id_salt("lib-machine").selected_text(machine_label(self.query.machine)).show_ui(
@@ -588,8 +654,14 @@ impl LibraryWindow {
                     .on_hover_text("Only titles whose owners allow downloads");
                 ui.toggle_value(&mut self.local.only_mine, "In my folders")
                     .on_hover_text("Only titles that are also in your folders");
-                ui.toggle_value(&mut cfg.library.offline, "Offline")
-                    .on_hover_text("Use only what is already on this computer: no network at all");
+                if (self.query.machine != MachineFilter::Any || self.query.genre.is_some() || self.years ||
+                    self.query.only_available || self.local.only_mine) && ui.small_button("Clear filters").clicked() {
+                    self.query.machine = MachineFilter::Any;
+                    self.query.genre = None;
+                    self.years = false;
+                    self.query.only_available = false;
+                    self.local.only_mine = false;
+                }
             }
             _ => {
                 let f = &mut self.local.filter;
@@ -604,100 +676,55 @@ impl LibraryWindow {
                 }
             }
         });
-        let after = (self.query.clone(), self.years, self.year_from, self.year_to);
-        if before != after || chips_before != self.local.filter {
-            self.save_chips(cfg);
-        }
-        if src == Source::Online && search.is_none() && before != after && self.page.is_some() && before.0.text == after.0.text
-        {
-            search = Some(self.random);
-        }
-        if let Some(random) = search {
-            match src {
-                Source::Online => self.search(cfg, 0, random),
-                _ => {
-                    if src != Source::Folders {
-                        self.set_source(cfg, Source::Folders);
-                    }
-                    self.local_random(random);
-                }
-            }
-        }
     }
 
-    /// The top bar's controls: sort, Surprise me, grid or list, pictures,
-    /// what the cards show, and the card size. In the "…" menu (a very
-    /// narrow pane) the choices are listed, not nested in drop-downs.
-    fn bar_controls(&mut self, ui: &mut egui::Ui, cfg: &mut Config, search: &mut Option<bool>, menu: bool) {
-        use crate::config::ThumbPicture;
+    fn browse_controls(&mut self, ui: &mut egui::Ui, cfg: &mut Config, submit: &mut Option<bool>) {
         let src = self.source();
-        if menu {
-            ui.label(RichText::new("Sort").small().weak());
-        }
-        if src == Source::Online {
-            let sorts = [Sort::Relevance, Sort::Title, Sort::Year, Sort::YearNewest, Sort::Score];
-            let before = self.query.sort;
-            if menu {
-                for s in sorts {
-                    ui.selectable_value(&mut self.query.sort, s, sort_label(s));
-                }
+        if matches!(src, Source::Online | Source::Folders) {
+            let f = self.local.filter;
+            let active = if src == Source::Online {
+                [self.query.machine != MachineFilter::Any, self.query.genre.is_some(), self.years,
+                 self.query.only_available, self.local.only_mine].into_iter().filter(|&x| x).count()
             } else {
+                [f.m48, f.m128, f.tapes, f.snapshots, f.disks].into_iter().filter(|&x| x).count()
+            };
+            let label = if active == 0 { "Filters".to_owned() } else { format!("Filters ({active})") };
+            ui.toggle_value(&mut self.local.filters_open, label).on_hover_text("Show or hide filters");
+            if src == Source::Online {
                 egui::ComboBox::from_id_salt("lib-sort").selected_text(sort_label(self.query.sort)).show_ui(ui, |ui| {
-                    for s in sorts {
-                        ui.selectable_value(&mut self.query.sort, s, sort_label(s));
+                    for sort in [Sort::Relevance, Sort::Title, Sort::Year, Sort::YearNewest, Sort::Score] {
+                        ui.selectable_value(&mut self.query.sort, sort, sort_label(sort));
                     }
                 });
-            }
-            if before != self.query.sort {
-                self.save_chips(cfg);
-                if self.page.is_some() {
-                    *search = Some(self.random);
-                }
-            }
-        } else {
-            let mut s = self.local.sort;
-            if menu {
-                for x in super::local::LocalSort::ALL {
-                    ui.selectable_value(&mut s, x, x.label());
-                }
             } else {
-                egui::ComboBox::from_id_salt("lib-local-sort").selected_text(s.label()).show_ui(ui, |ui| {
-                    for x in super::local::LocalSort::ALL {
-                        ui.selectable_value(&mut s, x, x.label());
+                egui::ComboBox::from_id_salt("lib-local-sort").selected_text(self.local.sort.label()).show_ui(ui, |ui| {
+                    for sort in super::local::LocalSort::ALL {
+                        ui.selectable_value(&mut self.local.sort, sort, sort.label());
                     }
                 });
             }
-            if s != self.local.sort {
-                self.local.sort = s;
-                self.save_chips(cfg);
-            }
         }
-        if menu {
-            ui.separator();
-        }
-        if ui.button("🎲 Surprise me").on_hover_text("A handful of titles at random").clicked() {
-            *search = Some(true);
-        }
-        ui.separator();
-        ui.selectable_value(&mut cfg.library.list_view, false, "Grid").on_hover_text("Cards with pictures");
-        ui.selectable_value(&mut cfg.library.list_view, true, "List").on_hover_text("One line per title");
-        ui.toggle_value(&mut cfg.library.thumbnails, "🖼")
-            .on_hover_text("Pictures on the cards (from your files, or the cache)");
-        if menu {
-            ui.label(RichText::new("Cards show").small().weak());
+        ui.selectable_value(&mut cfg.library.list_view, false, "Grid").on_hover_text("Browse screenshots");
+        ui.selectable_value(&mut cfg.library.list_view, true, "List").on_hover_text("Browse compact rows");
+        crate::ui::settings_menu_button(ui, "Display", |ui| {
+            use crate::config::ThumbPicture;
+            ui.checkbox(&mut cfg.library.thumbnails, "Show pictures");
+            ui.label("Card picture");
             ui.selectable_value(&mut cfg.library.thumbnail_picture, ThumbPicture::Screen, "Loading screens");
             ui.selectable_value(&mut cfg.library.thumbnail_picture, ThumbPicture::Cover, "Covers");
-            ui.label(RichText::new("Card size").small().weak());
-        } else {
-            Self::thumbnail_choice(ui, cfg);
+            ui.label("Card size");
+            ui.add(egui::Slider::new(&mut cfg.library.card_scale, 0.5..=2.0).step_by(0.25).show_value(false));
+        });
+        if matches!(src, Source::Online | Source::Folders) {
+            let random = if src == Source::Online { self.random } else { self.local.random };
+            if random {
+                if ui.button("Browse all").on_hover_text("Return to the full results").clicked() {
+                    *submit = Some(false);
+                }
+            } else if ui.button("🎲 Surprise me").on_hover_text("Browse a random selection").clicked() {
+                *submit = Some(true);
+            }
         }
-        let mut scale = cfg.library.card_scale;
-        // (A slider lays itself out in a row of its own, which a wrapping
-        // row cannot move to the next line: give it its size up front.)
-        let size = egui::vec2(ui.spacing().slider_width + 8.0, ui.spacing().interact_size.y);
-        ui.add_sized(size, egui::Slider::new(&mut scale, 0.5..=2.0).step_by(0.25).show_value(false))
-            .on_hover_text("Card size");
-        cfg.library.card_scale = scale;
     }
 
     fn sources_column(&mut self, ui: &mut egui::Ui, cfg: &mut Config) {
@@ -709,8 +736,7 @@ impl LibraryWindow {
                 .selectable_label(src == Source::Folders && self.local.only_folder.is_none(), all)
                 .clicked()
             {
-                self.set_source(cfg, Source::Folders);
-                self.local.only_folder = None;
+                self.browse_folder(cfg, None);
             }
             self.folder_rows(ui, cfg);
             if ui.button("➕ Add folder…").on_hover_text("A folder of games: its subfolders are included").clicked() {
@@ -722,6 +748,11 @@ impl LibraryWindow {
                 self.set_source(cfg, Source::Online);
             }
             self.catalogue_source_note(ui, cfg);
+            crate::ui::settings_menu_button(ui, "Catalogue settings", |ui| {
+                ui.set_width((ui.ctx().content_rect().width() - 48.0).clamp(180.0, 370.0));
+                ui.checkbox(&mut cfg.library.offline, "Offline").on_hover_text("Use only files on this computer");
+                self.catalogue_bar(ui, cfg);
+            });
             ui.add_space(8.0);
             ui.label(RichText::new("MINE").small().weak());
             if ui
@@ -738,18 +769,17 @@ impl LibraryWindow {
 
     fn results(&mut self, ui: &mut egui::Ui, cfg: &mut Config) {
         let src = self.source();
-        if cfg.library.folders.is_empty() && !self.has_catalogue() && src != Source::Favourites && src != Source::Recent
+        let browsing_remote = src == Source::Online && (self.page.is_some() || self.searching || self.search_error.is_some());
+        if cfg.library.folders.is_empty() && !self.has_catalogue() && !browsing_remote
+            && !matches!(src, Source::Favourites | Source::Recent)
         {
-            // (The first-run cards say it all: no banners above them.)
+            self.request_card_screens(cfg, 0..0);
             self.first_run(ui, cfg);
             return;
         }
-        // Banners: the catalogue (its download and progress), offline, a
-        // service that is down.
+        self.update_saved_search(cfg);
         if src == Source::Online {
-            self.catalogue_bar(ui, cfg);
-            // Offline matters here only without the catalogue (search then
-            // needs the ZXInfo service); with it, only new pictures wait.
+            self.catalogue_notice(ui, cfg);
             if cfg.library.offline && !self.has_catalogue() && self.search_error.is_none() {
                 let text = "You're offline. Your folders and anything already downloaded still work.";
                 if banner(ui, false, text, None, Some("Go online")) {
@@ -759,67 +789,98 @@ impl LibraryWindow {
             if let Some((text, full)) = self.search_error.clone()
                 && banner(ui, true, &text, Some(&full), Some("Try again"))
             {
-                let (page, random) = (self.query.page, self.random);
-                self.search(cfg, page, random);
+                self.retry_online(cfg);
+            }
+            self.update_online_filter();
+            if self.online_count() == 0 {
+                self.prepare_online_range(cfg, 0..0);
             }
         }
         let n = self.card_count(cfg);
-        if src == Source::Online && self.searching {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label("Searching…");
-            });
-        }
         if n == 0 {
-            self.no_results(ui, cfg);
+            self.request_card_screens(cfg, 0..0);
+            if src == Source::Online && self.searching {
+                ui.horizontal(|ui| { ui.spinner(); ui.label("Searching…"); });
+            } else if src != Source::Online || self.search_error.is_none() {
+                self.no_results(ui, cfg);
+            }
             return;
         }
-        if src == Source::Online {
-            self.pager(ui, cfg);
-        }
+
         let aspect = pixel_aspect(cfg);
-        let gap = 10.0;
-        // Room for the scroll bar; one column when the pane is narrow, the
-        // card then shrinks to fit (never past the edge).
-        let room = (ui.available_width() - 16.0).max(60.0);
-        let mut s = cfg.library.card_scale.clamp(0.5, 2.0);
-        if 256.0 * s * aspect + 12.0 > room {
-            s = ((room - 12.0) / (256.0 * aspect)).max(0.2);
-        }
-        let pic = egui::vec2((256.0 * s * aspect).floor(), (192.0 * s).floor());
-        let (cols, row_h) = if cfg.library.list_view {
-            (1, 54.0)
-        } else {
-            let card_w = pic.x + 12.0;
-            (((room + gap) / (card_w + gap)).floor().max(1.0) as usize, pic.y + 12.0 + 54.0)
+        let gap = 8.0;
+        let mut bar = egui::style::ScrollStyle::solid();
+        bar.kinetic.rubber_band = false;
+        ui.spacing_mut().scroll = bar;
+        let room = (ui.available_width() - bar.allocated_width()).max(1.0);
+        let preferred_width = 256.0 * aspect * cfg.library.card_scale.clamp(0.5, 2.0) + 12.0;
+        let cols = if cfg.library.list_view { 1 } else { ((room + gap) / (preferred_width + gap)).round().max(1.0) as usize };
+        let card_w = ((room + gap) / cols as f32 - gap).floor().max(12.0);
+        let pic_w = (card_w - 12.0).max(1.0);
+        let pic = egui::vec2(pic_w, (pic_w * 192.0 / (256.0 * aspect)).round());
+        let row_h = if cfg.library.list_view { 54.0 } else { pic.y + 66.0 };
+        let stride = row_h + gap;
+        let rows = n.div_ceil(cols);
+        let order = match src {
+            Source::Online => egui::Id::unique(("library-catalogue-order", self.seq, self.local.only_mine)),
+            Source::Folders => egui::Id::unique(("library-folder-order", self.local.folder_order)),
+            Source::Favourites | Source::Recent => egui::Id::unique(("library-saved-order", self.query.text.trim())),
         };
+        let old = self.local.positions.get(&src).copied();
         self.local.cols = cols;
-        // The grid: one Tab stop that holds the keys (see `keys`).
+        let mut offset = old.map_or(0.0, |v| v.offset);
+        if let Some(old) = old {
+            if old.order != order {
+                offset = 0.0;
+                self.local.cursor = None;
+                self.local.pending_card = None;
+                self.local.scroll_to = None;
+            } else if old.cols != cols || old.stride != stride {
+                // Reflow around the same title when a dock or the inspector is resized.
+                let top_row = old.offset / old.stride;
+                let first = (top_row.floor() as usize).saturating_mul(old.cols);
+                offset = (first / cols) as f32 * stride + top_row.fract() * stride;
+                if let Some(i) = self.selected.as_deref().and_then(|id| self.card_position(cfg, id))
+                    && (first..first + old.page_rows.saturating_add(1) * old.cols).contains(&i)
+                {
+                    self.local.scroll_to = Some(i);
+                }
+            }
+        }
+
+        // Paint the visible range after the scroll area has handled wheel/scrollbar input.
+        let (count_rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 20.0), Sense::hover());
+        let viewport_h = ui.available_height().max(1.0);
+        if let Some(i) = self.local.scroll_to.take() {
+            let y = (i / cols) as f32 * stride;
+            if y < offset || y + row_h > offset + viewport_h {
+                offset = (y - (viewport_h - row_h).max(0.0) * 0.35).max(0.0);
+            }
+        }
+
         let grid_id = egui::Id::unique(GRID_ID);
         let grid = ui.interact(ui.available_rect_before_wrap(), grid_id, Sense::FOCUSABLE);
         grid.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Grid, true, format!("Results: {n} titles")));
         let has_keys = grid.has_focus();
-        let rows = n.div_ceil(cols);
         let mut clicked = None;
         let mut play = None;
-        let mut scroll = egui::ScrollArea::vertical().id_salt(("lib-cards", src.id())).auto_shrink([false, false]);
-        if let Some(i) = self.local.scroll_to.take() {
-            let y = (i / cols) as f32 * (row_h + gap);
-            let visible = ui.available_height();
-            let off = self.local.scroll_y;
-            if y < off || y + row_h > off + visible {
-                scroll = scroll.vertical_scroll_offset((y - visible * 0.3).max(0.0));
+        ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
+        let scroll = egui::ScrollArea::vertical().id_salt(("lib-cards", src.id()))
+            .auto_shrink([false, false]).vertical_scroll_offset(offset);
+        let out = scroll.show_rows(ui, row_h, rows, |ui, range| {
+            let indices = (range.start * cols).min(n)..(range.end * cols).min(n);
+            if src == Source::Online {
+                self.prepare_online_range(cfg, indices.clone());
             }
-        }
-        let out = scroll.show_rows(ui, row_h + gap, rows, |ui, range| {
-            ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
-            let mut visible = Vec::new();
             for r in range {
                 ui.horizontal(|ui| {
-                    for c in 0..cols {
-                        let i = r * cols + c;
-                        let Some(card) = self.card(cfg, i) else { break };
-                        visible.push(i);
+                    for i in r * cols..((r + 1) * cols).min(n) {
+                        let Some(card) = self.card(cfg, i) else {
+                            // Preserve a remote hit's place while its title and picture arrive.
+                            let (rect, _) = ui.allocate_exact_size(egui::vec2(card_w, row_h), Sense::hover());
+                            ui.painter().rect_filled(rect, 5.0, ui.visuals().faint_bg_color);
+                            continue;
+                        };
                         let focus = has_keys && self.local.cursor.as_deref() == Some(&card.id);
                         let (click, p) = if cfg.library.list_view {
                             self.list_row(ui, &card, row_h, focus, aspect)
@@ -830,26 +891,49 @@ impl LibraryWindow {
                             clicked = Some(card.id.clone());
                         }
                         if p {
-                            play = Some(card.id.clone());
+                            play = Some(card.id);
                         }
                     }
                 });
             }
-            self.request_card_screens(cfg, &visible);
+            self.request_card_screens(cfg, indices);
         });
-        self.local.scroll_y = out.state.clamped_offset().y;
-        if clicked.is_some() || play.is_some() {
-            // A card took the click: the grid has the keys.
+
+        let offset = out.state.clamped_offset().y;
+        let height = out.inner_rect.height().max(1.0);
+        let first = (((offset + gap) / stride).floor() as usize * cols + 1).min(n);
+        let last = (((offset + height) / stride).ceil() as usize * cols).min(n);
+        self.local.positions.insert(src, super::local::GridPosition {
+            order, cols, stride, offset, page_rows: (height / stride).floor().max(1.0) as usize, last,
+        });
+        let thousands = super::local::thousands;
+        let count = if n == 1 {
+            "1 title".to_string()
+        } else if src == Source::Online && !self.random && !self.local.only_mine && self.online_total() > n {
+            format!("{}–{} of {} titles · first {} available", thousands(first), thousands(last), thousands(self.online_total()), thousands(n))
+        } else {
+            format!("{}–{} of {} titles", thousands(first), thousands(last), thousands(n))
+        };
+        let label = galley(ui, &count, 12.0, ui.visuals().text_color(), count_rect.width(), 1);
+        ui.painter().galley(count_rect.left_center() - egui::vec2(0.0, label.size().y / 2.0), label, ui.visuals().text_color());
+
+        if let Some((seq, i)) = self.local.pending_card && src == Source::Online && seq == self.seq
+            && let Some(id) = self.online_id(i)
+        {
+            self.local.pending_card = None;
+            self.local.cursor = Some(id.clone());
+            if self.selected.is_some() && self.local.pane.is_some_and(|p| p.width() >= WIDE) {
+                self.select(&id);
+            }
+        }
+        if let Some(id) = play.as_ref().or(clicked.as_ref()) {
             ui.memory_mut(|m| m.request_focus(grid_id));
             self.local.focused = true;
-        }
-        if let Some(id) = clicked {
+            self.local.pending_card = None;
             self.local.cursor = Some(id.clone());
-            self.select(&id);
+            self.select(id);
         }
         if let Some(id) = play {
-            self.local.cursor = Some(id.clone());
-            self.select(&id);
             self.play_title(cfg, &id);
         }
     }
@@ -880,6 +964,10 @@ impl LibraryWindow {
                 ("Find a game", "Type a title and press Enter, or try Surprise me.".into())
             }
             Source::Online if self.searching => return,
+            Source::Favourites if !text.is_empty() && !cfg.library.favourites.is_empty() =>
+                ("No matching favourites", format!("No saved title matches “{text}”.")),
+            Source::Recent if !text.is_empty() && !cfg.library.recent.is_empty() =>
+                ("No matching recent games", format!("No recently played title matches “{text}”.")),
             Source::Favourites => ("No favourites yet", "Open a game and press ☆ to keep it here.".into()),
             Source::Recent => ("Nothing played yet", "Games you play show up here.".into()),
             _ if text.is_empty() => ("Nothing matches these filters.", "Try removing a filter.".into()),
@@ -891,6 +979,11 @@ impl LibraryWindow {
             ui.label(RichText::new(sub).weak());
             ui.add_space(6.0);
         });
+        if matches!(src, Source::Favourites | Source::Recent) && !text.is_empty()
+            && ui.button("Clear the search").clicked() {
+            self.query.text.clear();
+            cfg.library.search.clear();
+        }
         if matches!(src, Source::Favourites | Source::Recent) || (src == Source::Online && self.page.is_none()) {
             return;
         }
@@ -918,7 +1011,7 @@ impl LibraryWindow {
                 self.query.only_available = false;
                 self.years = false;
                 self.save_chips(cfg);
-                if src == Source::Online && !text.is_empty() {
+                if src == Source::Online {
                     self.search(cfg, 0, false);
                 }
             }
@@ -935,32 +1028,6 @@ impl LibraryWindow {
         if let Some(id) = pick {
             self.local.cursor = Some(id.clone());
             self.select(&id);
-        }
-    }
-
-    fn pager(&mut self, ui: &mut egui::Ui, cfg: &Config) {
-        let Some(p) = &self.page else { return };
-        if self.random || p.total <= p.page_size as u64 {
-            return;
-        }
-        let size = p.page_size.max(1) as u64;
-        let pages = p.total.min(zx_library::MAX_RESULTS).div_ceil(size);
-        let mut goto = None;
-        wrap_row(ui, |ui| {
-            if ui.add_enabled(p.page > 0 && !self.searching, egui::Button::new("◀")).on_hover_text("Previous page").clicked() {
-                goto = Some(p.page - 1);
-            }
-            ui.label(format!("Page {} of {pages} · {} titles", p.page + 1, super::local::thousands(p.total as usize)));
-            if ui
-                .add_enabled(((p.page + 1) as u64) < pages && !self.searching, egui::Button::new("▶"))
-                .on_hover_text("Next page")
-                .clicked()
-            {
-                goto = Some(p.page + 1);
-            }
-        });
-        if let Some(page) = goto {
-            self.search(cfg, page, false);
         }
     }
 
@@ -1151,32 +1218,32 @@ impl LibraryWindow {
     pub(super) fn card_count(&self, cfg: &Config) -> usize {
         match self.source() {
             Source::Folders => self.local.hits.len(),
-            Source::Online => self.page.as_ref().map_or(0, |p| self.online_hits(p).len()),
-            Source::Favourites => cfg.library.favourites.len(),
-            Source::Recent => cfg.library.recent.len(),
+            Source::Online => self.online_count(),
+            Source::Favourites | Source::Recent => self.saved_count(cfg),
         }
     }
 
     pub(super) fn card_id(&self, cfg: &Config, i: usize) -> Option<String> {
         match self.source() {
             Source::Folders => self.local.hits.get(i).and_then(|&t| self.local.title_at(t)).map(|t| t.id.clone()),
-            Source::Online => self.page.as_ref().and_then(|p| self.online_hits(p).get(i).map(|h| h.id.clone())),
-            Source::Favourites => cfg.library.favourites.get(i).map(|x| x.id.clone()),
-            Source::Recent => cfg.library.recent.get(i).map(|x| x.id.clone()),
+            Source::Online => self.online_id(i),
+            Source::Favourites | Source::Recent => self.saved_item(cfg, i).map(|x| x.id.clone()),
         }
     }
 
-    /// The online hits shown ("In my folders" keeps only those).
-    fn online_hits<'a>(&self, p: &'a zx_library::SearchPage) -> Vec<&'a zx_library::Summary> {
-        p.hits.iter().filter(|h| !self.local.only_mine || self.local.has_title(&h.title)).collect()
+    fn card_position(&self, cfg: &Config, id: &str) -> Option<usize> {
+        match self.source() {
+            Source::Online => self.online_position(id),
+            Source::Folders => self.local.hits.iter().position(|&i| self.local.title_at(i).is_some_and(|t| t.id == id)),
+            Source::Favourites | Source::Recent => (0..self.saved_count(cfg)).find(|&i| self.saved_item(cfg, i).is_some_and(|x| x.id == id)),
+        }
     }
 
     fn card(&self, cfg: &Config, i: usize) -> Option<Card> {
         match self.source() {
             Source::Folders => self.local.hits.get(i).and_then(|&t| self.local.title_at(t)).map(super::local::card_of_title),
             Source::Online => {
-                let p = self.page.as_ref()?;
-                let h = *self.online_hits(p).get(i)?;
+                let h = self.online_hit(i)?;
                 let mut badges = Vec::new();
                 if let Some(m) = &h.machine_type {
                     for k in ["128K", "48K", "16K", "+3", "+2", "Pentagon"] {
@@ -1203,8 +1270,7 @@ impl LibraryWindow {
                 })
             }
             Source::Favourites | Source::Recent => {
-                let list = if self.source() == Source::Favourites { &cfg.library.favourites } else { &cfg.library.recent };
-                let it = list.get(i)?;
+                let it = self.saved_item(cfg, i)?;
                 if let Some(t) = self.local.title(&it.id) {
                     return Some(super::local::card_of_title(t));
                 }
@@ -1240,10 +1306,17 @@ impl LibraryWindow {
         }
     }
 
-    // ---- catalogue hooks (ZXDB agent): fill these in.
+    /// Keep progress, errors and first-time setup visible while browsing.
+    fn catalogue_notice(&mut self, ui: &mut egui::Ui, cfg: &mut Config) {
+        if self.svc.as_ref().is_some_and(|svc| {
+            let state = svc.catalogue_state();
+            state.info.is_none() || state.job.is_some() || state.error.is_some()
+        }) {
+            self.catalogue_bar(ui, cfg);
+        }
+    }
 
-    /// Under the Catalogue row of the sources: its date, "Get the
-    /// catalogue", or a short progress line.
+    /// Date or progress below the Catalogue source.
     fn catalogue_source_note(&mut self, ui: &mut egui::Ui, _cfg: &Config) {
         self.zxdb_source_note(ui);
     }

@@ -12,6 +12,62 @@ pub fn write_png(path: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<()
     w.finish().map_err(|e| e.to_string())
 }
 
+/// Encode only the Studio's composited window, in memory, for this request.
+pub fn studio_png(frame: Option<&crate::video::Readback>) -> Result<Vec<u8>, String> {
+    let frame = frame.ok_or("This renderer could not read back the Studio window.")?;
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    if w == 0 || h == 0 || w.checked_mul(h).and_then(|n| n.checked_mul(4)) != Some(frame.rgba.len()) {
+        return Err("The Studio renderer returned an incomplete window image.".into());
+    }
+    const LIMIT: usize = 5 * 1024 * 1024 / 2;
+    // Prefer readable text. Only a noisy, poorly compressible window needs
+    // the second size, whose uncompressed RGB fits within the byte limit.
+    for longest in [1600, 800] {
+        let span = w.max(h);
+        let scale = |v: usize| ((v as u64 * longest.min(span) as u64 / span as u64) as usize).max(1);
+        let (out_w, out_h) = (scale(w), scale(h));
+        let mut rgb = Vec::with_capacity(out_w * out_h * 3);
+        if (w, h) == (out_w, out_h) {
+            for p in frame.rgba.chunks_exact(4) {
+                rgb.extend_from_slice(&p[..3]);
+            }
+        } else {
+            // Average each source region so narrow text strokes remain visible.
+            let columns: Vec<_> = (0..out_w).map(|x| x * w / out_w..(x + 1) * w / out_w).collect();
+            for y in 0..out_h {
+                let rows = y * h / out_h..(y + 1) * h / out_h;
+                for col in &columns {
+                    let mut sum = [0u64; 3];
+                    for sy in rows.clone() {
+                        let start = (sy * w + col.start) * 4;
+                        for px in frame.rgba[start..start + col.len() * 4].chunks_exact(4) {
+                            for k in 0..3 {
+                                sum[k] += u64::from(px[k]);
+                            }
+                        }
+                    }
+                    let count = (rows.len() * col.len()) as u64;
+                    rgb.extend(sum.map(|v| ((v + count / 2) / count) as u8));
+                }
+            }
+        }
+        let mut bytes = Vec::new();
+        {
+            let mut enc = png::Encoder::new(&mut bytes, out_w as u32, out_h as u32);
+            enc.set_color(png::ColorType::Rgb);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.set_compression(png::Compression::Fast);
+            let mut writer = enc.write_header().map_err(|e| e.to_string())?;
+            writer.write_image_data(&rgb).map_err(|e| e.to_string())?;
+            writer.finish().map_err(|e| e.to_string())?;
+        }
+        if bytes.len() <= LIMIT {
+            return Ok(bytes);
+        }
+    }
+    Err("The Studio window image exceeds the attachment limit.".into())
+}
+
 /// The visible part (`crop` = x, y, w, h, in framebuffer pixels) of a
 /// 0xFFRRGGBB framebuffer `fb_w` pixels wide, as RGBA.
 pub fn framebuffer_rgba(px: &[u32], fb_w: u32, crop: [u32; 4]) -> (u32, u32, Vec<u8>) {
@@ -94,6 +150,20 @@ fn timestamp() -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn studio_capture_scales_composited_rgb_and_rejects_incomplete_frames() {
+        use crate::video::Readback;
+        let rgba = [250, 0, 90, 255, 0, 100, 10, 255].repeat(1600);
+        let mut rb = Readback { width: 3200, height: 1, rgba };
+        let png = super::studio_png(Some(&rb)).unwrap();
+        let image = zx_gfx::Image::decode_png(&png).unwrap();
+        assert_eq!((image.width, image.height), (1600, 1));
+        assert_eq!(image.get(850, 0), [125, 50, 50, 255]);
+        rb.rgba.pop();
+        assert!(super::studio_png(Some(&rb)).is_err());
+        assert!(super::studio_png(None).is_err());
+    }
+
     #[test]
     fn crop_rgba() {
         let mut px = vec![0xFF00_0000u32; zx::SCREEN_WIDTH * zx::SCREEN_HEIGHT];

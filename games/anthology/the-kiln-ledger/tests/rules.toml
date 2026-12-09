@@ -1,0 +1,17 @@
+[[test]]
+name = "First shelf takes heat one in spring"
+function = "firingBand"
+args = [0, 1]
+expect = { result = 1 }
+
+[[test]]
+name = "Fourth heat step wraps to zero"
+function = "firingBand"
+args = [2, 2]
+expect = { result = 0 }
+
+[[test]]
+name = "Last shelf in the final batch wants heat two"
+function = "firingBand"
+args = [3, 3]
+expect = { result = 2 }

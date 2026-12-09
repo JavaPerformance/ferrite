@@ -159,20 +159,29 @@ expect_memory = [{ address = "g_score", hex = "00 09 95" }]
 [[test]]
 name = "hud_digits: draws a changed score"
 routine = "hud_digits"
-memory = [{ address = "g_score", hex = "00 10 05" }, { address = "g_shown", hex = "FF FF FF" }]
+memory = [{ address = "g_score", hex = "00 10 05" }, { address = "g_shown", hex = "FF FF FF" }, { address = "g_hudb", hex = "06" }]
 registers = { HL = "g_score", DE = "g_shown", B = 6, C = 0, A = "HUD_ATTR_NUM" }
-expect_memory = [{ address = "g_shown", hex = "00 10 05" }]      # the shown copy follows
+expect_memory = [{ address = "g_shown", hex = "00 10 05" }, { address = "g_hudb", hex = "00" }]      # the shown copy follows
 expect_text = { row = 0, equals = "      001005", glyphs = "GLYPHS" }
 expect_screen = [
     { x = 6, y = 0, w = 6, h = 1, attrs = "HUD_ATTR_NUM" },
     { x = 6, y = 0, w = 6, h = 1, png = "tests/shots/hud_digits.png" },
 ]
-max_cost = 3500                 # six digits: the worst case, in the frame loop
+max_cost = 3900                 # six digits: hud_full; in play g_hudb holds it to HUD_GLYPHS
 
 [[test]]
 name = "hud_digits: nothing to draw when nothing changed"
 routine = "hud_digits"
-memory = [{ address = "g_score", hex = "00 10 05" }, { address = "g_shown", hex = "00 10 05" }]
+memory = [{ address = "g_score", hex = "00 10 05" }, { address = "g_shown", hex = "00 10 05" }, { address = "g_hudb", hex = "03" }]
 registers = { HL = "g_score", DE = "g_shown", B = 6, C = 0, A = "HUD_ATTR_NUM" }
 expect_text = { not_contains = "0", glyphs = "GLYPHS" }
 max_cost = 300
+
+[[test]]
+name = "hud_digits: in play, at most a frame's glyphs (g_hudb = HUD_GLYPHS), the rest later"
+routine = "hud_digits"
+memory = [{ address = "g_score", hex = "00 10 05" }, { address = "g_shown", hex = "FF FF FF" }, { address = "g_hudb", hex = "03" }]
+registers = { HL = "g_score", DE = "g_shown", B = 6, C = 0, A = "HUD_ATTR_NUM" }
+expect_memory = [{ address = "g_shown", hex = "00 10 FF" }, { address = "g_hudb", hex = "00" }]  # the last byte waits
+expect_text = { row = 0, equals = "      0010", glyphs = "GLYPHS" }
+max_cost = 2800                 # four digits: the most a frame draws in play

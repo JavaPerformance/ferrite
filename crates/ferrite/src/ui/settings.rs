@@ -130,6 +130,10 @@ pub fn entries() -> Vec<Entry> {
         e("Studio", "Editor: complete while typing", "The completion list opens by itself after '.', '->' and two letters (Ctrl+Space opens it any time).", "autocomplete suggestions intellisense language", Bool(field!(bool, studio.editor_auto_complete))),
         e("Studio", "Pause the game while the Editor has the keys", "With the screen and the Editor swapped (Ctrl+`), the game pauses while you type in the Editor and runs again when you click the screen.", "swap mini-view pause editing focus", Bool(field!(bool, studio.pause_while_editing))),
         e("Studio", "Budget in the status bar", "The frame budget of Kit games in the status bar.", "performance chip", Bool(field!(bool, ui.budget_chip))),
+        e("Studio", "Music workspace", "Arrange a PT3 song, preview AY or beeper playback, and choose a provider or CLI beside the co-composer prompt.", "music tracker piano roll composer API key Codex Claude Ollama prompts workspace layout", Link(TabId::Music, "Open Music Studio")),
+        e("Studio", "Graphics workspace", "Edit sprites, screens, tiles and animations with the Spectrum beside the artwork.", "graphics canvas art pixel workspace layout", Link(TabId::Studio, "Open Graphics Studio")),
+        #[cfg(feature = "ai")]
+        e("Studio", "AI Designer", "Choose the Claude API, Claude Code or Codex and manage the Designer’s key and model in its settings.", "API keys credentials CLI authentication model provider", Link(TabId::Designer, "Open AI Designer")),
         e("Studio", "Keyboard shortcuts", "Every shortcut, and changing them.", "keys hotkeys", Link(TabId::Keys, "Open Keyboard shortcuts")),
     ]
 }
@@ -148,10 +152,19 @@ impl SettingsUi {
             ui.label(RichText::new("Settings").heading().strong());
             ui.label(RichText::new("saved as you change them").weak().small());
         });
-        let r = ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("🔍 Search the settings (e.g. vsync, joystick, volume)").desired_width(f32::INFINITY));
-        if std::mem::take(&mut self.focus_search) {
-            r.request_focus();
-        }
+        ui.horizontal(|ui| {
+            let filled = !self.search.is_empty();
+            let width = if filled { (ui.available_width() - 55.0).max(60.0) } else { ui.available_width() };
+            let r = ui.add(egui::TextEdit::singleline(&mut self.search)
+                .hint_text("🔍 Search the settings (e.g. vsync, joystick, volume)").desired_width(width));
+            if std::mem::take(&mut self.focus_search) {
+                r.request_focus();
+            }
+            if filled && ui.small_button("Clear").on_hover_text("Clear the settings search").clicked() {
+                self.search.clear();
+                r.request_focus();
+            }
+        });
         let words: Vec<String> = self.search.to_lowercase().split_whitespace().map(str::to_string).collect();
         let all = entries();
         let shown: Vec<&Entry> = all

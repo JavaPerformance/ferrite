@@ -930,3 +930,90 @@ pub fn hl_reuse(lines: &mut Vec<AsmLine>) -> bool {
     }
     changed
 }
+
+/// Register allocation round 2 (`jump-thread`, after branch relaxation):
+/// a jump to a label whose first instruction is an unconditional jump
+/// (`jp L1` or `jr cc,L1` where `L1: jr L2`) goes to `L2` itself (chains
+/// followed up to eight steps; a cycle stays as it is). Never larger: a
+/// `jr` is retargeted only when the new target is in its reach, a `jp`
+/// stays a `jp` (relaxation runs again afterwards and may shorten it). The
+/// jump at `L1` stays (other code may fall into it), so the line table
+/// keeps every statement's address; a breakpoint on a statement that is
+/// only a jump (`continue;`, an `if`'s end) is no longer hit on the paths
+/// threaded past it. Local labels only (`.x`, within one function); code
+/// sizes as relaxation counts them (inline assembler blocks it).
+pub fn thread_jumps(lines: &mut [AsmLine]) -> bool {
+    use std::collections::HashMap;
+    let jump_to = |i: &MInst| -> Option<String> {
+        match (i.mn, i.ops.as_slice()) {
+            (Mn::Jp | Mn::Jr, [Op::Label(t)]) if t.starts_with('.') => Some(t.clone()),
+            _ => None,
+        }
+    };
+    // Positions, labels, and each local label's first instruction if it is
+    // an unconditional jump to a local label.
+    let mut pos = Vec::with_capacity(lines.len());
+    let mut at = 0i32;
+    let mut labels: HashMap<String, i32> = HashMap::new();
+    let mut first_jp: HashMap<String, String> = HashMap::new();
+    let mut global = String::new();
+    for (k, l) in lines.iter().enumerate() {
+        pos.push(at);
+        match &l.item {
+            Item::Inst(i) => at += i.cost().bytes as i32,
+            Item::Asm(_) => at += 256,
+            Item::Label(s) if !s.starts_with('.') => {
+                global = s.clone();
+                labels.insert(s.clone(), at);
+            }
+            Item::Label(s) => {
+                labels.insert(format!("{global}{s}"), at);
+                let mut j = k + 1;
+                while j < lines.len() && matches!(lines[j].item, Item::Comment(_) | Item::Label(_)) {
+                    j += 1;
+                }
+                if let Some(t) = lines.get(j).and_then(inst).and_then(jump_to) {
+                    first_jp.insert(format!("{global}{s}"), t);
+                }
+            }
+            _ => {}
+        }
+    }
+    if first_jp.is_empty() {
+        return false;
+    }
+    let mut changed = false;
+    let mut global = String::new();
+    for (k, l) in lines.iter_mut().enumerate() {
+        match &mut l.item {
+            Item::Label(s) if !s.starts_with('.') => global = s.clone(),
+            Item::Inst(i) if matches!(i.mn, Mn::Jp | Mn::Jr) => {
+                let jr = i.mn == Mn::Jr;
+                let at = match i.ops.as_mut_slice() {
+                    [Op::Label(t)] | [Op::Cond(_), Op::Label(t)] if t.starts_with('.') => t,
+                    _ => continue,
+                };
+                let mut t = at.clone();
+                let mut steps = 0;
+                while let Some(n) = first_jp.get(&format!("{global}{t}")) {
+                    if *n == t || steps == 8 {
+                        break;
+                    }
+                    t = n.clone();
+                    steps += 1;
+                }
+                if steps == 0 || steps == 8 || t == *at {
+                    continue;
+                }
+                let Some(&dest) = labels.get(&format!("{global}{t}")) else { continue };
+                if jr && !(-128..=127).contains(&(dest - (pos[k] + 2))) {
+                    continue;
+                }
+                *at = t;
+                changed = true;
+            }
+            _ => {}
+        }
+    }
+    changed
+}

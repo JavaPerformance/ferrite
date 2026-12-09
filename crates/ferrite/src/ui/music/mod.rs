@@ -5,15 +5,25 @@
 //! the emulator's sound (or with it paused).
 
 mod beeper;
+mod composer;
+mod cues;
+mod providers;
+mod routes;
+pub use routes::MusicAiPreferences;
+pub(super) use composer::ComposerEnv;
+mod workspace;
 mod beeper48;
 mod instruments;
 mod machines;
 mod piano;
 mod roll;
 mod scopes;
+mod live_scopes;
 mod tracker;
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use zx_music::studio::{MachineRun, Mute, Target};
 
 use egui::{Color32, RichText};
 use zx_music::{Effect, Note, Pattern, Song};
@@ -22,9 +32,10 @@ use super::Action;
 use super::assembler::Assembler;
 use crate::music_preview::MusicPreview;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tab {
     Tracker,
+    Cues,
     /// U6.1: the same patterns as notes on a time grid.
     PianoRoll,
     /// U6.1: the on-screen piano (tuning per clock) and the key map.
@@ -37,6 +48,21 @@ enum Tab {
     Ornaments,
     Effects,
     Export,
+}
+
+impl Tab {
+    fn task(self) -> super::help::tasks::Task {
+        use super::help::tasks::*;
+        match self {
+            Self::Tracker => TRACKER, Self::Cues => CUES, Self::PianoRoll => ROLL,
+            Self::Piano => PIANO, Self::Machines => MACHINES, Self::Analysis => SCOPES,
+            Self::Samples => SAMPLE, Self::Ornaments => ORNAMENT, Self::Effects => BEEPER, Self::Export => MUSIC_EXPORT,
+        }
+    }
+}
+
+impl MusicStudio {
+    pub(in crate::ui) fn help_task(&self) -> super::help::tasks::Task { self.tab.task() }
 }
 
 /// Where the preview is in the song: one entry per frame, in the edited
@@ -106,10 +132,36 @@ fn speed_at(song: &Song, pos: usize, row: usize) -> u8 {
     speed.max(1)
 }
 
+/// The audio source last submitted for which an emulated capture is available.
+/// A partial song or composer draft has its own starting point and instrument state.
+enum ScopeSource {
+    Song { song: Song, target: Target },
+    Recording { run: Arc<Result<MachineRun, String>>, mute: Mute },
+}
+
+/// Locate a heard sample pair among the captured hardware frames. A machine
+/// frame can differ by one sample from its neighbour at the output rate.
+fn sample_frame(lengths: &[usize], mut sample: usize) -> Option<usize> {
+    lengths.iter().position(|&length| {
+        if sample < length {
+            true
+        } else {
+            sample -= length;
+            false
+        }
+    })
+}
+
 pub struct MusicStudio {
     pub open: bool,
     tab: Tab,
+    composer: composer::Composer,
+    compact_composer: bool,
+    compact_desk_open: bool,
+    compact_desk_signals: bool,
     song: Song,
+    bank: Option<cues::Bank>,
+    new_cue_name: String,
     name: String,
     undo: Vec<Song>,
     redo: Vec<Song>,
@@ -118,6 +170,8 @@ pub struct MusicStudio {
     piano: piano::PianoView,
     machines: machines::Machines,
     scopes: scopes::Scopes,
+    live_scopes: live_scopes::LiveScopes,
+    scope_source: Option<(u64, ScopeSource)>,
     instruments: instruments::Instruments,
     beeper: beeper::BeeperEditor,
     /// The 48K beeper preview's options, and the tag of its play (0: none).
@@ -140,7 +194,13 @@ impl Default for MusicStudio {
         MusicStudio {
             open: false,
             tab: Tab::Tracker,
+            composer: composer::Composer::new(),
+            compact_composer: false,
+            compact_desk_open: false,
+            compact_desk_signals: false,
             song: zx_music::demo_song(),
+            bank: None,
+            new_cue_name: String::new(),
             name: "demo".into(),
             undo: Vec::new(),
             redo: Vec::new(),
@@ -149,6 +209,8 @@ impl Default for MusicStudio {
             piano: piano::PianoView::default(),
             machines: machines::Machines::default(),
             scopes: scopes::Scopes::default(),
+            live_scopes: live_scopes::LiveScopes::default(),
+            scope_source: None,
             instruments: instruments::Instruments::default(),
             beeper: beeper::BeeperEditor::default(),
             beeper48: beeper48::Beeper48::default(),
@@ -180,8 +242,16 @@ impl MusicStudio {
         self.play_all();
     }
 
+    fn forget_stopped_capture(&mut self) {
+        if !self.preview.as_ref().is_some_and(|p| p.state().playing) {
+            self.scope_source = None;
+            self.live_scopes.last_playing = None;
+        }
+    }
+
     /// Record the song before an edit.
     fn checkpoint(&mut self) {
+        self.forget_stopped_capture();
         self.undo.push(self.song.clone());
         if self.undo.len() > 300 {
             self.undo.remove(0);
@@ -191,6 +261,7 @@ impl MusicStudio {
 
     fn undo(&mut self) {
         if let Some(s) = self.undo.pop() {
+            self.forget_stopped_capture();
             self.redo.push(std::mem::replace(&mut self.song, s));
             self.tracker.clamp(&self.song);
         }
@@ -198,6 +269,7 @@ impl MusicStudio {
 
     fn redo(&mut self) {
         if let Some(s) = self.redo.pop() {
+            self.forget_stopped_capture();
             self.undo.push(std::mem::replace(&mut self.song, s));
             self.tracker.clamp(&self.song);
         }
@@ -206,6 +278,23 @@ impl MusicStudio {
     /// A file the user picked (.pt3, or the text format).
     pub fn file_opened(&mut self, path: PathBuf, bytes: Vec<u8>) {
         let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("fcues")) {
+            match cues::Bank::load(&bytes, name) {
+                Ok((bank, song)) => {
+                    self.bank = Some(bank);
+                    self.song = song;
+                    self.machines.ts_second = None;
+                    self.new_cue_name.clear();
+                    self.reset_cue_view();
+                    self.tab = Tab::Cues;
+                    self.status = format!("Opened {}", path.display());
+                }
+                Err(e) => self.status = format!("{}: {e}", path.display()),
+            }
+            self.open = true;
+            return;
+        }
+        let mut second_part = None;
         let is_pt3 = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pt3"))
             || bytes.starts_with(b"ProTracker")
             || bytes.starts_with(b"Vortex");
@@ -232,7 +321,7 @@ impl MusicStudio {
                 Some(k) => zx_music::from_pt3(&bytes[..k]).map_err(|e| e.to_string()).map(|(s, mut w)| {
                     match zx_music::from_pt3(&bytes[k..]) {
                         Ok((b, _)) => {
-                            self.machines.ts_second = Some(b);
+                            second_part = Some(b);
                             w.push("TurboSound: AY 2's module is the Machines tab's AY 2 part".into());
                         }
                         Err(e) => w.push(format!("TurboSound: AY 2's module: {e}")),
@@ -247,11 +336,21 @@ impl MusicStudio {
         };
         match result {
             Ok((song, warnings)) => {
-                self.checkpoint();
+                if self.bank.take().is_some() {
+                    self.reset_cue_view();
+                    self.tab = Tab::Tracker;
+                } else {
+                    self.checkpoint();
+                }
+                self.composer.clear_draft();
+                self.machines.ts_second = second_part;
                 self.song = song;
                 self.name = name.clone();
                 self.export_label = zx_gfx::export::label(&name);
                 self.tracker = tracker::Tracker::default();
+                self.roll.reset_viewport();
+                self.scope_source = None;
+                self.live_scopes.last_playing = None;
                 self.status = format!("Opened {}", path.display());
                 self.warnings = warnings;
                 self.stop();
@@ -262,10 +361,23 @@ impl MusicStudio {
     }
 
     fn stop(&mut self) {
+        self.piano.clear();
         if let Some(p) = &self.preview {
             p.stop();
         }
         self.play = None;
+    }
+
+    /// On a new transport, show its analysis target when it is one of the
+    /// configured A/B machines. A manual inspection keeps its target.
+    fn follow_scope_target(&mut self, target: Target) {
+        if self.scopes.follow_playback && self.machines.heard() != target {
+            if self.machines.a == target {
+                self.machines.use_b = false;
+            } else if self.machines.b == target {
+                self.machines.use_b = true;
+            }
+        }
     }
 
     /// Play `song` (derived from the edited one); `map` turns its
@@ -292,6 +404,8 @@ impl MusicStudio {
                     timeline(song, (0, 0), song.speed).iter().position(|&(pos, _)| pos >= lp).unwrap_or(0)
                 });
                 p.play_module(module, looping, tag);
+                self.scope_source = Some((tag, ScopeSource::Song { song: song.clone(), target: Target::Ay128k }));
+                self.follow_scope_target(Target::Ay128k);
                 self.play = Some(PlayInfo { tag, timeline: tl, loop_frame });
             }
             Err(e) => self.status = format!("Cannot play: {e}"),
@@ -313,7 +427,12 @@ impl MusicStudio {
         let loop_frame = Some(tl.iter().position(|&(pos, _)| pos >= lp).unwrap_or(0));
         p.play_beeper(song, zx_music::beeper_music::BeeperOptions { looping: true, ..self.beeper48.opts }, tag);
         self.play = Some(PlayInfo { tag, timeline: tl, loop_frame });
+        // A machine run uses the default converter. Custom conversions are
+        // analysed from the actual output samples instead.
+        self.scope_source = (self.beeper48.opts == Default::default())
+            .then(|| (tag, ScopeSource::Song { song: song.clone(), target: Target::Beeper48k }));
         self.beeper48_tag = tag;
+        self.follow_scope_target(Target::Beeper48k);
     }
 
     /// The whole song from the start, looping.
@@ -381,6 +500,13 @@ impl MusicStudio {
 
     /// Every frame: closed, the preview stops; playing, the grid follows.
     pub fn update(&mut self, ctx: &egui::Context) {
+        if (!self.open || self.tab != Tab::Analysis) && let Some(preview) = &self.preview {
+            preview.enable_channel_scopes(false);
+        }
+        if self.piano.abandoned(ctx) || (!self.open && !self.piano.notes().is_empty()) {
+            self.piano.clear();
+            if let Some(p) = &self.preview { p.release_piano(); }
+        }
         if !self.open {
             if self.preview.as_ref().is_some_and(|p| p.state().playing) {
                 self.stop();
@@ -394,12 +520,20 @@ impl MusicStudio {
 
     /// The music studio tab.
     pub fn ui(&mut self, ui: &mut egui::Ui, assembler: &mut Assembler, actions: &mut Vec<Action>) {
+        if ui.button("Open Music workspace").clicked() {
+            actions.push(Action::ShowTab(crate::config::TabId::Music));
+        }
         let playing = self.preview.as_ref().is_some_and(|p| p.state().playing);
         self.toolbar(ui, actions, playing);
         ui.separator();
+        self.body(ui, assembler, actions);
+    }
+
+    fn body(&mut self, ui: &mut egui::Ui, assembler: &mut Assembler, actions: &mut Vec<Action>) {
         match self.tab {
             Tab::Tracker => self.tracker_tab(ui),
-            Tab::PianoRoll => self.roll_tab(ui),
+            Tab::Cues => self.cues_tab(ui, actions),
+            Tab::PianoRoll => self.roll_tab(ui, self.playing_at()),
             Tab::Piano => self.piano_tab(ui),
             Tab::Machines => self.machines_tab(ui, actions),
             Tab::Analysis => self.analysis_tab(ui),
@@ -414,6 +548,7 @@ impl MusicStudio {
         ui.horizontal_wrapped(|ui| {
             for (t, label) in [
                 (Tab::Tracker, "🎹 Tracker"),
+                (Tab::Cues, "Cues"),
                 (Tab::PianoRoll, "Piano roll"),
                 (Tab::Piano, "Piano"),
                 (Tab::Machines, "Machines"),
@@ -423,9 +558,11 @@ impl MusicStudio {
                 (Tab::Effects, "🔊 Beeper effects"),
                 (Tab::Export, "📝 Export"),
             ] {
-                ui.selectable_value(&mut self.tab, t, RichText::new(label).strong());
+                ui.selectable_value(&mut self.tab, t, RichText::new(label).strong()).on_hover_text(t.task().tip);
             }
-            ui.separator();
+        });
+        self.cue_selector(ui, actions);
+        ui.horizontal_wrapped(|ui| {
             if ui.button("▶ Song").on_hover_text("Play the song from the start (looping)").clicked() {
                 self.play_all();
             }
@@ -462,7 +599,11 @@ impl MusicStudio {
                 self.stop();
             }
             ui.separator();
-            if ui.button("New").clicked() {
+            if self.bank.is_some() {
+                if ui.button("Manage cues").clicked() { self.tab = Tab::Cues; }
+            } else if ui.button("New").clicked() {
+                self.machines.ts_second = None;
+                self.composer.clear_draft();
                 self.checkpoint();
                 self.song = Song {
                     samples: {
@@ -474,22 +615,29 @@ impl MusicStudio {
                 };
                 self.name = "song".into();
                 self.tracker = tracker::Tracker::default();
+                self.roll.reset_viewport();
+                self.scope_source = None;
+                self.live_scopes.last_playing = None;
                 self.stop();
             }
-            if ui
-                .button("📂 Open…")
-                .on_hover_text(".pt3 (Pro Tracker 3 / Vortex Tracker II) or Ferrite's text format")
-                .clicked()
-            {
+            if self.bank.is_some() {
+                ui.menu_button("📂 Open…", |ui| {
+                    ui.label("Save your cue bank to keep changes before opening another file.");
+                    if ui.button("Choose another file…").clicked() {
+                        ui.close();
+                        actions.push(Action::MusicOpen);
+                    }
+                });
+            } else if ui.button("📂 Open…").on_hover_text("Open a cue bank, PT3, MIDI or Ferrite song text").clicked() {
                 actions.push(Action::MusicOpen);
             }
-            if ui.button("💾 .pt3…").clicked() {
+            if ui.button(if self.bank.is_some() { "Cue .pt3…" } else { "💾 .pt3…" }).clicked() {
                 match zx_music::to_pt3(&self.song) {
                     Ok(m) => actions.push(Action::SaveBytes { name: format!("{}.pt3", self.name), data: m }),
                     Err(e) => self.status = format!("Cannot write a module: {e}"),
                 }
             }
-            if ui.button("💾 Text…").on_hover_text("One line per row: diffs and merges well").clicked() {
+            if ui.button(if self.bank.is_some() { "Cue text…" } else { "💾 Text…" }).on_hover_text("One line per row: diffs and merges well").clicked() {
                 let t = zx_music::text::to_text(&self.song);
                 actions.push(Action::SaveBytes { name: format!("{}.txt", self.name), data: t.into_bytes() });
             }
@@ -548,14 +696,19 @@ impl MusicStudio {
         self.song_settings(ui);
         let at = self.playing_at();
         let regs = self.preview.as_ref().map(|p| p.state()).filter(|s| s.playing).map(|s| s.regs);
-        egui::Panel::right("music-meters").resizable(false).exact_size(210.0).show(ui, |ui| {
+        let controls = |ui: &mut egui::Ui| {
             meters(ui, regs.as_ref());
             ui.separator();
             self.tracker.side_panel(ui, &self.song);
-        });
+        };
+        if ui.available_width() > 740.0 {
+            egui::Panel::right("music-meters").resizable(false).exact_size(178.0).show(ui, controls);
+        } else {
+            ui.collapsing("AY meters and tracker controls", controls);
+        }
         egui::CentralPanel::default_margins().show(ui, |ui| {
             let mut out = tracker::Out::default();
-            self.tracker.positions(ui, &self.song, at, &mut out);
+            self.tracker.positions(ui, &self.song, at, false, &mut out);
             self.tracker.grid(ui, &self.song, at, &mut out);
             self.apply(out);
         });
@@ -589,24 +742,71 @@ impl MusicStudio {
 
     /// The piano roll of the tracker's position (the same song: edits go
     /// through the same undo).
-    fn roll_tab(&mut self, ui: &mut egui::Ui) {
-        let at = self.playing_at();
-        let playing = at.filter(|a| a.0 == self.tracker.pos).map(|a| a.1);
+    fn roll_tab(&mut self, ui: &mut egui::Ui, at: Option<(usize, usize)>) {
+        let at = at.filter(|&(pos, _)| pos < self.song.order.len());
+        let mut reveal = false;
+        if self.roll.follow && let Some((pos, _)) = at && pos != self.tracker.pos {
+            self.tracker.pos = pos;
+            self.tracker.clamp(&self.song);
+            reveal = true;
+        }
+        let selected = self.tracker.pos;
         let mut out = tracker::Out::default();
-        self.tracker.positions(ui, &self.song, at, &mut out);
+        self.tracker.positions(ui, &self.song, at, reveal, &mut out);
+        if at.is_some() && self.tracker.pos != selected {
+            // Keep the position the musician just chose available for editing.
+            self.roll.follow = false;
+        }
+        let playing = at.filter(|&(pos, _)| pos == self.tracker.pos).map(|(_, row)| row);
         let mut row = self.tracker.row;
-        self.roll.ui(ui, &self.song, self.tracker.pos, &mut row, playing, self.tracker.sample, &mut out);
+        self.roll.ui(ui, &self.song, self.tracker.pos, &mut row, playing, &mut self.tracker.sample, &mut out);
         self.tracker.row = row;
+        if at.is_some() {
+            // A one-note audition would replace the song in the preview worker.
+            out.preview_note = None;
+        }
         self.apply(out);
     }
 
     fn piano_tab(&mut self, ui: &mut egui::Ui) {
-        egui::ScrollArea::vertical().id_salt("music-piano").show(ui, |ui| {
-            if let Some(n) = self.piano.ui(ui, &self.song, &mut self.tracker.keymap, self.tracker.octave) {
-                let (s, o) = (self.tracker.sample, self.tracker.ornament);
-                self.preview_note(n, s, o);
+        let changed = egui::ScrollArea::vertical().id_salt("music-piano").show(ui, |ui| {
+            self.piano.ui(ui, &self.song, &mut self.tracker.keymap, &mut self.tracker.octave)
+        }).inner;
+        if changed { self.play_piano_keys(); }
+    }
+
+    pub(in crate::ui) fn keyboard_strip(&mut self, ui: &mut egui::Ui) {
+        let input = self.piano.keyboard(ui, &self.song, &self.tracker.keymap, &mut self.tracker.octave, true);
+        if input.chord_changed {
+            self.play_piano_keys();
+        }
+        if self.tab == Tab::Tracker && let Some(pitch) = input.clicked_pitch {
+            let mut out = tracker::Out::default();
+            if self.tracker.choose_open_pitch(ui, &self.song, pitch, &mut out) {
+                // The piano already sounded this note on press and released it on mouse-up.
+                out.preview_note = None;
+                self.apply(out);
             }
-        });
+        }
+    }
+
+    fn play_piano_keys(&mut self) {
+        let notes = self.piano.notes();
+        let Some(preview) = &self.preview else {
+            if !notes.is_empty() { self.status = "No sound output: previews are off".into(); }
+            return;
+        };
+        if notes.is_empty() {
+            preview.release_piano();
+            return;
+        }
+        match piano::chord_module(&self.song, notes, self.tracker.sample, self.tracker.ornament) {
+            Ok(module) => {
+                self.play = None;
+                preview.play_piano(module, self.piano.ay_clock());
+            }
+            Err(e) => self.status = format!("Could not play the piano: {e}"),
+        }
     }
 
     fn machines_tab(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -614,17 +814,7 @@ impl MusicStudio {
         let song = self.song.clone();
         let out = egui::ScrollArea::vertical().id_salt("music-machines").show(ui, |ui| self.machines.ui(ui, &song)).inner;
         if out.play {
-            match self.machines.mix(&song) {
-                Ok((audio, _)) => match &self.preview {
-                    Some(p) => {
-                        p.play_audio(audio);
-                        self.play = None;
-                        self.status = format!("Playing {} (the emulator's audio)", self.machines.heard().name());
-                    }
-                    None => self.status = "No sound output: previews are off".into(),
-                },
-                Err(e) => self.status = e,
-            }
+            self.play_machine();
         }
         if out.wav {
             match self.machines.mix(&song) {
@@ -648,23 +838,96 @@ impl MusicStudio {
         }
     }
 
+    fn play_machine(&mut self) {
+        let target = self.machines.heard();
+        let capture = self.machines.run(&self.song, target);
+        match (capture.as_ref(), &self.preview) {
+            (Ok(run), Some(preview)) => {
+                let tag = self.next_tag;
+                self.next_tag += 1;
+                preview.play_recording(self.machines.mix_run(run), tag);
+                self.play = None;
+                self.scope_source = Some((tag, ScopeSource::Recording { run: capture, mute: self.machines.mute_mask() }));
+                self.status = format!("Playing {} (the emulator's audio)", target.name());
+            }
+            (Err(error), _) => self.status = error.clone(),
+            (Ok(_), None) => self.status = "No sound output: previews are off".into(),
+        }
+    }
+
     fn analysis_tab(&mut self, ui: &mut egui::Ui) {
         self.machines.rate = self.rate;
-        let song = self.song.clone();
-        let t = self.machines.heard();
+        let previous_target = self.machines.heard();
         ui.horizontal_wrapped(|ui| {
             ui.label("Analysing");
             ui.selectable_value(&mut self.machines.use_b, false, format!("A: {}", self.machines.a.name()));
             ui.selectable_value(&mut self.machines.use_b, true, format!("B: {}", self.machines.b.name()));
             ui.label(RichText::new("(the Machines tab picks A and B)").weak());
         });
-        let run = self.machines.run(&song, t);
-        egui::ScrollArea::vertical().id_salt("music-scopes").show(ui, |ui| match run.as_ref() {
-            Ok(r) => self.scopes.ui(ui, r, r.target.ay_hz()),
-            Err(e) => {
-                ui.label(RichText::new(e).color(ui.visuals().warn_fg_color));
+        let target = self.machines.heard();
+        let state = self.preview.as_ref().map(|p| p.state()).unwrap_or_default();
+        let source = self.scope_source.as_ref().filter(|(tag, _)| *tag == state.tag).map(|(_, source)| source);
+        let played_target = match source {
+            Some(ScopeSource::Recording { run, .. }) => run.as_ref().as_ref().ok().map(|r| r.target),
+            Some(ScopeSource::Song { target, .. }) => Some(*target),
+            None if state.tag != 0 && state.tag == self.beeper48_tag => Some(Target::Beeper48k),
+            None => None,
+        };
+        if target != previous_target && state.playing && played_target != Some(target) {
+            self.scopes.follow_playback = false;
+        }
+        let was_following = self.scopes.follow_playback;
+        let mut mute = self.machines.mute_mask();
+        let mut playing_frame = None;
+        let capture = match source {
+            Some(ScopeSource::Recording { run, mute: heard_mute })
+                if run.as_ref().as_ref().is_ok_and(|r| r.target == target) => {
+                mute = *heard_mute;
+                if state.playing && let Ok(r) = run.as_ref() {
+                    playing_frame = sample_frame(&r.frame_samples, state.heard_samples);
+                }
+                Some(run.clone())
+            }
+            Some(ScopeSource::Song { song, target: played }) if *played == target
+                && (target == Target::Beeper48k || self.machines.stereo == zx::StereoMode::Abc) => {
+                // The toolbar plays the whole mix, independently of mute/solo on Machines.
+                mute = Mute::NONE;
+                let run = self.machines.run(song, target);
+                if state.playing && let Ok(r) = run.as_ref() {
+                    playing_frame = if target == Target::Beeper48k {
+                        sample_frame(&r.frame_samples, state.heard_samples)
+                    } else {
+                        let frame = r.init_frames.saturating_add(state.frame as usize);
+                        (frame < r.frame_samples.len()).then_some(frame)
+                    };
+                }
+                Some(run)
+            }
+            _ => None,
+        };
+        egui::ScrollArea::vertical().id_salt("music-scopes").show(ui, |ui| {
+            let live = self.scopes.follow_playback && if state.playing {
+                playing_frame.is_none()
+            } else {
+                self.live_scopes.last_playing.is_some() && previous_target == target
+            };
+            if let Some(preview) = &self.preview {
+                preview.enable_channel_scopes(live && state.playing && state.ay_clock.is_some());
+            }
+            if live {
+                self.live_audition_scopes(ui, &state);
+            } else {
+                self.live_scopes.last_playing = None;
+                let run = capture.unwrap_or_else(|| self.machines.run(&self.song, target));
+                match run.as_ref() {
+                    Ok(r) => self.scopes.ui(ui, &run, r, mute, playing_frame),
+                    Err(e) => { ui.label(RichText::new(e).color(ui.visuals().warn_fg_color)); }
+                }
             }
         });
+        if state.playing && !was_following && self.scopes.follow_playback && let Some(target) = played_target {
+            self.follow_scope_target(target);
+        }
     }
 
     /// Headless scripts and visual tests (`--open-window music:SPEC`):
@@ -683,6 +946,7 @@ impl MusicStudio {
         };
         match spec.split_once(':').unwrap_or((spec, "")) {
             ("tracker", _) => self.tab = Tab::Tracker,
+            ("cues", _) => self.tab = Tab::Cues,
             ("roll", _) => self.tab = Tab::PianoRoll,
             ("piano", _) => self.tab = Tab::Piano,
             ("machines", _) => self.tab = Tab::Machines,
@@ -785,6 +1049,11 @@ impl MusicStudio {
     }
 
     fn export_tab(&mut self, ui: &mut egui::Ui, assembler: &mut Assembler, actions: &mut Vec<Action>) {
+        if self.bank.is_some() {
+            self.export_bank(ui, actions);
+            ui.separator();
+            ui.strong("Selected cue");
+        }
         ui.horizontal_wrapped(|ui| {
             ui.label("Label");
             ui.add(egui::TextEdit::singleline(&mut self.export_label).desired_width(120.0));
@@ -947,6 +1216,59 @@ fn meters(ui: &mut egui::Ui, regs: Option<&[u8; 14]>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn roll_follows_order_positions_and_preserves_the_edit_row_when_possible() {
+        let mut music = MusicStudio::default();
+        music.song.patterns = vec![Pattern::new(64), Pattern::new(8)];
+        music.song.order = vec![0, 0, 1];
+        music.tracker.row = 53;
+        let ctx = egui::Context::default();
+        let render = |music: &mut MusicStudio, at| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 430.0))),
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ui| music.roll_tab(ui, at)).textures_delta.clear();
+        };
+        render(&mut music, Some((1, 46))); // A repeated pattern is still a new order position.
+        assert_eq!((music.tracker.pos, music.tracker.row), (1, 53));
+        render(&mut music, Some((2, 0)));
+        assert_eq!((music.tracker.pos, music.tracker.row), (2, 7));
+        music.roll.follow = false;
+        render(&mut music, Some((1, 0))); // The song loops while the musician stays where they browsed.
+        assert_eq!(music.tracker.pos, 2);
+        music.roll.follow = true;
+        render(&mut music, Some((1, 4)));
+        assert_eq!(music.tracker.pos, 1);
+        render(&mut music, None);
+        assert_eq!(music.tracker.pos, 1);
+    }
+
+    #[test]
+    fn follows_the_configured_analysis_target_and_respects_manual_inspection() {
+        let mut studio = MusicStudio::default();
+        studio.follow_scope_target(Target::Beeper48k);
+        assert!(studio.machines.use_b);
+        studio.follow_scope_target(Target::Pentagon); // Neither configured machine.
+        assert!(studio.machines.use_b);
+        studio.scopes.follow_playback = false;
+        studio.follow_scope_target(Target::Ay128k);
+        assert!(studio.machines.use_b);
+        studio.scopes.follow_playback = true;
+        studio.follow_scope_target(Target::Ay128k);
+        assert!(!studio.machines.use_b);
+    }
+
+    #[test]
+    fn recorded_scopes_follow_sample_boundaries_without_wrapping() {
+        let frames = [0, 959, 960, 959];
+        assert_eq!(sample_frame(&frames, 0), Some(1));
+        assert_eq!(sample_frame(&frames, 958), Some(1));
+        assert_eq!(sample_frame(&frames, 959), Some(2));
+        assert_eq!(sample_frame(&frames, 1919), Some(3));
+        assert_eq!(sample_frame(&frames, 2878), None);
+    }
 
     #[test]
     fn timeline_and_derived_songs() {

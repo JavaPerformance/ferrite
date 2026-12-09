@@ -103,6 +103,12 @@ pub struct ProjectWindow {
     /// A shortcut asked for a build (true: Build & Run), done at the
     /// next frame.
     pending: Option<bool>,
+    close_prompt: Option<ClosePrompt>,
+}
+
+struct ClosePrompt {
+    files: Vec<PathBuf>,
+    error: Option<String>,
 }
 
 impl Default for ProjectWindow {
@@ -133,6 +139,7 @@ impl Default for ProjectWindow {
             test_soon: false,
             debug_dirty: false,
             pending: None,
+            close_prompt: None,
         }
     }
 }
@@ -142,7 +149,101 @@ fn now_text() -> String {
     format!("{:02}:{:02}:{:02} UTC", s / 3600 % 24, s / 60 % 60, s % 60)
 }
 
+impl super::Ui {
+    /// True once the project has closed. A cancelled or failed save leaves
+    /// the project and its editor tabs available.
+    pub fn close_project(&mut self, cfg: &mut Config, answer: Option<super::ConfirmAnswer>) -> bool {
+        use super::ConfirmAnswer::{Cancel, Discard, SaveAll};
+        let Some(dir) = self.project.dir() else { return false };
+        if answer.is_some() && self.project.close_prompt.take().is_none() {
+            return false;
+        }
+        if answer == Some(Cancel) {
+            return false;
+        }
+        let ids = self.assembler.dirty_under(Some(&dir));
+        let mut files = self.assembler.paths_for(&ids);
+        let plan = self.studio.gfx.clash.dirty_path();
+        let conflict = plan.as_ref().is_some_and(|p| files.iter().any(|f| super::assembler::same_file(f, p)));
+        if let Some(p) = &plan && !conflict {
+            files.push(p.clone());
+        }
+        if !files.is_empty() && answer != Some(Discard) {
+            let error = match answer {
+                None => None,
+                Some(SaveAll) if conflict => Some(
+                    "The Editor and Clash Studio both changed the colour plan. Cancel and resolve the two versions before saving.".into()
+                ),
+                Some(SaveAll) => self.assembler.save_ids(&ids).and_then(|_| {
+                    if plan.is_some() { self.studio.gfx.clash.save().map(|_| ()) } else { Ok(()) }
+                }).err(),
+                _ => unreachable!(),
+            };
+            if answer.is_none() || error.is_some() {
+                self.project.close_prompt = Some(ClosePrompt { files, error });
+                return false;
+            }
+        }
+        let title = self.project.controls().map(|(title, _)| title).unwrap_or_default();
+        self.assembler.project_closed(&dir);
+        self.studio.project_closed();
+        #[cfg(feature = "ai")]
+        self.designer.project_closed();
+        self.debug.symbols.remove_source("project");
+        self.debug.source.test_context = None;
+        self.project.detach();
+        cfg.studio.project = None;
+        self.toast(super::Level::Info, format!("Closed {title}"));
+        true
+    }
+}
+
 impl ProjectWindow {
+    pub(super) fn confirming_close(&self) -> bool {
+        self.close_prompt.is_some()
+    }
+
+    pub(super) fn close_dialog(&self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        let Some(prompt) = &self.close_prompt else { return };
+        let Some(project) = &self.project else { return };
+        egui::Modal::new(egui::Id::unique("close-game-project")).show(ctx, |ui| {
+            ui.set_max_width(480.0);
+            ui.heading(format!("Close {}?", project.manifest.title.as_deref().unwrap_or(&project.manifest.name)));
+            ui.label("Save your changes before closing this project?");
+            egui::ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+                for path in &prompt.files {
+                    ui.label(path.strip_prefix(&project.dir).unwrap_or(path).display().to_string());
+                }
+            });
+            if let Some(e) = &prompt.error {
+                ui.colored_label(ui.visuals().error_fg_color, e);
+            }
+            ui.horizontal_wrapped(|ui| {
+                use super::ConfirmAnswer::*;
+                for (label, answer) in [("Save and close", SaveAll), ("Discard and close", Discard), ("Cancel", Cancel)] {
+                    if ui.button(label).clicked() || (answer == Cancel && ui.input(|i| i.key_pressed(egui::Key::Escape))) {
+                        actions.push(Action::ProjectCloseAnswer(answer));
+                    }
+                }
+            });
+        });
+    }
+
+    fn detach(&mut self) {
+        self.tests.reset();
+        self.release.project_closed();
+        *self = Self {
+            open: self.open,
+            output_open: self.output_open,
+            live: self.live,
+            restart: self.restart,
+            wav: self.wav,
+            release: std::mem::take(&mut self.release),
+            debug_dirty: true,
+            ..Self::default()
+        };
+    }
+
     /// Open the project at `path` (manifest or its directory).
     pub fn set_project(&mut self, path: &Path, cfg: &mut Config) -> Result<(), String> {
         // A Kit game of this repository without its generated gen/ (the
@@ -161,6 +262,7 @@ impl ProjectWindow {
                     format!("Opened {}", p.manifest_path().display())
                 };
                 self.project = Some(p);
+                self.close_prompt = None;
                 self.error = None;
                 self.built = None;
                 self.debug_dirty = true;
@@ -184,6 +286,12 @@ impl ProjectWindow {
         self.built.as_ref().map(|b| &b.project.build.debug)
     }
 
+    /// What the crash watch needs of the last build, with its debug info
+    /// `d` (the same `Arc` the emulation thread is given).
+    pub fn build_facts(&self, d: Option<std::sync::Arc<zxc_debug::DebugInfo>>) -> Option<std::sync::Arc<crate::crash::BuildFacts>> {
+        Some(std::sync::Arc::new(crate::crash::BuildFacts::of(self.built.as_ref()?, d?)))
+    }
+
     /// `file:line` of an address in the last build.
     pub fn source_of(&self, addr: u16) -> Option<String> {
         self.debug_info()?.describe(zxc_debug::Addr::flat(addr))
@@ -201,17 +309,12 @@ impl ProjectWindow {
         self.live && self.baseline.is_some() && self.watched.iter().any(|(f, _)| f == rel)
     }
 
-    fn reload_manifest(&mut self) {
-        if let Some(p) = &self.project {
-            let path = p.manifest_path();
-            match Project::open(&path) {
-                Ok(p) => {
-                    self.project = Some(p);
-                    self.error = None;
-                }
-                Err(e) => self.error = Some(e),
-            }
+    fn reload_manifest(&mut self) -> Result<(), zx_pack::ProjectFailure> {
+        if let Some(p) = self.project.as_mut() {
+            p.manifest = zx_pack::read_manifest(&|name| p.read(name))?;
+            self.error = None;
         }
+        Ok(())
     }
 
     /// Open the window and build (visual tests).
@@ -242,7 +345,11 @@ impl ProjectWindow {
     /// Build; true on success.
     fn build(&mut self, symbols: &mut Symbols) -> bool {
         self.show_output = true;
-        self.reload_manifest();
+        if let Err(failure) = self.reload_manifest() {
+            self.status = failure.message.clone();
+            self.failure = Some(failure);
+            return false;
+        }
         let Some(p) = &self.project else { return false };
         match p.build() {
             Ok(b) => {
@@ -347,8 +454,13 @@ impl ProjectWindow {
             return;
         }
         self.watched = now;
-        if files.iter().any(|f| f == project::MANIFEST) {
-            self.reload_manifest();
+        if files.iter().any(|f| f == project::MANIFEST)
+            && let Err(failure) = self.reload_manifest()
+        {
+            self.status = format!("Live reload: {}", failure.message);
+            self.reloaded = Some((format!("Live reload failed: {} (Build output)", failure.message), true));
+            self.failure = Some(failure);
+            return;
         }
         let Some(p) = &self.project else { return };
         match p.assemble() {
@@ -398,7 +510,9 @@ impl ProjectWindow {
         self.tests.poll(ctx);
         if std::mem::take(&mut self.debug_dirty) {
             let d = self.debug_info().map(|d| std::sync::Arc::new(d.clone()));
+            let facts = self.build_facts(d.clone());
             actions.push(Action::Source(crate::emu::SourceCmd::SetDebugInfo(d)));
+            actions.push(Action::Source(crate::emu::SourceCmd::SetBuild(facts)));
         }
         if self.test_soon
             && let Some(p) = &self.project
@@ -476,6 +590,11 @@ impl ProjectWindow {
             }
             if ui.button("📂 Open…").on_hover_text("A ferrite-game.toml, or its folder").clicked() {
                 actions.push(Action::ProjectOpen);
+            }
+            if self.project.is_some()
+                && ui.button("Close project").on_hover_text("Close the current game project and return to Recent projects").clicked()
+            {
+                actions.push(Action::ProjectClose);
             }
         });
         if let Some(e) = &self.error {
@@ -578,7 +697,7 @@ impl ProjectWindow {
     }
 
     /// The Build output tab: the last build's errors and report.
-    pub fn output_ui(&mut self, ui: &mut egui::Ui, symbols: &mut Symbols) -> Vec<Action> {
+    pub fn output_ui(&mut self, ui: &mut egui::Ui) -> Vec<Action> {
         let mut actions = Vec::new();
         let Some(p) = &self.project else {
             // Empty state (F30): say what goes here, and offer the way there.
@@ -595,36 +714,53 @@ impl ProjectWindow {
             return actions;
         };
         let dir = p.dir.clone();
-        if self.status.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Not built yet.").weak());
-                if ui.button("🔨 Build").clicked() {
-                    self.build(symbols);
+        let source = p.path_of(&p.manifest.source);
+        let first = self.failure.as_ref().and_then(|f| f.errors.first()).map(|e| (dir.join(&e.file), e.line));
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("🔨 Build").on_hover_text(super::keys::with_key("Build the project", super::keys::Command::Build)).clicked() {
+                self.request_build(false);
+            }
+            if ui.button("▶ Build & Run").on_hover_text(super::keys::with_key("Run the project on the Spectrum", super::keys::Command::BuildRun)).clicked() {
+                self.request_build(true);
+            }
+            if let Some((path, line)) = first {
+                if ui.button("Open first error").clicked() {
+                    actions.push(Action::AsmOpenAt { path, line });
                 }
-            });
-        } else {
-            ui.label(RichText::new(&self.status).weak());
-        }
-        let actions = &mut actions;
+            } else if ui.button("Edit source").clicked() {
+                actions.push(Action::AsmOpenAt { path: source, line: 1 });
+            }
+        });
         if let Some(f) = &self.failure {
-            ui.label(RichText::new(&f.message).color(ui.visuals().warn_fg_color));
+            ui.label(RichText::new(&self.status).color(ui.visuals().warn_fg_color));
             egui::ScrollArea::vertical().id_salt("proj-errors").max_height(160.0).show(ui, |ui| {
                 for e in &f.errors {
                     let text = format!("{}:{}:{}: {}", e.file, e.line, e.column, e.message);
-                    if ui.link(RichText::new(text).monospace()).on_hover_text("Open in the Assembler tab").clicked()
-                    {
+                    if ui.link(RichText::new(text).monospace()).on_hover_text("Open this line in the Editor").clicked() {
                         actions.push(Action::AsmOpenAt { path: dir.join(&e.file), line: e.line });
                     }
                 }
             });
+        } else if self.built.is_some() {
+            ui.label(&self.status);
+        } else {
+            ui.label("Ready to build.");
         }
         if let Some(b) = &self.built {
             ui.separator();
-            egui::ScrollArea::horizontal().id_salt("proj-report-h").show(ui, |ui| {
-                report(ui, &b.project.output.report, &mut self.show_basic);
-            });
+            if self.failure.is_some() {
+                ui.collapsing("Last successful build", |ui| {
+                    egui::ScrollArea::horizontal().id_salt("previous-report").show(ui, |ui| {
+                        report(ui, &b.project.output.report, &mut self.show_basic);
+                    });
+                });
+            } else {
+                egui::ScrollArea::horizontal().id_salt("proj-report-h").show(ui, |ui| {
+                    report(ui, &b.project.output.report, &mut self.show_basic);
+                });
+            }
         }
-        std::mem::take(actions)
+        actions
     }
 
     fn new_form_ui(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -911,6 +1047,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn invalid_manifest_stops_build_and_run_and_preserves_the_previous_report() {
+        let dir = std::env::temp_dir().join(format!("ferrite-broken-manifest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let manifest = project::create(&dir, Template::Minimal).unwrap();
+        let mut cfg = Config::default();
+        let mut project = ProjectWindow::default();
+        project.set_project(&manifest, &mut cfg).unwrap();
+        let mut symbols = Symbols::default();
+        assert!(project.build(&mut symbols));
+        let original = std::fs::read(&manifest).unwrap();
+        std::fs::write(&manifest, "name = [").unwrap();
+        let mut actions = Vec::new();
+        project.build_and_run(&mut cfg, &mut symbols, &mut actions);
+        assert!(actions.is_empty());
+        assert!(project.built.is_some());
+        assert_eq!(project.failure.as_ref().unwrap().errors.first().unwrap().file, project::MANIFEST);
+        std::fs::write(&manifest, original).unwrap();
+        assert!(project.build(&mut symbols));
+        assert!(project.failure.is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     /// Build & Run a new project in the machine, then edit the source:
     /// live reload writes just the changed byte and the running program
     /// shows it, with its state (the bar position) kept.
@@ -954,3 +1113,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+#[path = "project/close_tests.rs"]
+mod close_tests;

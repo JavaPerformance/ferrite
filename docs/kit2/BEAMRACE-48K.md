@@ -1,4 +1,22 @@
-# The 48K beam race: Kit 1 sprites tear (measured 2026-12-07)
+# Sprites on the 48K Spectrum
+
+## Shipping Kit demo workload, 9 December 2026
+
+The assembler, C and BASIC demos draw two bouncing balls and a player-controlled ship on the single-screen 48K. The first sprite line is 40, so the renderer has time to update the screen above the moving playfield. The 128K draws its five balls and ship on a hidden screen.
+
+The shipping regression builds each ordinary demo and runs it on the emulated 48K with idle input and with a repeating steering sequence. Across the six 1,500-frame runs, every display frame received an update. The display fetch trace found zero split sprite groups and zero torn bytes. That supports **50 updates per second for these three Kit demos on the emulated 48K with this workload**. It leaves other games, sprite positions, additional per-frame work and physical hardware to be measured separately.
+
+| Language | Latest arrival at frame sync, idle | Latest arrival, steered |
+|---|---:|---:|
+| Assembler | 30,061 T | 33,965 T |
+| C | 30,199 T | 33,989 T |
+| BASIC | 30,767 T | 33,977 T |
+
+Each frame has 69,888 T-states. These times measure arrival at frame synchronisation. The display-fetch trace separately establishes whether the completed frame tore.
+
+Reproduce with `cargo test --locked --release -p ferrite-games --test beam48 shipping_demo_sprite_budget -- --nocapture`. The test checks the active sprite counts on both machines. The full test file also exercises the original six-sprite load to check that the tear detector can still see a failure.
+
+## Historical six-sprite experiments
 
 Status (2026-12-08): **no split sprites with an opt-in switch, but not
 within the frame.** Four attempts: the timed race (below), compose-then-copy
@@ -30,7 +48,7 @@ counts, not only a whole ball gone.
 
 Run it with:
 `cargo test --release -p ferrite-games --test beam48 -- --nocapture`.
-Add `--ignored` for the regression test.
+The ignored tests below refer to archived experiments.
 
 ## The Kit demos on the 48K (1,500 frames each, after 50)
 

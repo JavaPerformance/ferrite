@@ -1295,7 +1295,10 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "tempfile",
  "toml",
+ "ureq",
+ "url",
  "windows-sys 0.61.2",
  "winit",
  "z80-asm",
@@ -5687,6 +5690,7 @@ dependencies = [
 name = "zx-music"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "z80-asm",
  "zx",
  "zx-pack",

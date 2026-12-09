@@ -95,6 +95,14 @@ export const app = {
   },
 
   setModel(id) {
+    // On a release page, once the game has been played, a change of machine
+    // loads the game again on the new one (a bare reset would leave the
+    // player at the new machine's BASIC or menu, without the game).
+    if (this.release && this.releasePlayed && id !== this.emu.model()) {
+      this.settings.set('model', id);
+      this.playRelease(id).then((ok) => { if (ok) toast(`${this.model().name}: ${this.release.title} loaded again`); });
+      return;
+    }
     if (!this.emu.set_model(id)) return;
     this.settings.set('model', id);
     this.afterMachineChange();
@@ -199,8 +207,9 @@ export const app = {
    * folder (same origin), on its model, opened like a file the user
    * opened. Called from the "Play" button: the click also starts the sound.
    */
-  async playRelease() {
+  async playRelease(model) {
     const rel = this.release;
+    const want = model || rel.model;
     $('release-play').hidden = true;
     let data;
     try {
@@ -215,10 +224,11 @@ export const app = {
       }
       return false;
     }
-    if (this.emu.model() !== rel.model && this.emu.set_model(rel.model)) this.afterMachineChange();
+    if (this.emu.model() !== want && this.emu.set_model(want)) this.afterMachineChange();
     else this.emu.reset(true);
     if (this.runner.paused) this.setPaused(false);
     const ok = this.loadData(rel.name, data);
+    if (ok) this.releasePlayed = true;
     $('screen').focus({ preventScroll: true });
     return ok;
   },

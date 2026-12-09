@@ -47,7 +47,8 @@ uint16_t box_slot;      /* the slot of the last post box taken */
 uint8_t drawn;
 static uint8_t calm;   /* updates in time since the ladder moved */
 static uint8_t parted;  /* past the fork's choice */
-static uint8_t dirty;
+static uint8_t dirty;    /* the panel's score, vans, island and tide: screens to draw */
+static uint8_t msg_dirty; /* and the message's (row 3) */
 static const char *msg;
 static uint8_t msg_t;
 static const char blank[] = "                                ";
@@ -64,41 +65,33 @@ static kit_road_obj c_rec[NCARS];
 static kit_road_obj me;
 static uint8_t order[NCARS];
 
-/* Sound. 128K: the AY written once an update (no frame time): the
-   engine on channel A, its note rising with the speed; the effects on
-   the AY's envelope (one decay: no work after its start), a priority
-   each: the skid's hiss (noise on B), a bump, the post box's chime (C),
-   the swamping (noise on B and C). 48K: short beeper blips at the
-   events only, inside the update (a few kT); no engine drone. */
-static uint8_t sfx_t;           /* updates the effect blocks lesser ones */
-static uint8_t sfx_p;
+/* Sound (README.md "Sound"). 128K: tw_isr (cold.asm, on the Kit's ISR
+   hook) writes the AY every frame and glides its notes to the targets
+   sound() sets once an update: the van's engine on A (the envelope's
+   sawtooth, its period the revs of a 5-gear box), the nearest other
+   car's on B (its volume the distance, its note doppler shifted), and
+   on C the effects (tw_fx, by priority) or the tyres' screech (its
+   level from move()). 48K: short beeper blips at the events and a
+   chirp every other update while the tyres screech, inside the update
+   (a few kT); no engine drone. */
 
-/* The effects: a priority, the updates it lasts, then 8 (register,
-   value) pairs for tw_ays: a noise (6) or tone (4, 5) period, the
-   mixer (7), channels B and C's volumes (9, 10: 16 the envelope), the
-   envelope's period (11, 12) and shape (13: 0, one decay). */
-#define SKID 0
-#define BUMP 18
-#define CHIME 36
-#define SWAMP 54
-static const uint8_t sfx[72] = {
-    1, 3, 6, 6, 5, 0, 7, 0x2E, 9, 16, 10, 0, 11, 140, 12, 0, 13, 0,
-    2, 6, 6, 20, 5, 0, 7, 0x0E, 9, 16, 10, 16, 11, 4, 12, 1, 13, 0,
-    3, 12, 4, 110, 5, 0, 7, 0x3A, 9, 0, 10, 16, 11, 188, 12, 2, 13, 0,
-    4, 30, 6, 31, 5, 0, 7, 0x0E, 9, 16, 10, 16, 11, 208, 12, 7, 13, 0,
+/* The effects for tw_fx: a priority, the frames, the volume (4.4) and
+   its fall a frame, C's tone period and its sweep a frame, the noise
+   period, the mixer's C bits ($04 no tone, $20 no noise), 1 = the noise
+   on B too. */
+#define BUMP 0
+#define CHIME 10
+#define SWAMP 20
+static const uint8_t sfx[30] = {
+    2, 12, 240, 20, 0x78, 5, 40, 24, 0x00, 0,       /* a thump, falling */
+    3, 40, 240, 6, 110, 0, 0, 0, 0x20, 0,           /* the chime: 1 kHz */
+    4, 100, 240, 2, 0, 0, 0, 20, 0x04, 1,           /* the splash */
 };
-static const uint8_t alone[6] = {7, 0x3E, 9, 0, 10, 0};     /* the engine alone */
-static const uint8_t quiet[6] = {8, 0, 9, 0, 10, 0};
-static uint8_t eng[6] = {0, 0, 1, 0, 8, 0};                 /* its period, volume */
 
 static void effect(uint8_t i)
 {
-    const uint8_t *e = sfx + i;
-    if (!kit_machine || autoplay || (sfx_t && e[0] < sfx_p))
-        return;
-    sfx_p = e[0];
-    sfx_t = e[1];
-    tw_ays(e + 2, 8);
+    if (kit_machine && !autoplay)
+        tw_fx(sfx + i);
 }
 
 /* the 48K's blip at an event */
@@ -108,29 +101,80 @@ static void beep(uint8_t n, uint8_t c)
         tw_beep(n, c);
 }
 
-static void engine(void)
+/* The engine: the gear for the speed (s = spd >> 6, 0-255), each gear's
+   top; the envelope's period is gk[g] / s, so the revs rise through a
+   gear to 190 Hz (period 36) and fall at the change (to 95, 117, 130,
+   141 Hz); 43 Hz at idle. */
+#define EP_IDLE 160
+#define GRIP 240        /* the bend's demand the tyres hold: (|curve| + 1.5 steering) x speed^2 */
+static const uint8_t gtop[4] = {40, 80, 130, 190};
+static const uint16_t gk[5] = {1458, 2917, 4740, 6927, 9297};
+static uint8_t scr;     /* the screech's level, 0-15 (move) */
+static uint8_t rough;   /* off the road at speed: gravel, not the tyres */
+
+static void sound(void)
 {
+    uint8_t s, g, i, n;
+    int16_t dz, bd, v;
     uint16_t p;
     if (!kit_machine)
         return;
     if (game_over || autoplay) {
-        tw_ays(quiet, 3);
+        tw_live = 0;
         return;
     }
-    p = 2015 - (spd >> 4) - (spd >> 5);     /* 55 Hz to 230 Hz */
-    eng[1] = (uint8_t)p;
-    eng[3] = p >> 8;
-    eng[5] = spd ? 10 : 6;
-    tw_ays(eng, 3);
-    if (sfx_t && !--sfx_t)
-        tw_ays(alone, 3);
+    s = spd > 16319 ? 255 : (uint8_t)(spd >> 6);
+    for (g = 0; g < 4 && s >= gtop[g]; g++)
+        ;
+    p = EP_IDLE;
+    if (s > 9)
+        p = gk[g] / s;
+    if (p > EP_IDLE)
+        p = EP_IDLE;
+    tw_te = p << 8;
+    tw_eng = 16;
+    /* the nearest other car along the road (within 6.5 slots): its
+       engine, its volume the distance, its note shifted by the closing
+       speed v along the line (the speeds' difference, scaled by where
+       it is within 2 slots, so the shift sweeps as it passes):
+       f' = f c / (c - v), so the period is p (c - v) / c, with c = 171
+       in the speed's units (64 is 180 km/h): about 480 km/h, sound at a
+       third of its speed, so the drop is heard */
+    n = NCARS;
+    bd = 1664;
+    for (i = 0; i < NCARS; i++) {
+        dz = c_rel[i] - AHEAD;
+        if (dz < 0)
+            dz = -dz;
+        if (dz < bd) {
+            bd = dz;
+            n = i;
+        }
+    }
+    tw_tv = 0;
+    if (n < NCARS) {
+        dz = c_rel[n] - AHEAD;
+        if (dz > 512)
+            dz = 512;
+        if (dz < -512)
+            dz = -512;
+        v = ((int16_t)(spd >> 8) - c_spd[n]) * (dz >> 4) >> 5;
+        p = n < RIVALS ? 760 + n * 64 : 1500 + n * 48;
+        tw_tb = (p - ((int16_t)(p >> 4) * v * 3 >> 5)) << 4;
+        tw_tv = (uint16_t)(13 - (bd >> 7)) << 8;
+    }
+    /* (the AY's volume is 3 dB a step: the screech's 1-15 as 9-15) */
+    tw_ts = scr ? (uint16_t)(8 + ((scr + 1) >> 1)) << 8 : 0;
+    tw_sk = rough;
+    tw_live = 15;
+    tw_new = 1;
 }
 
 static void say(const char *m)
 {
     msg = m;
     msg_t = MSG_TIME;
-    dirty = 2;
+    msg_dirty = 2;
 }
 
 static void add_points(uint8_t p)
@@ -216,10 +260,8 @@ void start(uint8_t mode)
     for (i = 0; i < NCARS; i++)
         place_car(i, 8 + i * 14);
     say("THE POST IS IN THE VAN: TO HOLM ");
+    dirty = 2;
     games++;
-    sfx_t = 0;
-    if (kit_machine)
-        tw_ays(alone, 1);
 }
 
 /* The panel: the speed every update, the rest when it changed. */
@@ -229,7 +271,7 @@ static void draw_panel(void)
     kit_print_u8((uint8_t)(((spd >> 8) * 45) >> 4), 6, 22, HUD_HI);
     if (msg_t && !--msg_t) {
         msg = blank;
-        dirty = 2;
+        msg_dirty = 2;
     }
     if (dirty) {
         dirty--;
@@ -239,6 +281,10 @@ static void draw_panel(void)
         g = (uint8_t)((kit_road_water - WATER0) >> 3);
         for (c = 0; c < 12; c++)
             kit_print_glyph(c < g ? 128 : 129, 5 + c, 23, c < 8 ? KIT_PAPER_BLUE | KIT_INK_CYAN | KIT_BRIGHT : KIT_PAPER_BLUE | KIT_INK_RED | KIT_BRIGHT);
+    }
+    /* (the message only when it changed: 32 glyphs) */
+    if (msg_dirty) {
+        msg_dirty--;
         if (msg)
             kit_print_str(msg, 0, 3, TOP_SKY, 0, 0);
     }
@@ -335,30 +381,49 @@ static void swamped(void)
     effect(SWAMP);
     beep(60, 120);
     say("SWAMPED! THE TIDE TOOK THE VAN  ");
+    dirty = 2;
     kit_road_water -= 24;
     new_van();
     if (!lives)
         game_over = 1;
 }
 
+/* v * the update's frames (1-3: the front end's FE_CAP) by adding: the
+   same bits as the multiply, a fraction of its time. */
+static uint8_t m_el;
+static uint16_t by_el(uint16_t v)
+{
+    uint16_t r = 0;
+    uint8_t k;
+    for (k = m_el; k; k--)
+        r += v;
+    return r;
+}
+
 /* The moves of one update (el frames): the controls, the van, the
    tide, the other cars. */
 static void move(uint8_t el)
 {
-    uint8_t i, in, w;
+    uint8_t i, in, w, w2;
     int8_t f;
     int16_t wet, d, cf;
     uint16_t dz;
     kit_road_slot *u;
+    m_el = el;
     in = soak ? auto_keys() : kit_in_now;
     /* the speed */
     u = under();
+    scr = 0;
     if (in & (KIT_IN_UP | KIT_IN_FIRE)) {
-        spd += (uint16_t)(60 - (spd >> 9)) * el;
+        spd += by_el(60 - (spd >> 9));
     } else if (in & KIT_IN_DOWN) {
-        spd = spd > 200 * el ? spd - 200 * el : 0;
+        if (spd > 4096)
+            scr = (spd >> 10) - 3;      /* hard braking: the tyres */
+        dz = by_el(200);
+        spd = spd > dz ? spd - dz : 0;
     } else {
-        spd = spd > 12 * el ? spd - 12 * el : 0;
+        dz = by_el(12);
+        spd = spd > dz ? spd - dz : 0;
     }
     if (spd > SPD_MAX)
         spd = SPD_MAX;
@@ -368,9 +433,20 @@ static void move(uint8_t el)
     if (wet > 0)
         w = wet >= w ? 0 : w - (uint8_t)wet;
     d = px < 0 ? -px : px;
-    /* the skid: hard into a bend, or off the road, at speed */
-    if (spd > 12000 && (u->curve > 3 || u->curve < -3 || d > w + 4))
-        effect(SKID);
+    /* the tyres: a hard corner at speed (the bend's demand on the grip:
+       its curve, and the steering, by the speed squared); off the road,
+       gravel */
+    w2 = (uint8_t)(spd >> 8);
+    cf = (int16_t)(((u->curve < 0 ? -u->curve : u->curve) * 2 + (in & (KIT_IN_LEFT | KIT_IN_RIGHT) ? 3 : 0)) * ((w2 * w2) >> 6) >> 1) - GRIP;
+    if (cf > 0 && (cf >> 3) > scr)
+        scr = cf >> 3;
+    rough = d > w + 4 && spd > SPD_MAX / 4;
+    if (rough && scr < (spd >> 11))
+        scr = spd >> 11;
+    if (scr > 15)
+        scr = 15;
+    if (scr > 3 && !(ticks & 1))
+        beep(12, 14);           /* the 48K's screech: a chirp (3 kT) */
     if (d > w + 4) {
         /* off the road: sand, or water if it is wet */
         if (wet > 0) {
@@ -387,12 +463,12 @@ static void move(uint8_t el)
         wet_t = 0;
     }
     /* steering, and the bend's pull outwards */
-    cf = ((int16_t)u->curve * (int16_t)(spd >> 8) * el) >> 7;
+    cf = (int16_t)by_el((uint16_t)((int16_t)u->curve * (int16_t)(spd >> 8))) >> 7;
     px -= cf;
     if (in & KIT_IN_LEFT)
-        px -= (1 + (spd >> 13)) * el;
+        px -= by_el(1 + (spd >> 13));
     if (in & KIT_IN_RIGHT)
-        px += (1 + (spd >> 13)) * el;
+        px += by_el(1 + (spd >> 13));
     if (px > 110)
         px = 110;
     if (px < -110)
@@ -414,7 +490,7 @@ static void move(uint8_t el)
     }
     kit_road_cam.x = (int8_t)px;
     /* on */
-    dz = (spd >> 8) * el;
+    dz = by_el(spd >> 8);
     kit_road_move(dz);
     kit_road_skyx += (uint8_t)(u->curve * (int8_t)(spd >> 12)) >> 2;
     dist += dz;
@@ -431,7 +507,7 @@ static void move(uint8_t el)
         }
     }
     /* the tide */
-    tide_acc += tide_rate * el;
+    tide_acc += by_el(tide_rate);
     while (tide_acc >= 256) {
         tide_acc -= 256;
         kit_road_water++;
@@ -440,7 +516,7 @@ static void move(uint8_t el)
     }
     /* the other cars */
     for (i = 0; i < NCARS; i++) {
-        uint16_t f = c_frac[i] + c_spd[i] * el;
+        uint16_t f = c_frac[i] + by_el(c_spd[i]);
         c_slot[i] += f >> 8;
         c_frac[i] = (uint8_t)f;
         d = (int16_t)(c_slot[i] - kit_road_cam.slot);
@@ -515,7 +591,7 @@ void frame(uint8_t el)
         kit_road_far = top;
     if (!game_over)
         move(el);
-    engine();
+    sound();
     kit_fr_begin();
     kit_road_project();
     kit_road_draw();
@@ -551,6 +627,8 @@ void tideway_init(void)
     kit_input_init();
     kit_mx_init();
     kit_db_enable(1);           /* (128K only) */
+    if (kit_machine)
+        tw_snd_init();          /* (before fr_init, which chains it) */
     rate = kit_machine ? RATE : RATE48;
     kit_fr_init(rate);
     if (!kit_machine) {

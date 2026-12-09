@@ -1,0 +1,9 @@
+name = "carbon"
+title = "The Carbon Exchange"
+author = "Ferrite"
+year = 2026
+model = "48k"
+source = "main.asm"
+entry = "start"
+formats = ["tap", "tzx"]
+compress = false

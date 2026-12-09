@@ -242,6 +242,7 @@ mx_mul16x8u:
         jr nc,$+4
         ld h,b
         ld l,c
+.bits7:
         rept 7
         add hl,hl
         rla
@@ -335,45 +336,28 @@ mx_mulfx:
 ; factor, for rotation matrices; wraps only for -32768 * -128).
 ;@ mx_mul16s8(HL=a:i16, E=b:i8) -> HL=product:i16
 ;@   clobbers AF BC
-;@   cost 381..530
-;@   stack 4
+;@   cost 97..418
+;@   stack 2
 ;@   pure
 mx_mul16s8:
-        ld a,h
-        xor e
-        push af
-        bit 7,h
-        jr z,.a
-        xor a
-        sub l
-        ld l,a
-        sbc a,a
-        sub h
-        ld h,a
-.a:     ld b,h
+        ld b,h
         ld c,l
         ld a,e
-        bit 7,a
-        jr z,.b
-        neg
-.b:     call mx_mul16x8u        ; A:HL = |a| * |b|
-        pop bc
+        add a,a                 ; keep the low seven factor bits, ready to shift
+        ld hl,0
+        call nz,mx_mul16x8u.bits7 ; A:HL = unsigned BC * (E & 127)
         bit 7,b
-        jr z,.p
-        ld c,a                  ; negate the 24 bits
-        xor a
-        sub l
-        ld l,a
-        ld a,0
-        sbc a,h
-        ld h,a
-        ld a,0
-        sbc a,c
-.p:     sla l                   ; >> 7: bits 7-22
-        rl h
+        jr z,.shift
+        sub e                   ; negative BC: subtract (E & 127) at bit 16;
+                                ; bit 23 falls outside the result
+.shift: add hl,hl               ; take bits 7..22 (signed floor)
         rla
         ld l,h
         ld h,a
+        bit 7,e
+        ret z
+        or a                    ; negative E: its factor was 128 too large
+        sbc hl,bc
         ret
 
 ; ---------------------------------------------------------------------

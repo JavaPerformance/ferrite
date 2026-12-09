@@ -59,7 +59,21 @@ name = "mx_mul16s8: 1000 * -64 / 128 = -500"
 routine = "mx_mul16s8"
 registers = { HL = 1000, E = 0xC0 }
 expect = { HL = 0xFE0C }
-max_cost = 530
+max_cost = 418
+
+[[test]]
+name = "mx_mul16s8: -32768 * -128 / 128 wraps, keeps DE"
+routine = "mx_mul16s8"
+registers = { HL = 0x8000, DE = 0xA580 }
+expect = { HL = 0x8000, DE = 0xA580 }
+max_cost = 120
+
+[[test]]
+name = "mx_mul16s8: -1 * 127 / 128 rounds down"
+routine = "mx_mul16s8"
+registers = { HL = 0xFFFF, DE = 0x5A7F }
+expect = { HL = 0xFFFF, DE = 0x5A7F }
+max_cost = 418
 
 [[test]]
 name = "mx_div16_8: 50000 / 7 = 7142 r 6"

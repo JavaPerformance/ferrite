@@ -118,12 +118,15 @@ impl Machines {
         let t = self.heard();
         let run = self.run(song, t);
         let run = run.as_ref().as_ref().map_err(|e| e.clone())?;
-        let audio = if t == Target::Beeper48k || (self.mute_mask() == Mute::NONE && self.stereo == run.stereo) {
+        Ok((self.mix_run(run), run.sample_rate))
+    }
+
+    pub(super) fn mix_run(&self, run: &MachineRun) -> Vec<f32> {
+        if run.target == Target::Beeper48k || (self.mute_mask() == Mute::NONE && self.stereo == run.stereo) {
             run.audio.clone()
         } else {
             render_mix(run, self.mute_mask(), self.stereo)
-        };
-        Ok((audio, run.sample_rate))
+        }
     }
 
     /// The view. Returns what the toolbar asked: play the heard version,

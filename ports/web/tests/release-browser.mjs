@@ -113,6 +113,14 @@ try {
     assert.equal(st.model, rel.model);
     report.audio = st;
     await b.shot(path.join(outDir, 'release-page-playing.png'));
+    // Changing the machine from the menu loads the game again on it (the
+    // user found it reset to the new machine without the game).
+    const otherModel = rel.model === '48k' ? '128k' : '48k';
+    await b.eval(`(() => { const w = document.querySelector('iframe').contentWindow; w.__entry = null; w.ferrite.setModel('${otherModel}'); return true; })()`);
+    const again = await b.until(`document.querySelector('iframe').contentWindow.__entry`, 30000);
+    assert.ok(again, `after switching to the ${otherModel}, entry ${rel.entry} not reached:\n${b.console.join('\n')}`);
+    assert.equal(await b.eval(`document.querySelector('iframe').contentWindow.ferrite.emu.model()`), otherModel);
+    report.modelSwitchReloads = otherModel;
     const other = b.requests.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'));
     assert.deepEqual(other, [], 'requests to other origins');
     assert.ok(served.some((u) => u.startsWith('/files/')), 'the tape came from files/');

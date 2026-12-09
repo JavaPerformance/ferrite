@@ -623,25 +623,30 @@ road_project:
         add a,a
         add a,a
         ld (rd_ri),a
+        ld ixl,a                ; (IX steps 8 a boundary; the ring wraps
+        ld ixh,road_ring/256    ; in its page)
+        ld a,(rd_hz)            ; (the loop's constants: immediates)
+        ld (.hz+1),a
+        ld a,(road_far)
+        inc a
+        ld (.far+1),a
         xor a
         ld (rd_j),a
-.bnd:   ld a,(rd_ri)
-        ld l,a
-        ld h,road_ring/256
-        push hl
-        pop ix
-        ld c,(iy+0)             ; BC = the scale
+.bnd:   ld c,(iy+0)             ; BC = the scale
         ld b,(iy+1)
         ld hl,(rd_refh)         ; dy = clamp8(refh - h)
         ld e,(ix+0)
         ld d,(ix+1)
         or a
         sbc hl,de
-        call rd_clamp8
+        ld a,l                  ; (rd_clamp8)
+        rla
+        ld a,h
+        adc a,0
+        ld a,l
+        call nz,rd_clamp8
         call rd_muls
-        ld a,(rd_hz)
-        ld e,a
-        ld d,0
+.hz:    ld de,0                 ; (rd_hz)
         add hl,de               ; y = hz + mul_s(dy, s)
         ld a,(rd_j)
         ld e,a
@@ -676,22 +681,19 @@ road_project:
         set 5,l
         ld (hl),d
         ; the water: wet = water - h; > 0: hw -= min(wet, 255), style |= 2
-        ld a,(road_cam+1)       ; the style: the slot's parity
-        add a,2
-        ld e,a
-        ld a,(rd_j)
-        add a,e
+        ld a,ixl                ; the style: the slot's parity (bit 3 of
+        rrca                    ; the ring's index), the tunnel and no
+        rrca                    ; line flags (bits 0, 1 -> 2, 3)
+        rrca
         and 1
-        ld d,a                  ; D = style
+        ld d,a
         ld a,(ix+4)
-        and ROAD_TUNNEL
-        jr z,.t1
-        set 2,d
-.t1:    ld a,(ix+4)
-        and ROAD_NOLINE
-        jr z,.t2
-        set 3,d
-.t2:    ld a,(ix+7)             ; a fork: the other road's offset,
+        and ROAD_TUNNEL|ROAD_NOLINE
+        rlca
+        rlca
+        or d
+        ld d,a                  ; D = style
+        ld a,(ix+7)             ; a fork: the other road's offset,
         or a                    ; mul_s(fork, s) * 4 (px)
         jr z,.t3
         set 4,d
@@ -708,17 +710,17 @@ road_project:
         set 5,l
         ld (hl),d
         pop de
-.t3:    ld e,(ix+3)             ; E = hw
-        ld hl,(road_water)
-        push de
-        ld e,(ix+0)
-        ld d,(ix+1)
-        or a
-        sbc hl,de               ; wet (wrapping)
-        pop de
+.t3:    ld hl,(road_water)      ; wet (wrapping)
+        ld a,l
+        sub (ix+0)
+        ld l,a
+        ld a,h
+        sbc a,(ix+1)
+        ld h,a
+        ld e,(ix+3)             ; E = hw
+        jp m,.wet
+        or l
         jr z,.wet
-        bit 7,h
-        jr nz,.wet
         set 1,d                 ; under water: narrowed by min(wet, 255)
         ld a,h
         or a
@@ -761,14 +763,16 @@ road_project:
         ; the next boundary
         inc iy
         inc iy
-        ld a,(rd_ri)
+        ld a,ixl
         add a,8
-        ld (rd_ri),a
+        ld ixl,a
         ld hl,rd_j
         inc (hl)
-        ld a,(road_far)
-        cp (hl)
-        jp nc,.bnd
+        ld a,(hl)
+.far:   cp 0                    ; (road_far + 1)
+        jp c,.bnd
+        ld a,ixl                ; (as it was left: the ring's index)
+        ld (rd_ri),a
         ret
 
 ; rd_mul8s8u (internal): HL = E (signed) * A (unsigned).
@@ -912,25 +916,29 @@ road_draw:
         ld h,road_bnd/256
         call rd_steph
         ld (rd_sc),hl
+        ld (.sc1+1),hl          ; (the row loop's steps: immediates)
         ld a,(rd_j)
         add a,$80
         ld l,a
         ld h,road_bnd/256
         call rd_steph
         ld (rd_sh),hl
+        ld (.sh1+1),hl
         ld a,h                  ; the pairs' steps: 2 sc, 2 sh (24 bits)
         rla
         sbc a,a
+        ld (.sh1h+1),a
+        ld (.sh2h+1),a
         add hl,hl
-        ld (rd_sh2),hl
-        ld (rd_sh2+2),a
+        ld (.sh2+1),hl
         ld hl,(rd_sc)
         ld a,h
         rla
         sbc a,a
+        ld (.sc1h+1),a
+        ld (.sc2h+1),a
         add hl,hl
-        ld (rd_sc2),hl
-        ld (rd_sc2+2),a
+        ld (.sc2+1),hl
         ; t0 = yn - r_hi (signed)
         ld a,(rd_j)
         ld l,a
@@ -963,6 +971,30 @@ road_draw:
         ld h,road_style/256
         ld a,(hl)
         ld (rd_sty),a
+        ld c,a                  ; rd_row's pattern offsets: the road
+        and 1                   ; 16 + 8 parity, the verge 8 parity (+48
+        rlca                    ; water, +64 the tunnel's wall); the
+        rlca                    ; line's width mask (0: no line)
+        rlca
+        ld b,a
+        add a,16
+        ld (rd_row.pro+1),a
+        ld a,b
+        bit 1,c
+        jr z,.v1
+        add a,48
+        jr .v2
+.v1:    bit 2,c
+        jr z,.v2
+        add a,64
+.v2:    ld (rd_row.pvo+1),a
+        ld a,c
+        and 8
+        ld a,31
+        jr z,.v3
+        xor a
+.v3:    ld (rd_row.mm+1),a
+        ld a,c
         and 16                  ; a fork: the other road's step, and
         jr z,.nf                ; rd_row patched (when that changed)
         call rd_fstep
@@ -975,76 +1007,62 @@ road_draw:
         cp (hl)
         call nz,rd_patch
         ; the rows, from r_hi up to r_lo
+        ld a,(rd_rlo)
+        ld (.rlo+1),a
+        ld (.rlo2+1),a
         ld a,(rd_rhi)
         ld (rd_r),a
-.row:   ld a,(rd_rlo)           ; a pair of rows (odd r and r - 1, one
-        ld e,a                  ; char row) shares one row's runs
-        ld a,(rd_r)
-        cp e
-        ld a,0
-        jr z,.pq1
-        ld a,(rd_r)
+.row:   ld a,(rd_r)             ; a pair of rows (odd r and r - 1, one
+.rlo:   cp 0                    ; char row) shares one row's runs (r_lo:
+        jr z,.last              ; a single row, the last)
         and 1
-.pq1:   ld (rd_pair),a
+        ld (rd_pair),a
+        jr z,.single
         call rd_row
-        ld a,(rd_pair)
-        or a
-        jr nz,.pq3
-        call .step
-        jr .pq2
-.pq3:   ld hl,rd_r              ; a pair: one double step
+        ld hl,rd_r              ; a pair: one double step
         dec (hl)
         ld hl,(rd_ac)           ; ac += 2 sc (24 bits)
-        ld de,(rd_sc2)
+.sc2:   ld de,0
         add hl,de
         ld (rd_ac),hl
-        ld a,(rd_sc2+2)
-        ld c,a
         ld a,(rd_ac+2)
-        adc a,c
+.sc2h:  adc a,0
         ld (rd_ac+2),a
         ld hl,(rd_ah)           ; ah += 2 sh
-        ld de,(rd_sh2)
+.sh2:   ld de,0
         add hl,de
         ld (rd_ah),hl
-        ld a,(rd_sh2+2)
-        ld c,a
         ld a,(rd_ah+2)
-        adc a,c
+.sh2h:  adc a,0
         ld (rd_ah+2),a
-.pq2:   ld a,(rd_rlo)
-        ld e,a
-        ld hl,rd_r
-        ld a,(hl)
-        dec (hl)
-        cp e
-        jp nz,.row
-        ld a,(rd_rlo)
-        ld (road_top),a
-        jr .next
-.step:  ld de,(rd_sc)           ; ac += sc (24 bits)
-        ld a,d
-        rla
-        sbc a,a
-        ld c,a
-        ld hl,(rd_ac)
+        jr .pq2
+.single: call rd_row
+        ld hl,(rd_ac)           ; ac += sc (24 bits)
+.sc1:   ld de,0
         add hl,de
         ld (rd_ac),hl
         ld a,(rd_ac+2)
-        adc a,c
+.sc1h:  adc a,0
         ld (rd_ac+2),a
-        ld de,(rd_sh)           ; ah += sh
-        ld a,d
-        rla
-        sbc a,a
-        ld c,a
-        ld hl,(rd_ah)
+        ld hl,(rd_ah)           ; ah += sh
+.sh1:   ld de,0
         add hl,de
         ld (rd_ah),hl
         ld a,(rd_ah+2)
-        adc a,c
+.sh1h:  adc a,0
         ld (rd_ah+2),a
-        ret
+.pq2:   ld hl,rd_r
+        ld a,(hl)
+        dec (hl)
+.rlo2:  cp 0
+        jp nz,.row
+.fin:   ld a,(rd_rlo)
+        ld (road_top),a
+        jr .next
+.last:  xor a
+        ld (rd_pair),a
+        call rd_row
+        jr .fin
 .none:  ; no row shows: the top moves up to yf + 1 if that is above it
         ld a,(road_top)
         ld e,a
@@ -1223,43 +1241,19 @@ rd_acch:
 ;@   clobbers AF BC DE HL IX
 ;@   internal
 rd_row:
-        ld a,(rd_r)             ; the line's pattern bytes (pairs: r & 6)
-        and 6
+        ld a,(rd_r)             ; the line's pattern bytes (pairs: r & 6;
+        and 6                   ; the offsets are road_draw's, by style)
         ld e,a                  ; E = the line (row & 7)
-        ld a,(rd_sty)
-        ld c,a                  ; C = style
-        and 1
-        rlca
-        rlca
-        rlca
-        or e
-        ld b,a                  ; B = parity * 8 + line
         ld h,road_pats/256
-        add a,16
+.pro:   add a,0                 ; the road (2 + parity)
         ld l,a
         ld a,(hl)
-        ld (rd_pr),a            ; the road (2 + parity)
-        ld a,e
-        add a,32
+        ld (rd_pr),a
+.pvo:   ld a,0                  ; the verge (0 + parity; water 6 + parity,
+        add a,e                 ; the tunnel's wall 8 + parity)
         ld l,a
         ld a,(hl)
-        ld (rd_pk),a            ; the kerb (4)
-        ld a,l
-        add a,8
-        ld l,a
-        ld a,(hl)
-        ld (rd_pl),a            ; the line (5)
-        ld a,b
-        bit 1,c
-        jr z,.v1
-        add a,48                ; water (6 + parity)
-        jr .v2
-.v1:    bit 2,c
-        jr z,.v2
-        add a,64                ; the tunnel's wall (8 + parity)
-.v2:    ld l,a
-        ld a,(hl)
-        ld (rd_pv),a            ; the verge
+        ld (rd_pv),a
         ; hw = clamp(ah >> 8, 0, 1023) -> BC
         ld hl,(rd_ah+1)
         bit 7,h
@@ -1296,34 +1290,39 @@ rd_row:
 .spa:   ld sp,road_runs+28
         ld a,(rd_pv)            ; the last, to 256
         push af
-        ld bc,$FF20
-        push bc
-        ld hl,(rd_hwv)
-        srl h
-        rr l
-        srl h
-        rr l
-        srl h
-        rr l
-        ld a,l
-        ld (rd_k),a
-        srl l                   ; m = hw >> 5 (0 without the line)
-        srl l
-        ld a,(rd_sty)
-        and 8
-        jr z,.m1
-        ld l,0
-.m1:    ld a,l
-        ld (rd_m),a
-        ld hl,(rd_hwv)          ; p5 = cx + hw
-        add hl,de
+        ld hl,$FF20
+        push hl
+        ld h,d                  ; p2 = cx - hw (kept in rd_p5 for p1)
+        ld l,e
+        or a
+        sbc hl,bc
         ld (rd_p5),hl
-        ld a,(rd_k)             ; p6 = p5 + k
-        add a,l
-        ld l,a
-        jr nc,.k1
-        inc h
-.k1:
+        ld a,b                  ; k = hw >> 3 (hw < 1024: B < 4)
+        rrca
+        rrca
+        rrca
+        ld h,rd_itab/256
+        ld l,c
+        or (hl)
+        ld (rd_k),a
+        ld l,a                  ; p6 = cx + hw + k
+        ld h,0
+        add hl,bc
+        add hl,de
+        rrca                    ; m = hw >> 5 (0 without the line)
+        rrca
+.mm:    and 31
+        ld (rd_m),a
+        ld b,road_pats/256      ; the kerb (4), the line (5)
+        ld a,(rd_r)
+        and 6
+        add a,32
+        ld c,a
+        ld a,(bc)
+        ld (rd_pk),a
+        set 3,c
+        ld a,(bc)
+        ld (rd_pl),a
 .f1:    ld bc,rd_fkr            ; (CALL at a fork: the other road on the right)
         ld a,h                  ; -> BC: the end's byte and RIGHT[its bit]
         or a
@@ -1335,7 +1334,8 @@ rd_row:
 .d1:    ld a,(rd_pk)
         push af
         push bc
-        ld hl,(rd_p5)
+        ld hl,(rd_hwv)          ; p5 = cx + hw
+        add hl,de
         ld a,h                  ; -> BC: the end's byte and RIGHT[its bit]
         or a
         jp nz,.o2             ; (off the row: out of line, below)
@@ -1380,11 +1380,7 @@ rd_row:
 .d4:    ld a,(rd_pr)
         push af
         push bc
-        ex de,hl                ; p2 = cx - hw
-        ld bc,(rd_hwv)
-        or a
-        sbc hl,bc
-        ld (rd_p5),hl
+        ld hl,(rd_p5)           ; p2
         ld a,h                  ; -> BC: the end's byte and RIGHT[its bit]
         or a
         jp nz,.o5             ; (off the row: out of line, below)
@@ -1673,30 +1669,64 @@ rd_fkr:
         ld a,(rd_fov+1)
         rla
         jr c,.x                 ; (on the left: rd_fkl)
-        call rd_fa              ; off the row's right end (a >= 256): no
-        ld a,h                  ; runs (rd_row's SP start leaves room)
-        dec a
+        ld hl,(rd_fov)          ; F = cx + fo
+        ld de,(rd_cxv)
+        add hl,de
+        ld bc,(rd_hwv)
+        ld d,h
+        ld e,l                  ; DE = F
+        or a
+        sbc hl,bc               ; a = F - hw: off the row's right end
+        ld a,h                  ; (a >= 256): no runs (rd_row's SP start
+        dec a                   ; leaves room)
         jp p,.x
-        call rd_fb              ; b = cx + fo + hw, after the edge
-        call rd_max
-        call rd_end
+        ld (rd_px),hl           ; (a, kept)
+        ex de,hl
+        add hl,bc               ; b = F + hw, after the edge: max(b, e)
+        ld de,(rd_e)
+        or a
+        sbc hl,de
+        add hl,de               ; (S from the SBC)
+        jp p,.b1
+        ex de,hl
+.b1:    call .end
         ld a,(rd_pr)
         push af
         push bc
-        call rd_fa              ; a = cx + fo - hw
-        call rd_max
-        call rd_end
+        ld hl,(rd_px)           ; max(a, e)
+        ld de,(rd_e)
+        or a
+        sbc hl,de
+        add hl,de
+        jp p,.a1
+        ex de,hl
+.a1:    call .end
         ld a,(rd_pv)
         push af
         push bc
 .x:     ld de,(rd_cxv)
         ld hl,(rd_e)
         jp (ix)
+; .end (and rd_fkl's): HL = a run's end: BC = RIGHT[its bit], its byte
+; (rd_row's conversion; SP on the runs: one CALL's room below them).
+.end:   ld a,h
+        or a
+        jr nz,.o
+        ld h,rd_mtab/256
+        ld b,(hl)
+        inc h
+        ld c,(hl)
+        ret
+.o:     ld bc,$FF00
+        bit 7,h
+        ret nz
+        ld c,32
+        ret
 
 ; rd_fkl (internal, as rd_fkr): with the other road on the left, its
 ; runs (the verge, the road up to this road's left outer edge) pushed.
 ;@ rd_fkl()
-;@   clobbers AF BC HL IX
+;@   clobbers AF BC DE HL IX
 ;@   internal
 rd_fkl:
         pop ix
@@ -1709,17 +1739,38 @@ rd_fkl:
         or a
         sbc hl,bc
         ld (rd_e),hl
-        call rd_fb              ; off the row's left end: no runs
-        bit 7,h
+        ld hl,(rd_fov)          ; F = cx + fo
+        ld de,(rd_cxv)
+        add hl,de
+        ld bc,(rd_hwv)
+        ld d,h
+        ld e,l                  ; DE = F
+        add hl,bc               ; b = F + hw: off the row's left end: no
+        bit 7,h                 ; runs
         jr nz,.x
-        call rd_min
-        call rd_end
+        ex de,hl                ; a = F - hw (kept)
+        or a
+        sbc hl,bc
+        ld (rd_px),hl
+        ex de,hl                ; min(b, e)
+        ld de,(rd_e)
+        or a
+        sbc hl,de
+        add hl,de               ; (S from the SBC)
+        jp m,.b1
+        ex de,hl
+.b1:    call rd_fkr.end
         ld a,(rd_pr)
         push af
         push bc
-        call rd_fa
-        call rd_min
-        call rd_end
+        ld hl,(rd_px)           ; min(a, e)
+        ld de,(rd_e)
+        or a
+        sbc hl,de
+        add hl,de
+        jp m,.a1
+        ex de,hl
+.a1:    call rd_fkr.end
         ld a,(rd_pv)
         push af
         push bc
@@ -1774,17 +1825,15 @@ rd_write:
 .j:     jp rd_fill
 .back:  ld e,a                  ; the end's byte starts as P
         ld d,b
-        ld a,l
-        and 31
-        jr nz,.run
+        bit 5,c                 ; (the end at byte 32: the row is done)
+        jr z,.run
         ld sp,(rd_sp)
         ret
 .one:   ld a,(.fp+1)
         ld e,a
         ld d,b
-        ld a,l
-        and 31
-        jr nz,.run
+        bit 5,c
+        jr z,.run
         ld sp,(rd_sp)
         ret
 .same:  ld d,b
@@ -1796,7 +1845,6 @@ rd_write:
 ;@   internal
 rd_write2:
         ld de,$FF00
-        ld ix,.back
 .run:   pop bc
         pop af
         ld (.fp+1),a
@@ -1816,28 +1864,27 @@ rd_write2:
         inc l
         dec a
         jr z,.one
-        ld c,a                  ; n - 1 full bytes: 5 (n - 1) back
+        add a,a                 ; n - 1 full bytes: 4 (n - 1) back
         add a,a
-        add a,a
-        add a,c
         neg
         add a,rd_fend2&255
         ld (.j+1),a
+        ld d,h                  ; DE = the row above
+        dec d
+        ld e,l
 .fp:    ld a,0
 .j:     jp rd_fill2
 .back:  ld e,a                  ; the end's byte starts as P
         ld d,b
-        ld a,l
-        and 31
-        jr nz,.run
+        bit 5,c                 ; (the end at byte 32: the row is done)
+        jr z,.run
         ld sp,(rd_sp)
         ret
 .one:   ld a,(.fp+1)
         ld e,a
         ld d,b
-        ld a,l
-        and 31
-        jr nz,.run
+        bit 5,c
+        jr z,.run
         ld sp,(rd_sp)
         ret
 .same:  ld d,b
@@ -1845,95 +1892,22 @@ rd_write2:
 
         align 256
 ; rd_fill2, rd_fill (internal): the fill chains, entered part way (a
-; byte, or a pair of rows' bytes, an entry), back by JP (IX).
-;@ rd_fill2(HL=dst:ptr, A=fill:u8, IX=back:ptr)
-;@   clobbers HL
+; byte, or a pair of rows' bytes, an entry); rd_fill back by JP (IX),
+; rd_fill2 (HL and DE = HL - 256) to rd_write2.back.
+;@ rd_fill2(HL=dst:ptr, DE=dst2:ptr, A=fill:u8)
+;@   clobbers DE HL
 ;@   internal
 rd_fill2:
         rept 32
         ld (hl),a
-        dec h
-        ld (hl),a
-        inc h
+        ld (de),a
         inc l
+        inc e
         endr
-;@ rd_fend2(HL=dst:ptr, A=fill:u8, IX=back:ptr)
+;@ rd_fend2(HL=dst:ptr, DE=dst2:ptr, A=fill:u8)
 ;@   internal
-rd_fend2: jp (ix)
+rd_fend2: jp rd_write2.back
         assert rd_fill2/256 = rd_fend2/256
-
-; (small routines in the room before rd_fill's alignment)
-; rd_fb, rd_fa (internal): HL = the other road's right (left) edge,
-; cx + fo + hw (- hw).
-;@ rd_fb() -> HL=p:i16
-;@   clobbers F BC
-;@   internal
-rd_fb:
-        ld hl,(rd_fov)
-        ld bc,(rd_cxv)
-        add hl,bc
-        ld bc,(rd_hwv)
-        add hl,bc
-        ret
-;@ rd_fa() -> HL=p:i16
-;@   clobbers AF BC
-;@   internal
-rd_fa:
-        ld hl,(rd_fov)
-        ld bc,(rd_cxv)
-        add hl,bc
-        ld bc,(rd_hwv)
-        or a
-        sbc hl,bc
-        ret
-
-; rd_max, rd_min (internal): HL = max (min) of HL and rd_e (signed; the
-; difference within 16 bits).
-;@ rd_max(HL=v:i16) -> HL=m:i16
-;@   clobbers AF BC
-;@   internal
-rd_max:
-        ld bc,(rd_e)
-        or a
-        sbc hl,bc
-        add hl,bc               ; (S from the SBC)
-        ret p
-        ld h,b
-        ld l,c
-        ret
-;@ rd_min(HL=v:i16) -> HL=m:i16
-;@   clobbers AF BC
-;@   internal
-rd_min:
-        ld bc,(rd_e)
-        or a
-        sbc hl,bc
-        add hl,bc
-        ret m
-        ld h,b
-        ld l,c
-        ret
-
-; rd_end (internal): HL = a run's end: BC = RIGHT[its bit], its byte.
-;@ rd_end(HL=p:i16) -> BC=run:u16
-;@   clobbers AF H
-;@   internal
-rd_end:
-        ld a,h
-        or a
-        jr nz,.o
-        ld h,rd_mtab/256
-        ld b,(hl)
-        inc h
-        ld c,(hl)
-        ret
-.o:     ld bc,$FF00
-        bit 7,h
-        ret nz
-        ld c,32
-        ret
-
-
 
         align 128
 ;@ rd_fill(HL=dst:ptr, A=fill:u8, IX=back:ptr)

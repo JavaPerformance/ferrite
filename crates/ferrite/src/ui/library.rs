@@ -17,7 +17,7 @@ use crate::config::{Config, Joystick, LibItem};
 use crate::emu::Level;
 use crate::library::{
     self as lib, CATALOGUE_APPROX_MB, Entry, FileKind, Fix, GameFile, LibError, LibraryService, Need, Purpose, Query, Reply, ScreenKind,
-    SearchPage, Waker,
+    Waker,
 };
 use zx_library::{MachineFilter, Sort};
 
@@ -27,6 +27,8 @@ mod local;
 // The pane's layout: sources, search and chips, the cards, the details.
 #[path = "library_layout.rs"]
 mod layout;
+#[path = "library_results.rs"]
+mod results;
 
 /// A downloaded game and how to set the machine up for it.
 #[derive(Clone, Debug, PartialEq)]
@@ -65,6 +67,7 @@ pub struct LibraryWindow {
     svc: Option<LibraryService>,
     waker: Option<Waker>,
     offline: Option<bool>,
+    seen_catalogue: Option<lib::CatalogueInfo>,
     query: Query,
     years: bool,
     year_from: u16,
@@ -72,7 +75,7 @@ pub struct LibraryWindow {
     seq: u64,
     searching: bool,
     random: bool,
-    page: Option<SearchPage>,
+    page: Option<results::BrowseResults>,
     /// Friendly text and the full error.
     search_error: Option<(String, String)>,
     thumbs: HashMap<String, Option<egui::TextureHandle>>,
@@ -123,6 +126,7 @@ impl Default for LibraryWindow {
             svc: None,
             waker: None,
             offline: None,
+            seen_catalogue: None,
             query: Query::default(),
             years: false,
             year_from: 1982,
@@ -265,13 +269,15 @@ impl LibraryWindow {
         self.searching || !self.loading.is_empty() || !self.pending.is_empty()
     }
 
-    fn search(&mut self, cfg: &Config, page: u32, random: bool) {
+    fn search(&mut self, _cfg: &Config, page: u32, random: bool) {
+        self.local.catalogue_text.clone_from(&self.query.text);
+        self.local.search_at = None;
+        self.page = None;
         self.query.page = page;
         self.query.year_from = self.years.then_some(self.year_from.min(self.year_to));
         self.query.year_to = self.years.then_some(self.year_to.max(self.year_from));
         let q = self.query.clone();
-        let thumbs = cfg.library.thumbnails;
-        self.seq = self.service().search(q, random, thumbs);
+        self.seq = self.service().search(q, random);
         self.searching = true;
         self.random = random;
         self.search_error = None;
@@ -325,19 +331,27 @@ impl LibraryWindow {
         let Some(svc) = &self.svc else { return };
         for reply in svc.poll() {
             match reply {
-                Reply::Search { seq, result } if seq == self.seq => {
+                Reply::Search { seq, query, result } if seq == self.seq => {
                     self.searching = false;
                     match result {
-                        Ok(page) => {
-                            if self.thumbs.len() > 400 {
-                                self.thumbs.clear();
-                            }
-                            self.page = Some(page);
-                        }
+                        Ok(hits) => self.page = Some(results::BrowseResults::new(query, hits)),
                         Err(e) => self.search_error = Some((friendly(&e), e.to_string())),
                     }
                 }
-                Reply::Search { .. } => {}
+                Reply::More { seq, page, result } if seq == self.seq => {
+                    let Some(p) = &mut self.page else { continue };
+                    if p.pending != Some(page) { continue; }
+                    self.searching = false;
+                    match result {
+                        Ok(hits) => p.receive(hits),
+                        Err(e) => {
+                            p.pending = None;
+                            p.failed = Some(page);
+                            self.search_error = Some((friendly(&e), e.to_string()));
+                        }
+                    }
+                }
+                Reply::Search { .. } | Reply::More { .. } => {}
                 Reply::Details { id, result } => {
                     self.loading.remove(&id);
                     match result {
@@ -381,7 +395,8 @@ impl LibraryWindow {
                     self.covers.insert((id, side), tex);
                 }
                 Reply::Matches(m) => self.store_matches(m),
-                Reply::Thumb { id, image } => {
+                Reply::Thumb { epoch, id, picture, image } => {
+                    if picture != cfg.library.thumbnail_picture || self.svc.as_ref().is_none_or(|s| s.thumbnail_epoch() != epoch) { continue; }
                     // Screens crisp (also a cover card's fallback screen),
                     // cover scans smooth.
                     let tex = image.map(|img| {
@@ -466,6 +481,10 @@ impl LibraryWindow {
             self.offline = Some(cfg.library.offline);
             let off = cfg.library.offline;
             self.service().set_offline(off);
+            if !off {
+                self.thumbs.retain(|id, tex| id.starts_with("local:") || tex.is_some());
+            }
+            self.clear_online_artwork_queue();
         }
         self.poll(ctx, cfg, actions);
         self.poll_local(ctx);
@@ -488,6 +507,18 @@ impl LibraryWindow {
             self.service().set_offline(off);
             self.offline = Some(off);
             self.service().open_catalogue();
+        }
+        let catalogue = self.service().catalogue_state().info;
+        if catalogue != self.seen_catalogue {
+            self.seen_catalogue = catalogue;
+            self.seq = self.service().invalidate_search();
+            self.page = None;
+            self.search_error = None;
+            self.searching = false;
+            self.local.search_at = None;
+            if self.autoplay.is_some() && self.autoplay_stage == 1 && self.seen_catalogue.is_some() {
+                self.search(cfg, 0, false);
+            }
         }
         // docs/studio/ux/LIBRARY-UX.md (ui/library_layout.rs).
         self.layout(ui, cfg);
@@ -958,7 +989,7 @@ impl LibraryWindow {
             }
             1 if !self.searching => {
                 let hit =
-                    self.page.as_ref().and_then(|p| p.hits.iter().find(|h| h.is_distributable())).map(|h| h.id.clone());
+                    self.page.as_ref().and_then(results::BrowseResults::first_playable);
                 match hit {
                     Some(id) => {
                         self.select(&id);
@@ -1232,7 +1263,7 @@ impl LibraryWindow {
 
 impl LibraryWindow {
     /// The image cache cap and the card picture, given to the service when
-    /// they change. A new card picture re-runs the shown page.
+    /// they change. A new picture choice only refreshes visible artwork.
     fn apply_image_settings(&mut self, cfg: &Config) {
         let want = (cfg.library.image_cache_mb, cfg.library.thumbnail_picture);
         let Some(svc) = &self.svc else { return };
@@ -1243,33 +1274,12 @@ impl LibraryWindow {
         svc.set_image_cache_mb(want.0);
         svc.set_thumbnail_picture(want.1);
         self.image_settings = Some(want);
-        if changed_picture && self.page.is_some() && !self.random {
-            self.thumbs.clear();
-            let page = self.query.page;
-            self.search(cfg, page, false);
+        if changed_picture {
+            self.thumbs.retain(|id, _| id.starts_with("local:"));
+            self.clear_online_artwork_queue();
         }
     }
 
-    /// The card picture choice: loading screen or cover.
-    fn thumbnail_choice(ui: &mut egui::Ui, cfg: &mut Config) {
-        use crate::config::ThumbPicture;
-        let label = |p: ThumbPicture| match p {
-            ThumbPicture::Screen => "Loading screens",
-            ThumbPicture::Cover => "Covers",
-        };
-        egui::ComboBox::from_id_salt("lib-card-picture")
-            .selected_text(label(cfg.library.thumbnail_picture))
-            .show_ui(ui, |ui| {
-                for p in [ThumbPicture::Screen, ThumbPicture::Cover] {
-                    ui.selectable_value(&mut cfg.library.thumbnail_picture, p, label(p));
-                }
-            })
-            .response
-            .on_hover_text("What the result cards show (a title without a cover shows its loading screen)");
-    }
-
-    /// The cover of the details: the front (click: the back, when there is
-    /// one), `h` points high; ⛶ opens both full size.
     fn cover_view(&mut self, ui: &mut egui::Ui, e: &Arc<Entry>, h: f32) {
         if e.covers.is_empty() {
             return;
@@ -1654,6 +1664,48 @@ mod pane_tests {
     }
 
     #[test]
+    fn wheel_scrolls_the_library_past_twenty_titles_without_selecting_a_game() {
+        let w = 640.0;
+        let mut p = Pane::new("library-wheel", false);
+        let games = p.dir.join("games");
+        std::fs::create_dir_all(&games).unwrap();
+        for i in 0..96 {
+            std::fs::write(games.join(format!("Library game {i:02}.sna")), []).unwrap();
+        }
+        p.cfg.library.folders = vec![games];
+        p.cfg.library.thumbnails = false;
+        let cards = |out: &egui::FullOutput| {
+            texts(out).into_iter().filter_map(|(title, _, rect)| {
+                title.strip_prefix("Library game ")?.parse::<usize>().ok().map(|index| (index, rect))
+            }).collect::<Vec<_>>()
+        };
+        let mut first = Vec::new();
+        for _ in 0..200 {
+            first = cards(&p.frame(w, vec![]));
+            if first.iter().any(|(index, _)| *index == 0) { break; }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let pointer = first.iter().find(|(index, _)| *index == 0).expect("first result").1.center();
+        p.frame(w, vec![egui::Event::PointerMoved(pointer)]);
+        for _ in 0..15 {
+            p.frame(w, vec![egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(0.0, -180.0),
+                source: egui::MouseWheelSource::Wheel,
+                phase: egui::TouchPhase::Move,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+        }
+        let mut visible = Vec::new();
+        for _ in 0..40 {
+            visible = cards(&p.frame(w, vec![]));
+        }
+        assert!(visible.iter().any(|(index, _)| *index > 20), "{visible:?}");
+        assert!(visible.iter().all(|(index, _)| *index != 0));
+        assert!(p.win.selected.is_none());
+    }
+
+    #[test]
     fn keyboard_without_the_pointer() {
         let w = 1200.0;
         let mut p = Pane::new("keys", true);
@@ -1717,7 +1769,7 @@ mod pane_tests {
     #[test]
     fn grid_steps() {
         use egui::Key::*;
-        let s = layout::grid_step;
+        let s = |cur, n, cols, key| layout::grid_step(cur, n, cols, 3, key);
         assert_eq!(s(None, 10, 4, ArrowDown), Some(0));
         assert_eq!(s(Some(0), 10, 4, ArrowRight), Some(1));
         assert_eq!(s(Some(0), 10, 4, ArrowLeft), Some(0));

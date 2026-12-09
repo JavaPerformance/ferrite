@@ -4,6 +4,8 @@ Status: **done** for this round (2026-12-07). The full run, the analysis,
 the cross-checks and the test suites are below. The results are in
 `tmp/compat/`, which is not part of the source.
 
+**Release update, 9 December.** The fast-load default now handles every recording in the remaining 11-file comparison via selective signal loading. See [the 11-recording result](#release-behaviour-for-the-11-recordings-2026-12-09). The desktop Open dialog, project browser and sweep now accept SLT snapshots.
+
 ## Summary
 
 * **14,939 titles** swept: one file per title from 68,791 files in the
@@ -1182,6 +1184,19 @@ signal: Admiral Graf Spee, Alien Blaster, Anagrams (Times), Galaxis,
 Gardener of Doom, Hajoverseny, Master Mind, Pitfall ZX, Thompson Twins
 Adventure, The Warren and Xen. These are the cases for a T-exact model.
 
+### Release behaviour for the 11 recordings, 2026-12-09
+
+The emulator recognises these 11 recordings by uncompressed file size and
+64-bit content fingerprint. On insertion it uses the ROM's real-signal reader
+for that recording and reports the choice. The fast-load preference applies
+again to the next ordinary tape. A filename change preserves the match. A
+different edition is matched independently. This covers the measured files
+without claiming that the instant LD-BYTES implementation is T-exact.
+
+With fast loading enabled, the local compatibility sweep reached its
+60-second play criterion on all 11. All 33 captured screens and the load times matched forced real-signal loading. All 200 files in the historical control sample retained their previous outcome classifications. That criterion records progress under
+scripted input. It does not cover a complete playthrough.
+
 ## Test suites
 
 Every test suite already on this machine was run through Ferrite on
@@ -1244,7 +1259,7 @@ Nothing was downloaded.
 | `tmp/compat/round3/` | round 3: the binaries before and after the auto-play change, its patch (`autoplay-deck-run-on.patch`), the before/after runs (`before-aff*`, `after-aff*`, `before200*`, `after200*`) and their comparison (`autoplay-before-after.txt`), the trap's offsets, the test programs again (`suites-run/`) |
 | `tmp/compat/fixes/` | after the fixes: the final binary (`ferrite-sweep`), the full run's `results.jsonl` and `selection.tsv`, the titles that became or stopped being ok, each one again through the real signal (`*-real-signal.tsv`), the top-20 titles (`top20-items.tsv`: item, first binary, final in 128 BASIC, the same through the real signal, final with the Auto start), items 13-17, and RAM at every LD-BYTES call and return, trap against real signal (`ldbytes-ram-trap-vs-real.txt`) |
 
-## Status / resume
+## Historical round 3 handover (8 December)
 
 - [x] crate, catalog, classifier, bot, sheets, tests
 - [x] selection, pilot, rule fixes, pilot re-run
@@ -1262,7 +1277,7 @@ Nothing was downloaded.
   traced (the tape or the program); auto-play's stop rule fixed and
   measured but not applied (it moves the Pentagon hwtest golden; patch in
   `tmp/compat/round3/`); the trap's offsets measured
-- [ ] next round:
+- [ ] next round as proposed on 8 December (see the newer results at the top):
   - the user's decision on the auto-play patch (and the Pentagon golden);
   - the 27 titles that are ok only through the real signal (a T-exact
     LD-BYTES: an edge walk with contention, see "Round 3"), and items 16

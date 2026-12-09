@@ -84,7 +84,7 @@ with zx-pack's turbo loader at 3x (1:47 in all).
 | $5B00 | the autopilot's path distances (672 bytes; free once loaded) |
 | $5E00 | light map (on the title: the PT3 player's variables and the fireflies' masked frames) |
 | $6200 | sprite owner maps (2 x 768) |
-| $6800-$7F28 | texts, sound effects, the kit-format music, the rarely drawn sprites (wraith, thornspider, puff, dewdrop), title code |
+| $6800-$7FDB | texts, sound effects, the kit-format music, the rarely drawn sprites (wraith, thornspider, puff, dewdrop), title code, `rare.asm` (`hud_full`, `pause`) |
 | $8000-$AFC3 | the kit and the game's hot code |
 | $B000-$BBFF | kit and game variables, sprite slots (= entities), lanterns, tile map, background attributes, change queues |
 | $BC00-$BF01 | stack, IM 2 table (ISR jump at $BFBF) |
@@ -180,7 +180,9 @@ velocity clamping and friction, sub-pixel movement, the tile map lookup and
 wall test, Pip's collision test (a hedge one cell thick between the
 hitbox's corners), BCD scoring and the best score, and the HUD's digit redraw as
 text, attributes and a PNG snapshot (`tests/shots/hud_digits.png`) with a
-`max_cost` because it runs in the frame loop. `cargo test -p ferrite-games
+`max_cost`, and in play no more digits than the frame's glyphs (`g_hudb`)
+allow, the rest later (`unit.rs` checks that cost: it runs in the frame
+loop). `cargo test -p ferrite-games
 --test unit` runs them with the generated `gen/` files served from memory.
 
 ### Frame budget
@@ -196,8 +198,13 @@ ISR and the 128K music player.
 
 | | loop average | loop max | frame busy average | frame busy max | late frames |
 |---|---:|---:|---:|---:|---:|
-| 48K (69 888 T) | 41 294 T | 56 852 T (81.3 %) | 61.9 % | 88.8 % | 0 |
-| 128K (70 908 T) | 44 578 T | 63 024 T (88.9 %) | 65.4 % | 90.0 % | 0 |
+| 48K (69 888 T) | 42 814 T | 57 085 T (81.7 %) | 59.9 % | 87.4 % | 0 |
+| 128K (70 908 T) | 45 070 T | 61 635 T (86.9 %) | 67.3 % | 89.3 % | 0 |
+
+(Polish, 2026-12-08, `gw_frame_budget`; 1.0 on the same run: 48K 42 161 T,
+57 134 T, 59.4 %, 89.1 %; 128K 44 687 T, 61 655 T, 64.0 %, 90.3 %.)
+These runs miss the rare busy coincidence; `gw_budget` (Changes) looks
+for it: the least slack it found is 459 T on the +3.
 
 The game counts late frames itself (`g_dbg_over`: `frame_sync` reached
 after the interrupt during play); every play test asserts it stays 0.
@@ -207,14 +214,21 @@ excused instead, and on the +3 the next one was late too).
 Per-garden figures are in the test output. Two busy coincidences are
 spread out: a lantern's light is not stamped while a flare burns, and
 dawn waits for the last stamping to finish (its jingle starts a frame
-later).
+later). The HUD draws at most three glyphs a frame, one while a light is
+being stamped (polish, 2026-12-08).
 
 ### Racing the beam (48K)
 
 Erasing and drawing a sprite both sweep its lines faster than the beam, so
 a sprite can only show torn if the beam reaches its top line after its
 erase began and before its draw began. Over 1500 frames on three gardens
-(autopilot playing): 1 of 4588 sprite redraws (0.02 %).
+(autopilot playing): 25 of 4574 sprite redraws (0.55 %; all but one in
+garden 5, Pip at the top row; 1.0: 0 of 4455). The sprites are drawn
+before the HUD, so the polish did not move them: the autopilot took
+another way (its path-finder runs in the time `frame_sync` waits, which
+the HUD's new pacing changed). Over every garden (`gw_beam_race`, 4 seeds
+x 8 gardens x 1 500 frames) it is far more, 3.10 % (1.0: 3.48 %); see
+Known gaps.
 
 ### Screenshots
 
@@ -228,19 +242,88 @@ In `/tmp/claude-0/-root-thingy/85e16ab9-85cc-4a68-a00d-4fb242db2caf/scratchpad/s
 * The autopilot plays without cheats until the creatures get it (gardens
   1-5); in the Labyrinth's maze (garden 6) the moths keep it running
   between lanterns (lit in about 60 s when invulnerable, 84 s at worst).
-* A frame in which a lantern changes, the HUD redraws digits and five
-  sprites move can take about 71 kT of loop, just over the 128K/+3
-  frame: once in four minutes of autopilot play from one 128K boot seed,
-  and once in 2 448 seeded garden runs (the +3, garden 6, seed $DAA5);
-  none in the tests' games. Faster sprite routines would cure it.
+* On the 48K the sprites race the beam (erase all, then draw all, on the
+  shown screen): over every garden (`gw_beam_race`: 4 seeds x 8 gardens x
+  1 500 frames) about 3.1 % of sprite redraws have the beam pass between
+  their erase and their draw, so their top lines miss a frame (1.0:
+  3.5 %; the three gardens of `beam_race_on_the_48k` see far fewer). The
+  cure is the Kit's opt-in `SPR_CELLS` (docs/kit2/BEAMRACE-48K.md), whose
+  late frames are not solved yet.
+* The glow bar is redrawn when the glow crosses a quarter of a cell, each
+  cell with the glow of that moment, so at rest a cell can be up to 3
+  units (pixels) off the glow (1.0's design; `gw_hud_check` allows it).
+* The 128K's and +3's busiest frame (a lantern's light stamped, five
+  creatures near Pip) leaves 459 T to spare (`gw_budget`). If a busier
+  one turns up, the next cure is to show a stamped row's attributes over
+  two frames while the light map stays as it is (it needs about 90 bytes
+  in the code area, which has 60 left).
 * The 48K has no in-game music (beeper effects only); the 48K title plays
   the tune's lead line only.
 * Hi-scores are not saved.
 * The loading screen loads at ROM speed on the turbo tape too (zx-pack
   has no compressed or turbo loading screens).
-* The creatures' sprite art is functional rather than lavish.
+* The creatures' sprite art is functional rather than lavish. (A draft,
+  not applied and not clearly better, is in
+  `tmp/glimmerwood-polish/art-proposal/`; the art is in
+  `crates/ferrite-games/src/art.rs`.)
 
 ## Changes
+
+**Polish, 2026-12-08 evening.** (The user: "with our last 2.X% make
+Glimmerwood perfect"; the game-work pause lifted for games/showcase
+only; 21:01-23:00, target dir `target/agent-u5-app`; backups, shots and
+the art draft in `tmp/glimmerwood-polish/`.) Only drawing changed: the
+game's state is 1.0's frame for frame (Glimmerwood 2's
+`replay_matches_the_original` compares it every step, and it caught a
+first try that spread a lantern's light over more frames).
+
+* *The late frame (known gap 2) is gone.* A frame where a lantern's
+  light was stamped (a row of ten cells, then their attributes on both
+  screens), five creatures moved and the HUD redrew digits, lantern icons
+  or lives took up to 71 447 T of work: over the 128K's and +3's frame.
+  Now `hud.asm` draws at most `HUD_GLYPHS` = 3 glyphs a frame (`g_hudb`;
+  `HUD_GLYPHS_BUSY` = 1 while a lantern's light is being stamped or is
+  about to be), the rest on the next frames that draw that screen; the
+  lantern icons are drawn only when one changes between lit and out, per
+  screen (`g_lamps`; 1.0 redrew all six on every step between strengths,
+  `light.asm`), and the lives one icon at a time (`g_livesh`). `hud_full`
+  and `pause` moved to the new `rare.asm` in the data area (the code area
+  was full: 60 bytes are left there, 36 in the data area).
+  `gw_budget` (288 runs x 12 000 frames per model, every garden, cheats
+  4 and 5, eight seeds):
+
+  | | late frames before | after | most work before | after | least slack before | after |
+  |---|---:|---:|---:|---:|---:|---:|
+  | 48K | 0 | 0 | 63 277 T | 63 193 T | 5 559 T | 5 248 T |
+  | 128K | 5 | 0 | 71 317 T | 66 948 T | -3 956 T | 547 T |
+  | +3 | 6 | 0 | 71 447 T | 67 068 T | -3 807 T | 459 T |
+
+  (*slack*: time left before the next interrupt when the loop came back
+  to `frame_sync`.) The 2 448-run sweep (102 seeds x 8 gardens x 48K,
+  128K, +3, invulnerable autopilot): 0 late frames, 0 unfinished, before
+  and after. S8's crash detector over 450 000 frames (title, attract
+  mode, games to game over and the hi-score entry): no sign.
+* *HUD check.* `gw_hud_check`: every HUD cell (digits, glow bar, lamps,
+  lives) shows its glyph and colour whenever the state stood still for
+  40 frames, 288 runs: 0 wrong (1.0 passes it too); it found and fixed a
+  bug of this work on the way.
+* *Unit tests.* `tests/glimmerwood.toml`: `g_hudb` in the HUD tests, and
+  "hud_digits: in play, at most a frame's glyphs" (2 685 T, limit 2 800,
+  checked by `unit.rs`).
+* *Creatures' art:* a draft (same sizes, frames and masks) is in
+  `tmp/glimmerwood-polish/art-proposal/` with a before/after sheet; not
+  applied (not clearly better, and the art is in
+  `crates/ferrite-games/src/art.rs`).
+* *Helpers* (all `#[ignore]`, `GW_SRC` builds other sources, e.g. 1.0's
+  in `tmp/glimmerwood-polish/src-before/`):
+  `crates/ferrite-games/tests/gw_polish.rs`: `gw_budget`, `gw_sweep`,
+  `gw_shots`, `gw_hud_check`, `gw_beam_race`, `gw_frame_budget`.
+* *Release tapes re-blessed:* `glimmerwood.tap` 28 657 to 28 872 bytes,
+  sha256 `429e5056...` to `d7eb892f39768fa8716ca727d6df62d5df1282f6ab7ced8fc7fa5c940f2a8e03`;
+  `glimmerwood.tzx` 29 043 to 29 258 bytes, `4e89bb0a...` to
+  `91864b49e0eca8e08081217569163f3c3542c1ae3c9fa36cbb79ceb2116c4450`.
+  The old ones are in `tmp/glimmerwood-polish/release-before/`. The copy
+  in `ports/web/dist/games/` is not rebuilt here.
 
 **December 2026: best on the 128K.** The manifest now says
 `models = ["48k", "128k"]` and `best = "128k"`, so the `.tzx`'s hardware

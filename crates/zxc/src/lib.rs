@@ -155,6 +155,9 @@ impl Opt {
             "call-save", "stack-args",
             // Register allocation round 1, with `next` on only:
             "ptr-chain", "fold-load", "lazy-phi",
+            // Register allocation round 2, with `next` on only:
+            "cold-calls", "mem-ctr", "chain-walk", "jump-thread",
+            "signed-half",
             // M12a, every profile: the runtime linked by routine
             // (`rt-strip`), unreferenced C functions left out (`dead-fns`)
             "rt-strip", "dead-fns",
@@ -695,6 +698,18 @@ pub fn build_program(
     let ptr_chain = ra1("ptr-chain");
     let fold_load = ra1("fold-load");
     let lazy_phi = ra1("lazy-phi");
+    // Register allocation round 2 (`--next`; `no-NAME`, or `no-ra2` for
+    // all four, take them out for measurements; `ra2` or a single name puts
+    // them in any release build): rare calls in table loops weighed as
+    // rare by the register search (`cold-calls`), a DJNZ counter left in
+    // its home decremented there (`mem-ctr`), an offset after a word store
+    // reached from the walked HL (`chain-walk`), jumps to jumps threaded
+    // (`jump-thread`)
+    let ra2 = |name: &str| nx(name) && !ex(&format!("no-{name}")) && !ex("no-ra2") || ex(name) || ex("ra2");
+    let cold_calls = ra2("cold-calls");
+    let mem_ctr = ra2("mem-ctr");
+    let chain_walk = ra2("chain-walk");
+    let jump_thread = ra2("jump-thread");
     // Symbols hand-written assembler (and inline ASM) names: functions it
     // may call are never removed by inlining.
     let mut keep: Vec<String> = Vec::new();
@@ -786,7 +801,7 @@ pub fn build_program(
         next_use: o.opt.on("next-use"),
         dead_regs: o.opt.on("dead-regs"),
         inline_asm: if o.profile == Profile::Release && o.opt.on("asm-inline") { inline_asm::collect(asm) } else { Vec::new() },
-        next: zxc_z80::Next { mul8: nx("mul8"), shift24: nx("shift24"), field_off: nx("field-off"), consts: nx("known-consts"), phi8: nx("phi8"), flags: nx("flags"), hl_reuse: nx("hl-reuse"), search_args: nx("search-args"), loop_ra: ex("loop-ra") || ex("loop-freq"), loop_ra_iy: (nx("loop-iy") && !ex("no-loop-iy") || ex("loop-ra") || ex("loop-iy")) && (o.runtime == zxc_rt::Runtime::Kit || ex("loop-ra-rom")), djnz, call_save, stack_args, fold_load, lazy_phi },
+        next: zxc_z80::Next { signed_half: nx("signed-half") && !o.size, mul8: nx("mul8"), shift24: nx("shift24"), field_off: nx("field-off"), consts: nx("known-consts"), phi8: nx("phi8"), flags: nx("flags"), hl_reuse: nx("hl-reuse"), search_args: nx("search-args"), loop_ra: ex("loop-ra") || ex("loop-freq"), loop_ra_iy: (nx("loop-iy") && !ex("no-loop-iy") || ex("loop-ra") || ex("loop-iy")) && (o.runtime == zxc_rt::Runtime::Kit || ex("loop-ra-rom")), djnz, call_save, stack_args, fold_load, lazy_phi, cold_calls, mem_ctr, chain_walk, jump_thread },
         far_entry: banking::far_entry(&m, o.banks.fixed.as_ref()),
         contended: if contention { contended_functions(&m, o) } else { Vec::new() },
     };

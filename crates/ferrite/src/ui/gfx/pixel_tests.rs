@@ -239,8 +239,8 @@ fn scripted_pixel_editing() {
     assert_eq!(s.undo.undo_label(), Some("Cut loading into tiles"));
     // Its export: the studio's export dialog opens on it.
     assert!(!*h.ui.studio.export_open());
-    // (The bottom dock full height: a cut screen makes a long tile set.)
-    let failures = h.run("wait 2\nclick \"⏫\"\nwait 3\nclick \"📝 Export…\"\nwait 3\n", 50);
+    // The Graphics workspace already gives the editor the full window height.
+    let failures = h.run("wait 2\nclick \"📝 Export…\"\nwait 3\n", 50);
     assert!(failures.is_empty(), "{failures:?}");
     assert!(*h.ui.studio.export_open());
     assert!(h.ui.studio.export_title().contains("tile set"), "{}", h.ui.studio.export_title());

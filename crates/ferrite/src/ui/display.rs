@@ -145,7 +145,9 @@ fn needs_filter(ui: &mut Ui, v: &mut VideoCfg, why: &str, fix: Filter) {
 
 /// "Picture settings": the connection, the screen and motion, grouped.
 pub fn settings_menu(ui: &mut Ui, v: &mut VideoCfg) {
-    ui.menu_button("Picture settings", |ui| {
+    // A settings panel: a click inside must not close it (see
+    // `settings_menu_button`).
+    let _ = super::settings_menu_button(ui, "Picture settings", |ui| {
         ui.set_min_width(300.0);
         let pal = v.filter == Filter::Pal;
         let tube = matches!(v.filter, Filter::Crt | Filter::Pal);

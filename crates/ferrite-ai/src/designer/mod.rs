@@ -34,6 +34,7 @@ pub mod pricing;
 pub mod prompt;
 mod sse;
 
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -295,9 +296,21 @@ pub struct CancelHandle {
     /// A send is running (only then is the machine flag raised, so a
     /// late cancel cannot stop the app's own later tool calls).
     running: Arc<AtomicBool>,
+    closed: Arc<AtomicBool>,
 }
 
 impl CancelHandle {
+    fn new(machine: Arc<AtomicBool>) -> Self {
+        let (tx, _) = watch::channel(false);
+        Self { tx: Arc::new(tx), machine, running: Arc::default(), closed: Arc::default() }
+    }
+
+    /// Permanently stop this session, including a send queued before it closed.
+    pub fn close(&self) {
+        self.closed.store(true, Ordering::SeqCst);
+        self.cancel();
+    }
+
     pub fn cancel(&self) {
         self.tx.send_replace(true);
         if self.running.load(Ordering::SeqCst) {
@@ -313,6 +326,9 @@ impl CancelHandle {
         self.tx.send_replace(false);
         self.machine.store(false, Ordering::Relaxed);
         self.running.store(true, Ordering::SeqCst);
+        if self.closed.load(Ordering::SeqCst) {
+            self.cancel();
+        }
     }
 
     fn end(&self) {
@@ -346,6 +362,63 @@ struct Saved {
     system_role: bool,
     messages: Vec<Value>,
     totals: Totals,
+}
+
+/// Keep the tool call and its text in history, but make a Studio window
+/// visible to the provider only for the message it was attached to.
+fn forget_studio_images(messages: &mut [Value]) {
+    let mut studio_calls = HashSet::new();
+    for message in messages {
+        let Some(blocks) = message.get_mut("content").and_then(Value::as_array_mut) else { continue };
+        for block in blocks {
+            if block["type"] == "tool_use" && block["name"] == "studio_view" {
+                if let Some(id) = block["id"].as_str() {
+                    studio_calls.insert(id.to_owned());
+                }
+            } else if block["type"] == "tool_result"
+                && block["tool_use_id"].as_str().is_some_and(|id| studio_calls.contains(id))
+                && let Some(parts) = block.get_mut("content").and_then(Value::as_array_mut)
+            {
+                for part in parts.iter_mut().filter(|p| p["type"] == "image") {
+                    *part = json!({"type": "text", "text": "(Studio window attachment expired.)"});
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn close_project_cancellation_survives_send_startup() {
+    let machine = Arc::new(AtomicBool::new(false));
+    let handle = CancelHandle::new(machine.clone());
+    handle.cancel();
+    handle.begin();
+    assert!(!handle.is_cancelled(), "a new turn can follow Stop");
+    handle.end();
+    handle.close();
+    handle.begin();
+    assert!(handle.is_cancelled() && machine.load(Ordering::SeqCst));
+    handle.end();
+    assert!(!machine.load(Ordering::SeqCst));
+}
+
+#[cfg(test)]
+#[test]
+fn studio_window_expires_without_losing_other_tool_images() {
+    let mut messages = vec![
+        json!({"role":"assistant","content":[
+            {"type":"tool_use","id":"ordinary","name":"screenshot"},
+            {"type":"tool_use","id":"attachment","name":"studio_view"}]}),
+        json!({"role":"user","content":[
+            {"type":"tool_result","tool_use_id":"ordinary","content":[{"type":"image","source":{"data":"emulated"}}]},
+            {"type":"tool_result","tool_use_id":"attachment","content":[{"type":"image","source":{"data":"window"}}]}]}),
+    ];
+    forget_studio_images(&mut messages);
+    let content = &messages[1]["content"];
+    assert_eq!(content[0]["content"][0]["source"]["data"], "emulated");
+    assert_eq!(content[1]["content"][0]["type"], "text");
+    assert!(content[1]["content"][0].get("source").is_none());
 }
 
 fn yes() -> bool {
@@ -410,7 +483,6 @@ impl DesignerSession {
             .build()
             .map_err(|e| DesignerError::Io(e.to_string()))?;
         let machine_cancel = workspace.lock().unwrap_or_else(|e| e.into_inner()).cancel.clone();
-        let (tx, _) = watch::channel(false);
         let mut s = DesignerSession {
             config,
             registry,
@@ -422,7 +494,7 @@ impl DesignerSession {
             drop_old_thinking: false,
             system_role: true,
             approval: Arc::new(AllowAll),
-            cancel: CancelHandle { tx: Arc::new(tx), machine: machine_cancel, running: Arc::new(AtomicBool::new(false)) },
+            cancel: CancelHandle::new(machine_cancel),
             client,
             rt: None,
             oauth_cache: None,
@@ -513,6 +585,7 @@ impl DesignerSession {
         let text = String::from_utf8(data).map_err(|_| DesignerError::Io(format!("{CONVERSATION_FILE} is not UTF-8")))?;
         let saved: Saved = serde_json::from_str(&text).map_err(|e| DesignerError::Io(format!("{CONVERSATION_FILE}: {e}")))?;
         self.messages = saved.messages;
+        forget_studio_images(&mut self.messages);
         self.totals = saved.totals;
         self.system_role = saved.system_role;
         // Thinking blocks are bound to the system prompt and tools they
@@ -526,13 +599,15 @@ impl DesignerSession {
         if !self.config.persist {
             return;
         }
+        let mut messages = self.messages.clone();
+        forget_studio_images(&mut messages);
         let saved = Saved {
             format: 1,
             model: self.config.model.clone(),
             prefix_hash: self.prefix_hash.clone(),
             drop_old_thinking: self.drop_old_thinking,
             system_role: self.system_role,
-            messages: self.messages.clone(),
+            messages,
             totals: self.totals,
         };
         if let Ok(text) = serde_json::to_vec(&saved) {
@@ -571,8 +646,12 @@ impl DesignerSession {
         blocks: Vec<Value>,
         on_event: impl FnMut(DesignerEvent) + Send,
     ) -> Result<SendOutcome, DesignerError> {
+        // Also handles an async caller that dropped its preceding send.
+        forget_studio_images(&mut self.messages);
         self.cancel.begin();
         let r = self.run_loop(blocks, on_event).await;
+        forget_studio_images(&mut self.messages);
+        self.ws.lock().unwrap_or_else(|e| e.into_inner()).set_studio_view(None);
         self.cancel.end();
         r
     }

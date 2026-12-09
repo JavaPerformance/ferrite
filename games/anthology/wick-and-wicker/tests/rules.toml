@@ -1,0 +1,17 @@
+[[test]]
+name = "First cottage wants a high shutter in dusk one"
+function = "safeShutter"
+args = [0, 1]
+expect = { result = 1 }
+
+[[test]]
+name = "Sixth cottage wants a low shutter"
+function = "safeShutter"
+args = [5, 1]
+expect = { result = 0 }
+
+[[test]]
+name = "Second dusk reverses the first shutter"
+function = "safeShutter"
+args = [0, 2]
+expect = { result = 0 }

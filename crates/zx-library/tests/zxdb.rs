@@ -277,6 +277,30 @@ fn titles(p: &SearchPage) -> Vec<&str> {
 }
 
 #[test]
+fn browse_catalogue_preserves_order_and_keeps_its_snapshot_after_removal() {
+    let (lib, dir) = library("browse");
+    let query = Query { sort: Sort::Title, page_size: 2, ..Query::default() };
+    let browse = lib.browse_catalogue(&query).unwrap();
+    assert!(browse.len() > 2);
+    for index in 0..browse.len() {
+        let page = lib.search(&Query { page: (index / 2) as u32, ..query.clone() }).unwrap();
+        let summary = &page.hits[index % 2];
+        assert_eq!(browse.summary(index).as_ref(), Some(summary));
+        assert_eq!(browse.title(index), Some(summary.title.as_str()));
+        assert_eq!(browse.id(index).as_deref(), Some(summary.id.as_str()));
+        assert_eq!(browse.position(&summary.id), Some(index));
+    }
+    assert!(browse.summary(browse.len()).is_none());
+    lib.remove_catalogue().unwrap();
+    assert!(lib.browse_catalogue(&query).is_none());
+    assert!(browse.summary(browse.len() - 1).is_some());
+    assert_eq!(lib.requests_made(), 0);
+    drop(browse);
+    drop(lib);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn search_by_title_alias_publisher_and_author() {
     let c = mini();
     // Exact title first; the mod ranks below the original.

@@ -1,6 +1,10 @@
 //! The pattern editor: position list, the row grid (envelope period, noise
 //! and three channels of note / sample / envelope / ornament / volume /
-//! effect) and tracker-style keyboard entry.
+//! effect), a mouse pitch picker and tracker-style keyboard entry.
+
+mod pitch_picker;
+#[cfg(test)]
+mod mouse_tests;
 
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Color32, RichText};
@@ -57,7 +61,7 @@ fn field(col: usize) -> Field {
 }
 
 /// The text of a row and where each column is (character start, width).
-fn row_text(i: usize, r: &zx_music::Row) -> (String, [(usize, usize); COLS]) {
+pub(super) fn row_text(i: usize, r: &zx_music::Row) -> (String, [(usize, usize); COLS]) {
     let mut s = format!("{i:3} ");
     let mut cols = [(0, 0); COLS];
     let mut put = |s: &mut String, col: Option<usize>, text: &str| {
@@ -178,7 +182,18 @@ fn base32_key(k: egui::Key) -> Option<u8> {
     c.to_digit(32).map(|d| d as u8)
 }
 
+#[derive(Clone, Copy)]
+struct PitchPicker {
+    id: egui::Id,
+    position: usize,
+    pattern: usize,
+    row: usize,
+    channel: usize,
+    octave: u8,
+}
+
 pub struct Tracker {
+    picker: Option<PitchPicker>,
     pub pos: usize,
     pub row: usize,
     col: usize,
@@ -195,6 +210,7 @@ pub struct Tracker {
 impl Default for Tracker {
     fn default() -> Self {
         Tracker {
+            picker: None,
             pos: 0,
             row: 0,
             col: ROW_COLS,
@@ -265,10 +281,10 @@ impl Tracker {
         ui.label(RichText::new("Effects: 1/2 glissando, 3 portamento, 4/5 sample/ornament offset, 6 on/off, 9/A envelope slide, B speed (C D P P).").small().weak());
     }
 
-    pub fn positions(&mut self, ui: &mut egui::Ui, song: &Song, at: Option<(usize, usize)>, out: &mut Out) {
+    pub fn positions(&mut self, ui: &mut egui::Ui, song: &Song, at: Option<(usize, usize)>, reveal: bool, out: &mut Out) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Positions").strong());
-            egui::ScrollArea::horizontal().id_salt("trk-pos").max_width(ui.available_width() - 330.0).show(ui, |ui| {
+            egui::ScrollArea::horizontal().id_salt("trk-pos").max_width((ui.available_width() - 330.0).max(64.0)).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     for (i, &p) in song.order.iter().enumerate() {
                         let mut text = RichText::new(format!("{p:02}")).monospace();
@@ -276,6 +292,9 @@ impl Tracker {
                             text = text.color(Color32::from_rgb(120, 220, 120));
                         }
                         let r = ui.selectable_label(i == self.pos, text);
+                        if reveal && i == self.pos && !ui.clip_rect().contains_rect(r.rect) {
+                            r.scroll_to_me_animation(None, egui::style::ScrollAnimation::none());
+                        }
                         let r = if i == song.loop_position as usize {
                             r.on_hover_text("Loop point: the song continues here")
                         } else {
@@ -361,7 +380,8 @@ impl Tracker {
             }
             let mut len = self.rows(song);
             ui.label("rows");
-            if ui.add(egui::DragValue::new(&mut len).range(1..=256)).changed() {
+            // Shorter patterns discard rows. Apply a typed length only after entry is complete.
+            if ui.add(egui::DragValue::new(&mut len).range(1..=256).update_while_editing(false)).changed() {
                 out.edit = Some(Box::new(move |s: &mut Song| {
                     if let Some(x) = s.patterns.get_mut(pat) {
                         x.rows.resize(len, zx_music::Row::default());
@@ -381,10 +401,14 @@ impl Tracker {
                     egui::EventFilter { tab: true, horizontal_arrows: true, vertical_arrows: true, escape: false },
                 )
             });
+            let old_cursor = (self.row, self.col);
             self.keys(ui, song, out);
+            if old_cursor != (self.row, self.col) || out.edit.is_some() || out.undo || out.redo || out.play_from {
+                self.close_picker(ui);
+            }
         }
         // Follow the playing row.
-        if self.follow
+        if self.follow && self.picker.is_none()
             && let Some(a) = at
             && Some(a) != self.last_followed
         {
@@ -424,17 +448,20 @@ impl Tracker {
         };
         ui.label(RichText::new(header.trim_end()).monospace().size(13.0).weak());
         let playing_row = at.filter(|a| a.0 == self.pos).map(|a| a.1);
-        let scroll_to = if focused || (self.follow && playing_row.is_some()) {
+        // A visible cell under the pointer is already in the right place.
+        // Keep its picker still; keyboard navigation can use the scroll margin.
+        let scroll_to = if self.picker.is_none() && (focused || (self.follow && playing_row.is_some())) {
             Some(if self.follow && playing_row.is_some() && !focused { playing_row.unwrap_or(0) } else { self.row })
         } else {
             None
         };
         let mut clicked: Option<(usize, usize)> = None;
+        let mut picker_anchor = None;
         let total_w = cw * 80.0;
         let mut area = egui::ScrollArea::vertical()
             .id_salt(("trk-rows", pat))
             .auto_shrink([false, false])
-            .max_height(ui.available_height().clamp(200.0, 520.0) - 20.0);
+            .max_height((ui.available_height() - 20.0).max(40.0));
         if let Some(r) = scroll_to {
             // Keep the row in view (about a third from the top).
             let spacing = ui.spacing().item_spacing.y;
@@ -499,6 +526,45 @@ impl Tracker {
                 }
                 let galley = ui.painter().layout_job(job);
                 ui.painter().galley(rect.left_top() + egui::vec2(2.0, 1.0), galley, base);
+                for (channel, cell) in r.cells.iter().enumerate() {
+                    let col = ROW_COLS + channel * CHAN_COLS;
+                    let (x, w) = cols[col];
+                    let key_rect = egui::Rect::from_min_size(
+                        rect.left_top() + egui::vec2(2.0 + x as f32 * cw, 0.0),
+                        egui::vec2(w as f32 * cw, row_h),
+                    ).expand2(egui::vec2(cw * 0.45, 1.0));
+                    if !ui.is_rect_visible(key_rect) {
+                        continue;
+                    }
+                    let key = ui.interact(key_rect, id.with((self.pos, pat, i, channel)), egui::Sense::click())
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text("Choose a pitch. Right-click to clear.");
+                    key.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true,
+                        format!("Channel {} row {i} note", ['A', 'B', 'C'][channel])));
+                    if key.hovered() {
+                        ui.painter().rect_stroke(key_rect, 2.0, ui.visuals().widgets.hovered.fg_stroke, egui::StrokeKind::Inside);
+                    }
+                    let popup_id = egui::Popup::default_response_id(&key);
+                    if key.clicked() || key.secondary_clicked() {
+                        clicked = Some((i, col));
+                        if key.secondary_clicked() {
+                            self.close_picker(ui);
+                            self.edit_pitch(out, pat, i, channel, cell, Note::Empty);
+                        } else {
+                            let octave = match cell.note {
+                                Note::On(n) => n / 12 + 1,
+                                _ => self.octave,
+                            };
+                            self.picker = Some(PitchPicker {
+                                id: popup_id, position: self.pos, pattern: pat, row: i, channel, octave,
+                            });
+                            egui::Popup::open_id(ui.ctx(), popup_id);
+                        }
+                    }
+                    if self.picker.is_some_and(|picker| picker.id == popup_id) {
+                        picker_anchor = Some(key);
+                    }
+                }
                 if resp.clicked()
                     && let Some(pos) = resp.interact_pointer_pos()
                 {
@@ -528,8 +594,76 @@ impl Tracker {
             self.col = col;
             resp.request_focus();
         }
-        if !focused && clicked.is_none() {
-            ui.label(RichText::new("Click the pattern to type into it.").small().weak());
+        if let Some(anchor) = picker_anchor {
+            self.show_picker(ui, &anchor, song, out);
+        } else {
+            self.close_picker(ui);
+        }
+        ui.label(RichText::new("Click a note or --- to choose a pitch. Right-click to clear.").small().weak());
+    }
+
+    fn close_picker(&mut self, ui: &egui::Ui) {
+        if let Some(picker) = self.picker.take() {
+            egui::Popup::close_id(ui.ctx(), picker.id);
+        }
+    }
+
+    fn picker_cell(&self, song: &Song) -> Option<(PitchPicker, Cell)> {
+        let picker = self.picker?;
+        if picker.position != self.pos || picker.pattern != self.pattern_index(song)
+            || picker.row != self.row || field(self.col) != Field::Note(picker.channel) {
+            return None;
+        }
+        let cell = song.patterns.get(picker.pattern)?.rows.get(picker.row)?.cells[picker.channel];
+        Some((picker, cell))
+    }
+
+    fn show_picker(&mut self, ui: &egui::Ui, anchor: &egui::Response, song: &Song, out: &mut Out) {
+        let Some((mut picker, cell)) = self.picker_cell(song) else {
+            self.close_picker(ui);
+            return;
+        };
+        let selection = egui::Popup::from_response(anchor)
+            .open_memory(None)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| pitch_picker::show(ui, &mut picker.octave, cell.note))
+            .and_then(|popup| popup.inner);
+        if let Some(note) = selection {
+            self.edit_pitch(out, picker.pattern, picker.row, picker.channel, &cell, note);
+            self.close_picker(ui);
+        } else if egui::Popup::is_id_open(ui.ctx(), picker.id) {
+            self.picker = Some(picker);
+        } else {
+            self.picker = None;
+        }
+    }
+
+    pub(super) fn choose_open_pitch(&mut self, ui: &egui::Ui, song: &Song, pitch: u8, out: &mut Out) -> bool {
+        let Some((picker, cell)) = self.picker_cell(song) else { return false };
+        if pitch >= 96 || !egui::Popup::is_id_open(ui.ctx(), picker.id) {
+            return false;
+        }
+        self.edit_pitch(out, picker.pattern, picker.row, picker.channel, &cell, Note::On(pitch));
+        self.close_picker(ui);
+        true
+    }
+
+    fn edit_pitch(&self, out: &mut Out, pattern: usize, row: usize, channel: usize, cell: &Cell, note: Note) {
+        let mut sample = cell.sample;
+        if let Note::On(pitch) = note {
+            // A new note uses the chosen instrument. Retuning an existing note
+            // preserves its instrument command, including an inherited sample.
+            if !matches!(cell.note, Note::On(_)) && sample.is_none() {
+                sample = Some(self.sample);
+            }
+            out.preview_note = Some((pitch, sample.unwrap_or(self.sample), cell.ornament.unwrap_or(self.ornament)));
+        }
+        if cell.note != note {
+            out.edit = Some(Box::new(move |song| {
+                let cell = &mut song.patterns[pattern].rows[row].cells[channel];
+                cell.note = note;
+                cell.sample = sample;
+            }));
         }
     }
 
@@ -747,6 +881,51 @@ fn _cell_is_copy(c: Cell) -> Cell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typing_a_longer_pattern_length_preserves_existing_rows() {
+        use egui::{Event, Key, Modifiers, PointerButton};
+
+        let mut tracker = Tracker::default();
+        let mut song = zx_music::demo_song();
+        let original = song.patterns[0].rows.clone();
+        assert_eq!(original.len(), 64);
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut frame = |song: &mut Song, events| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 120.0))),
+                events,
+                ..Default::default()
+            };
+            let mut out = Out::default();
+            let mut frame = ctx.run_ui(input, |ui| tracker.positions(ui, song, None, false, &mut out));
+            frame.textures_delta.clear();
+            if let Some(edit) = out.edit {
+                edit(song);
+            }
+            frame
+        };
+        let initial = frame(&mut song, vec![]);
+        let bounds = initial.platform_output.accesskit_update.unwrap().nodes.into_iter()
+            .find(|(_, node)| node.role() == egui::Role::SpinButton && node.numeric_value() == Some(64.0))
+            .and_then(|(_, node)| node.bounds()).expect("row count control");
+        let at = egui::pos2(((bounds.x0 + bounds.x1) / 2.0) as f32, ((bounds.y0 + bounds.y1) / 2.0) as f32);
+        for pressed in [true, false] {
+            frame(&mut song, vec![Event::PointerMoved(at), Event::PointerButton {
+                pos: at, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE,
+            }]);
+        }
+        let key = |key, modifiers| Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
+        frame(&mut song, vec![key(Key::A, Modifiers::CTRL)]);
+        for digit in ["1", "9", "2"] {
+            frame(&mut song, vec![Event::Text(digit.into())]);
+            assert_eq!(song.patterns[0].rows, original, "intermediate text changed the pattern");
+        }
+        frame(&mut song, vec![key(Key::Enter, Modifiers::NONE)]);
+        assert_eq!(song.patterns[0].rows.len(), 192);
+        assert_eq!(song.patterns[0].rows[..64], original[..]);
+    }
 
     #[test]
     fn effects_and_layout() {

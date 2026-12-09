@@ -1,0 +1,19 @@
+name = "chordbench"
+title = "Chordsmith's Bench"
+author = "Ferrite"
+year = 2026
+model = "128k"
+models = ["128k"]
+best = "128k"
+source = "main.bas"
+sources = ["../basic-support/machine.asm", "data.asm", "../basic-support/clock.asm"]
+formats = ["tap"]
+compress = true
+
+[compile]
+opt = "speed"
+
+[kit]
+path = "../../kit"
+modules = ["core", "screen", "input"]
+strip = true

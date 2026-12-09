@@ -29,6 +29,7 @@
 pub mod analysis;
 pub mod beeper;
 pub mod beeper_music;
+pub mod compose;
 pub mod export;
 pub mod keymap;
 pub mod midi;

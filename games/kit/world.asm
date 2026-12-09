@@ -1346,10 +1346,12 @@ wd_wsi      equ WD_VARS+$D6     ; (12 bytes)
 ; ---------------------------------------------------------------------
 ; wd_runway: where the aircraft is in a runway's frame: BC = along it
 ; from the threshold (m, + into the runway), DE = across (m, + right).
-; A = 1 if within its length and width, else 0.
+; A = 1 if within its length and width, else 0. The four multiplies
+; take 872..1600 T across all headings and signs; the eight return paths
+; add 728..917 T. The bound assumes mx_init built the sine table.
 ;@ wd_runway(IX=state:ptr<fl_state>, HL=rwy:ptr<wd_rwy>) -> A=inside:u8, BC=along:i16, DE=across:i16
 ;@   clobbers F HL IY
-;@   cost 1800..2200
+;@   cost 1600..2517
 ;@   stack 8
 ; ---------------------------------------------------------------------
 wd_runway:

@@ -8,6 +8,7 @@ mod export;
 mod font;
 mod sprites;
 mod tiles;
+mod workspace;
 
 use std::path::PathBuf;
 
@@ -33,6 +34,8 @@ pub enum OpenTarget {
     Asset,
     /// A picture to cut into animation frames.
     AnimFrames,
+    Aseprite,
+    Tiled,
     /// A picture for the pixel editor's converter (U5.1).
     PixelConvert,
 }
@@ -40,6 +43,8 @@ pub enum OpenTarget {
 impl OpenTarget {
     pub fn title(self) -> &'static str {
         match self {
+            OpenTarget::Aseprite => "Import Aseprite atlas JSON",
+            OpenTarget::Tiled => "Import a Tiled JSON map",
             OpenTarget::Converter => "Open a picture to convert",
             OpenTarget::SpriteImport => "Open a picture to import sprites from",
             OpenTarget::Tiles => "Open a picture to cut into tiles",
@@ -55,6 +60,8 @@ impl OpenTarget {
         match self {
             OpenTarget::FontFile => &["ch8", "chr", "fnt", "bin", "fon"],
             OpenTarget::Asset => &zx_assets::EXTENSIONS,
+            OpenTarget::Aseprite => &["json"],
+            OpenTarget::Tiled => &["tmj", "json"],
             OpenTarget::AnimFrames | OpenTarget::PixelConvert => &["png", "gif", "jpg", "jpeg"],
             _ => &["png", "jpg", "jpeg", "gif", "scr"],
         }
@@ -71,9 +78,17 @@ enum Tab {
     Animation,
 }
 
+impl Tab {
+    fn task(self) -> super::help::tasks::Task {
+        use super::help::tasks::*;
+        match self { Self::Converter => CONVERT, Self::Sprites => SPRITES, Self::Tiles => TILES, Self::Font => FONT, Self::Animation => ANIM }
+    }
+}
+
 pub struct GraphicsStudio {
     pub open: bool,
     tab: Tab,
+    compact_preview: bool,
     /// The graphics editors' common frame (U5.0) and its Animation editor.
     pub gfx: super::gfx::Host,
     converter: converter::Converter,
@@ -89,6 +104,7 @@ impl Default for GraphicsStudio {
         GraphicsStudio {
             open: false,
             tab: Tab::Converter,
+            compact_preview: false,
             gfx: super::gfx::Host::default(),
             converter: converter::Converter::default(),
             sprites: sprites::SpriteEditor::default(),
@@ -112,6 +128,48 @@ pub(crate) enum Request {
 }
 
 impl GraphicsStudio {
+    /// Detach the project after the caller resolves its colour plan. The
+    /// graphics document and its undo history can still be edited and saved.
+    pub fn project_closed(&mut self) {
+        self.gfx.session.detach_project();
+        self.gfx.clash.set_project(None);
+        self.gfx.motion.set_project(None);
+    }
+
+    pub(in crate::ui) fn help_task(&self) -> super::help::tasks::Task {
+        use super::help::tasks::*;
+        if self.tab == Tab::Animation {
+            if self.gfx.clash.open { return CLASH; }
+            if self.gfx.motion.open { return ANIM; }
+            match self.gfx.session.selected_item().map(|item| item.kind()) {
+                Some(zx_assets::Kind::Map) => return ROOMS,
+                Some(zx_assets::Kind::Font) => return FONT,
+                Some(zx_assets::Kind::Tiles) => return TILES,
+                Some(zx_assets::Kind::Image | zx_assets::Kind::Screen) => return CLASH,
+                _ => {}
+            }
+        }
+        self.tab.task()
+    }
+
+    pub(super) fn ai_overview(&self) -> serde_json::Value {
+        let name = match self.tab {
+            Tab::Converter => "Converter", Tab::Sprites => "Sprites", Tab::Tiles => "Tiles", Tab::Font => "Font",
+            Tab::Animation if self.gfx.clash.open => "Clash studio",
+            Tab::Animation if self.gfx.motion.open => "Animation studio",
+            Tab::Animation => "Asset editor",
+        };
+        let mut view = serde_json::json!({"view": name});
+        if self.tab == Tab::Animation {
+            let s = &self.gfx.session;
+            view["asset"] = serde_json::json!(s.path.as_deref().and_then(|p| p.file_name()).and_then(|n| n.to_str()));
+            view["item"] = serde_json::json!(s.selected);
+            view["layer"] = serde_json::json!(s.layer);
+            view["target"] = serde_json::json!(s.target.name());
+        }
+        view
+    }
+
     pub fn set_waker(&mut self, w: super::Waker) {
         self.waker = Some(w);
     }
@@ -151,6 +209,11 @@ impl GraphicsStudio {
         cfg.studio.last_dir = path.parent().map(|p| p.to_path_buf());
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let result = match target {
+            OpenTarget::Aseprite | OpenTarget::Tiled => {
+                self.gfx.import_external(target, &path, &bytes);
+                self.tab = Tab::Animation;
+                Ok(())
+            }
             OpenTarget::Asset => {
                 self.open_asset(&path);
                 Ok(())
@@ -181,7 +244,7 @@ impl GraphicsStudio {
                     self.gfx.convert_picture(&name, img);
                     self.tab = Tab::Animation;
                 }
-                OpenTarget::FontFile | OpenTarget::Asset => {}
+                OpenTarget::FontFile | OpenTarget::Asset | OpenTarget::Aseprite | OpenTarget::Tiled => {}
             }),
         };
         if let Err(e) = result {
@@ -222,7 +285,7 @@ impl GraphicsStudio {
     /// Animation editor's files, grab and live reload).
     pub fn ui_with(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>, env: &super::gfx::Env<'_>) {
         let mut requests = Vec::new();
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             for (t, label) in [
                 (Tab::Converter, "🖼 Image converter"),
                 (Tab::Sprites, "👾 Sprites"),
@@ -230,7 +293,7 @@ impl GraphicsStudio {
                 (Tab::Tiles, "🗺 Tiles"),
                 (Tab::Font, "🔤 Font"),
             ] {
-                ui.selectable_value(&mut self.tab, t, RichText::new(label).strong());
+                ui.selectable_value(&mut self.tab, t, RichText::new(label).strong()).on_hover_text(t.task().tip);
             }
         });
         ui.separator();
@@ -241,6 +304,9 @@ impl GraphicsStudio {
             Tab::Font => self.font.ui(ui, &mut requests),
             Tab::Animation => {
                 self.gfx.ui(ui, env);
+                if let Some(target) = self.gfx.import_request.take() {
+                    requests.push(Request::Open(target));
+                }
                 if self.gfx.take_png_request() {
                     requests.push(Request::Open(OpenTarget::AnimFrames));
                 }
@@ -256,6 +322,7 @@ impl GraphicsStudio {
                 }
             }
         }
+        actions.extend(self.gfx.clash.take_actions());
         self.requests(requests, actions);
     }
 

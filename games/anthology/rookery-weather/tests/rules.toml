@@ -1,0 +1,13 @@
+[[test]]
+name = "The reserved perch accepts the first rook"
+routine = "_touch_down"
+registers = { A = 0 }
+memory = [{ address = "_lane", value = 1 }, { address = "_reserved", value = 1 }, { address = "_home", value = 0 }, { address = "_occupants+1", value = 1 }]
+expect_memory = [{ address = "_home", value = 1 }, { address = "_occupants+1", value = 2 }, { address = "_dist", value = 255 }]
+
+[[test]]
+name = "A fourth missed perch ends the watch"
+routine = "_touch_down"
+registers = { A = 0 }
+memory = [{ address = "_lane", value = 0 }, { address = "_reserved", value = 1 }, { address = "_lost", value = 3 }]
+expect_memory = [{ address = "_lost", value = 4 }, { address = "_state", value = 2 }]

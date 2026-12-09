@@ -6,14 +6,15 @@
 # MOLTENVK_DYLIB at a libMoltenVK.dylib; it is bundled into the app.
 source "$(dirname "$0")/common.sh"
 ARCH="$(uname -m)"
-(cd "$APP" && cargo build --release "$@")
+build_package "" "$@"
 MVK="${MOLTENVK_DYLIB:-${VULKAN_SDK:-}/lib/libMoltenVK.dylib}"
 [ -f "$MVK" ] || { echo "libMoltenVK.dylib not found (set VULKAN_SDK or MOLTENVK_DYLIB)"; exit 1; }
 STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
 APPDIR="$STAGE/Ferrite.app/Contents"
 mkdir -p "$APPDIR/MacOS" "$APPDIR/Resources/vulkan/icd.d" "$APPDIR/Frameworks"
-cp "$CARGO_TARGET_DIR/release/ferrite" "$APPDIR/MacOS/ferrite"
-strip -S "$APPDIR/MacOS/ferrite"
+install_tools "$APPDIR/MacOS" "$CARGO_TARGET_DIR/release" "" strip
+install_resources "$APPDIR/Resources"
 cp "$MVK" "$APPDIR/Frameworks/libMoltenVK.dylib"
 cat > "$APPDIR/Resources/vulkan/icd.d/MoltenVK_icd.json" <<'JSON'
 { "file_format_version": "1.0.0",
@@ -42,8 +43,9 @@ cat > "$APPDIR/Info.plist" <<PLIST
   </dict>
 </dict></plist>
 PLIST
-notices "$APPDIR/Resources/notices"
-codesign --force --deep --sign - "$STAGE/Ferrite.app" || echo "(ad-hoc signing failed; the app may need right-click > Open)"
+notices "$APPDIR/Resources"
+codesign --force --deep --sign - "$STAGE/Ferrite.app"
+codesign --verify --deep --strict "$STAGE/Ferrite.app"
 (cd "$STAGE" && ditto -c -k --keepParent Ferrite.app "$DIST/Ferrite-$VERSION-macos-$ARCH.zip")
 rm -rf "$STAGE"
 echo "wrote $DIST/Ferrite-$VERSION-macos-$ARCH.zip"

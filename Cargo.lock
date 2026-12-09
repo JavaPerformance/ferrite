@@ -2532,6 +2532,7 @@ dependencies = [
 name = "zx-music"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "z80-asm",
  "zx",
  "zx-pack",

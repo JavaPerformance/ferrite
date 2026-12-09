@@ -20,6 +20,9 @@ pub enum Run {
     Key(Command),
     Act(Action),
     Help(Page),
+    TaskHelp,
+    ContextHelp,
+    Tips,
     Mode(UiMode),
     ResetLayout,
     StartScreen,
@@ -85,7 +88,8 @@ pub fn score(query: &str, label: &str) -> Option<i32> {
 /// (case ignored) when there are any, else those with its letters in order.
 pub fn matches<'a>(entries: &'a [Entry], query: &str) -> Vec<&'a Entry> {
     let q = query.trim().to_lowercase();
-    let exact = !q.is_empty() && entries.iter().any(|e| e.label.to_lowercase().contains(&q));
+    if q.is_empty() { return entries.iter().collect(); }
+    let exact = entries.iter().any(|e| e.label.to_lowercase().contains(&q));
     let mut v: Vec<(i32, &Entry)> = entries
         .iter()
         .filter(|e| !exact || e.label.to_lowercase().contains(&q))
@@ -97,7 +101,7 @@ pub fn matches<'a>(entries: &'a [Entry], query: &str) -> Vec<&'a Entry> {
 
 /// Every entry: the menus' items, the tabs and the key registry's
 /// commands (those a key held down runs are left out).
-pub fn entries(models: &[zx::Model], wav: zx_tape::WavOptions) -> Vec<Entry> {
+pub fn entries(models: &[zx::Model], wav: zx_tape::WavOptions, project_open: bool) -> Vec<Entry> {
     let mut v = Vec::new();
     let mut add = |label: &str, hint: String, run: Run| v.push(Entry { label: label.to_string(), hint, run });
     let k = |c: Command| keys::hint(c);
@@ -105,6 +109,9 @@ pub fn entries(models: &[zx::Model], wav: zx_tape::WavOptions) -> Vec<Entry> {
     add("File > Open…", k(Command::Open), Run::Act(Action::Open));
     add("File > New project…", String::new(), Run::NewProject);
     add("File > Open project…", String::new(), Run::Act(Action::ProjectOpen));
+    if project_open {
+        add("File > Close project", String::new(), Run::Act(Action::ProjectClose));
+    }
     add("File > Save snapshot…", k(Command::SaveSnapshot), Run::Act(Action::SaveSnapshot));
     add("File > Quick save", k(Command::QuickSave), Run::Act(Action::QuickSave));
     add("File > Quick load", k(Command::QuickLoad), Run::Act(Action::QuickLoad));
@@ -132,7 +139,7 @@ pub fn entries(models: &[zx::Model], wav: zx_tape::WavOptions) -> Vec<Entry> {
     add("View > Play mode (just the picture)", k(Command::ToggleMode), Run::Mode(UiMode::Play));
     add("View > Studio mode (docks)", k(Command::ToggleMode), Run::Mode(UiMode::Studio));
     add("View > Swap screen and Editor", k(Command::SwapEditor), Run::Key(Command::SwapEditor));
-    add("View > Reset layout", String::new(), Run::ResetLayout);
+    add("View > Reset layout (restore default Studio layout)", String::new(), Run::ResetLayout);
     for p in super::TEXT_SIZES {
         add(&format!("View > Text size {p} %"), String::new(), Run::TextSize(p));
     }
@@ -161,6 +168,9 @@ pub fn entries(models: &[zx::Model], wav: zx_tape::WavOptions) -> Vec<Entry> {
     add("File > Save all (the Editor's tabs)", String::new(), Run::SaveAll);
     add("Project > Release (TAP, TZX, WAV, +3 and TR-DOS disks, checked)", String::new(), Run::Release);
     // Help.
+    add("Help > Search Studio help", String::new(), Run::TaskHelp);
+    add("Help > Help for this view", String::new(), Run::ContextHelp);
+    add("Help > Hints and tips", String::new(), Run::Tips);
     add("Help > Documentation", String::new(), Run::Help(Page::Documentation));
     add("Help > Keyboard shortcuts", String::new(), Run::Tab(TabId::Keys));
     add("Help > This game's controls", k(Command::Controls), Run::Tab(TabId::Controls));
@@ -222,26 +232,20 @@ impl Palette {
         if !self.open {
             return None;
         }
-        let found = matches(entries, &self.query);
-        let shown = found.len().min(14);
-        let (up, down, enter, esc) = ctx.input_mut(|i| {
+        let (up, down, page_up, page_down, enter, esc) = ctx.input_mut(|i| {
             (
                 i.consume_key(Modifiers::NONE, Key::ArrowUp),
                 i.consume_key(Modifiers::NONE, Key::ArrowDown),
+                i.consume_key(Modifiers::NONE, Key::PageUp),
+                i.consume_key(Modifiers::NONE, Key::PageDown),
                 i.consume_key(Modifiers::NONE, Key::Enter),
                 i.consume_key(Modifiers::NONE, Key::Escape),
             )
         });
-        if up {
-            self.selected = self.selected.saturating_sub(1);
-        }
-        if down && shown > 0 {
-            self.selected = (self.selected + 1).min(shown - 1);
-        }
-        self.selected = self.selected.min(shown.saturating_sub(1));
         let mut picked = None;
         let screen = ctx.content_rect();
-        let width = 560.0_f32.min(screen.width() - 40.0);
+        let width = (screen.width() - 32.0).clamp(1.0, 560.0);
+        let height = (screen.height() - 150.0).clamp(36.0, 385.0);
         let r = egui::Area::new(egui::Id::unique("command-palette"))
             .order(egui::Order::Foreground)
             .fixed_pos(egui::pos2(screen.center().x - width / 2.0, screen.top() + 60.0))
@@ -258,36 +262,42 @@ impl Palette {
                     if std::mem::take(&mut self.focus) {
                         r.request_focus();
                     }
+                    let found = matches(entries, &self.query);
+                    let page = (height / (ui.spacing().interact_size.y + ui.spacing().item_spacing.y)).floor().max(1.0) as usize;
                     if r.changed() {
                         self.selected = 0;
+                    } else {
+                        if up || page_up { self.selected = self.selected.saturating_sub(if page_up { page } else { 1 }); }
+                        if down || page_down { self.selected += if page_down { page } else { 1 }; }
+                    }
+                    self.selected = self.selected.min(found.len().saturating_sub(1));
+                    if enter && let Some(e) = found.get(self.selected) {
+                        picked = Some(e.run.clone());
                     }
                     ui.add_space(4.0);
                     if found.is_empty() {
-                        ui.label(RichText::new("Nothing matches.").weak());
+                        ui.weak("No matching commands. Try a shorter name.");
                     }
-                    for (i, e) in found.iter().take(shown).enumerate() {
-                        let row = ui.horizontal(|ui| {
-                            let r = ui.selectable_label(i == self.selected, &e.label);
-                            if !e.hint.is_empty() {
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    ui.label(RichText::new(&e.hint).weak().monospace());
-                                });
+                    egui::ScrollArea::vertical().id_salt("palette-results").max_height(height).show(ui, |ui| {
+                        for (i, e) in found.iter().enumerate() {
+                            let row = ui.horizontal(|ui| {
+                                let button = ui.selectable_label(i == self.selected, &e.label);
+                                if !e.hint.is_empty() {
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        ui.label(RichText::new(&e.hint).weak().monospace());
+                                    });
+                                }
+                                button
+                            });
+                            if i == self.selected && (up || down || page_up || page_down || r.changed()) {
+                                row.response.scroll_to_me(None);
                             }
-                            r
-                        });
-                        if row.inner.clicked() {
-                            picked = Some(e.run.clone());
+                            if row.inner.clicked() { picked = Some(e.run.clone()); }
                         }
-                    }
-                    if found.len() > shown {
-                        ui.label(RichText::new(format!("{} more: type more of the name", found.len() - shown)).small().weak());
-                    }
+                    });
                     ui.label(RichText::new("⏶⏷ choose · Enter runs · Esc closes").small().weak());
                 });
             });
-        if enter && let Some(e) = found.get(self.selected) {
-            picked = Some(e.run.clone());
-        }
         let clicked_outside = ctx.input(|i| i.pointer.any_pressed())
             && ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| !r.response.rect.contains(p));
         if picked.is_some() || esc || clicked_outside {
@@ -307,7 +317,8 @@ mod tests {
     fn fuzzy_order() {
         assert!(score("hrd", "Machine > Hard reset (power cycle)").is_some());
         assert!(score("xyz", "Machine > Reset").is_none());
-        let e = entries(&zx::Model::ALL, Default::default());
+        let e = entries(&zx::Model::ALL, Default::default(), true);
+        assert_eq!(matches(&e, "close project")[0].run, Run::Act(Action::ProjectClose));
         let m = matches(&e, "asm");
         assert_eq!(m[0].run, Run::Tab(TabId::Assembler), "{:?}", m.iter().take(3).map(|e| &e.label).collect::<Vec<_>>());
         let m = matches(&e, "editor");
@@ -328,6 +339,23 @@ mod tests {
         }
         assert!(e.iter().any(|x| x.run == Run::Key(Command::Pause)));
         assert!(!e.iter().any(|x| x.run == Run::Key(Command::Rewind)), "held keys are left out");
+    }
+
+    #[test]
+    fn palette_can_reach_commands_below_the_first_fourteen() {
+        let mut h = Harness::new(UiMode::Studio);
+        let all = entries(&zx::Model::ALL, Default::default(), false);
+        assert!(!all.iter().any(|e| e.run == Run::Act(Action::ProjectClose)));
+        let i = all.iter().position(|e| e.run == Run::ResetLayout).unwrap();
+        assert!(i > 14);
+        let mut script = String::from("wait 3\nkey Alt+P\nwait 2\n");
+        for _ in 0..i { script.push_str("key Down\n"); }
+        script.push_str("key Enter\nwait 2");
+        let failures = h.run(&script, 500);
+        assert!(failures.is_empty(), "{failures:?}");
+        assert_eq!(h.ui.palette.selected, i);
+        assert!(!h.ui.palette.open);
+        assert_eq!(matches(&all, "default studio layout")[0].run, Run::ResetLayout);
     }
 
     /// Alt+P opens it over the Spectrum (which then gets no keys), typing

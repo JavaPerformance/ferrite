@@ -1,0 +1,11 @@
+[[test]]
+name = "The six final stamps deliver the third letter"
+routine = "_submit"
+memory = [{ address = "_letters", value = 2 }, { address = "_route", hex = "02 06 05 0D 0E 0A" }]
+expect_memory = [{ address = "_letters", value = 3 }, { address = "_state", value = 1 }]
+
+[[test]]
+name = "An incorrect stamp spends the ticket"
+routine = "_submit"
+memory = [{ address = "_letters", value = 0 }, { address = "_route", hex = "01 05 07 0B 0A 0F" }]
+expect_memory = [{ address = "_letters", value = 0 }, { address = "_state", value = 2 }]

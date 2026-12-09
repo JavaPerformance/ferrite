@@ -12,7 +12,7 @@
 ; $5E00        light map (768)         (runtime; kit_mirror's buffer at start;
 ;              the PT3 player's variables and the fireflies' frames on the title)
 ; $6200-$67FF  sprite owner maps       (runtime)
-; $6800-$7FFF  data: text, music, effects, title code (loaded, contended RAM)
+; $6800-$7FFF  data: text, music, effects, title code, rare.asm (loaded, contended RAM)
 ; $8000-$AFFF  code: kit + game        (loaded, uncontended)
 ; $B000        kit variables, sprite slots (entities), game variables,
 ;              lanterns: 4 x 256 bytes (runtime, uncontended: hot data)
@@ -59,6 +59,8 @@ mod_sprites_low:
         include "gen/sprites_low.asm"
 mod_title:
         include "title.asm"
+mod_rare:
+        include "rare.asm"
 data_end:
         assert data_end <= $8000
 

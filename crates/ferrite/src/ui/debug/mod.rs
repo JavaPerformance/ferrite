@@ -61,7 +61,16 @@ fn kind_name(k: zx::WatchKind) -> &'static str {
     }
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum CpuPane {
+    #[default]
+    Disassembly,
+    Registers,
+    Breakpoints,
+}
+
 pub struct DebugTools {
+    narrow_pane: CpuPane,
     pub cpu_open: bool,
     pub budget_open: bool,
     pub memory_open: bool,
@@ -99,6 +108,7 @@ pub struct DebugTools {
 impl Default for DebugTools {
     fn default() -> Self {
         DebugTools {
+            narrow_pane: CpuPane::default(),
             cpu_open: false,
             budget_open: false,
             memory_open: false,
@@ -199,10 +209,11 @@ impl DebugTools {
                 // The disassembly fills the height; the rest scrolls.
                 let row = ui.text_style_height(&egui::TextStyle::Monospace) + ui.spacing().item_spacing.y;
                 self.disasm_rows = (((ui.available_height() - 110.0) / row).floor() as usize).clamp(8, 64);
+                let narrow = ui.available_width() < 840.0;
                 egui::ScrollArea::both()
-                    .id_salt("dbg-cpu")
+                    .id_salt(("dbg-cpu", narrow))
                     .auto_shrink([false, false])
-                    .show(ui, |ui| self.cpu_window(ui, st, d, actions));
+                    .show(ui, |ui| self.cpu_window(ui, st, d, actions, narrow));
             }
             DebugTab::Memory => self.memory.ui(ui, d, &self.symbols, actions),
             DebugTab::Trace => self.trace.ui(ui, d, &self.symbols),
@@ -238,7 +249,7 @@ impl DebugTools {
         self.send_breakpoints(actions);
     }
 
-    fn cpu_window(&mut self, ui: &mut egui::Ui, st: &Status, d: &DebugSnapshot, actions: &mut Vec<Action>) {
+    fn cpu_window(&mut self, ui: &mut egui::Ui, st: &Status, d: &DebugSnapshot, actions: &mut Vec<Action>, narrow: bool) {
         let stopped = st.debug_stopped || st.paused;
         let cmd = |actions: &mut Vec<Action>, c: DebugCmd| actions.push(Action::Debug(c));
         // Toolbar.
@@ -306,6 +317,19 @@ impl DebugTools {
         );
         ui.separator();
 
+        if narrow {
+            ui.horizontal_wrapped(|ui| {
+                for (pane, name) in [(CpuPane::Disassembly, "Disassembly"), (CpuPane::Registers, "Registers"), (CpuPane::Breakpoints, "Breakpoints")] {
+                    ui.selectable_value(&mut self.narrow_pane, pane, name);
+                }
+            });
+            match self.narrow_pane {
+                CpuPane::Disassembly => self.disassembly(ui, d, actions),
+                CpuPane::Registers => self.registers(ui, d, actions),
+                CpuPane::Breakpoints => self.breakpoint_lists(ui, actions),
+            }
+            return;
+        }
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(190.0);

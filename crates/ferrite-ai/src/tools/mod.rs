@@ -19,6 +19,7 @@ mod iso;
 // Time travel: history_seek, who_wrote, write_history (S4).
 pub(crate) mod history;
 mod machine;
+mod manual;
 mod memmap;
 // The performance view's numbers (S1 phase 3).
 mod perf;
@@ -227,6 +228,7 @@ impl Registry {
         let mut tools = Vec::new();
         tools.extend(build::tools());
         tools.extend(files::tools());
+        tools.push(manual::tool());
         tools.extend(machine::tools());
         tools.extend(source::tools());
         tools.extend(routine::tools());

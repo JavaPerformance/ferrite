@@ -136,6 +136,36 @@ pub struct Catalogue {
     by_title: std::sync::OnceLock<std::collections::HashMap<String, Vec<usize>>>,
 }
 
+/// A stable, ordered view of a local search. Only the indices are materialised;
+/// card metadata and artwork links are expanded as a title enters the viewport.
+pub struct CatalogueMatches {
+    catalogue: std::sync::Arc<Catalogue>,
+    indices: Vec<usize>,
+}
+
+impl CatalogueMatches {
+    pub fn len(&self) -> usize { self.indices.len() }
+    pub fn is_empty(&self) -> bool { self.indices.is_empty() }
+
+    pub fn title(&self, i: usize) -> Option<&str> {
+        Some(&self.catalogue.entries[*self.indices.get(i)?].title)
+    }
+
+    pub fn id(&self, i: usize) -> Option<String> {
+        Some(format!("{:07}", self.catalogue.entries[*self.indices.get(i)?].id))
+    }
+
+    pub fn position(&self, id: &str) -> Option<usize> {
+        let id = id.parse::<u32>().ok()?;
+        let entry = self.catalogue.entries.binary_search_by_key(&id, |e| e.id).ok()?;
+        self.indices.iter().position(|&index| index == entry)
+    }
+
+    pub fn summary(&self, i: usize) -> Option<Summary> {
+        Some(self.catalogue.summary(&self.catalogue.entries[*self.indices.get(i)?]))
+    }
+}
+
 /// A title as a file name gives it, normalised for matching: TOSEC's
 /// "Hobbit, The" is "the hobbit".
 pub fn match_key(title: &str) -> String {
@@ -581,6 +611,10 @@ impl Catalogue {
             }),
         }
         hits.into_iter().map(|(i, _)| i).collect()
+    }
+
+    pub(crate) fn browse(self: std::sync::Arc<Self>, q: &Query) -> CatalogueMatches {
+        CatalogueMatches { indices: self.matches(q), catalogue: self }
     }
 
     /// One page of results.

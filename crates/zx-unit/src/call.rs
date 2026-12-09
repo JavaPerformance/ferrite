@@ -325,52 +325,9 @@ impl Call {
 /// writable. On an error the machine may have the pokes and registers
 /// applied: callers snapshot it first.
 pub fn call(m: &mut Machine, spec: &CallSpec) -> Result<Call, String> {
-    let cpu0 = m.cpu().clone();
-    // Stack arguments go below the caller's SP, as if pushed.
-    let args = spec.stack.len() as u16;
-    let sp0 = spec.sp.unwrap_or(cpu0.sp).wrapping_sub(args);
-    let room = if sp0 == 0 { 0x10000u32 } else { sp0 as u32 };
-    if room < 0x5B40 {
-        return Err(if spec.sp.is_some() {
-            format!("sp {sp0:04X}: the stack would grow into the screen or the ROM; give an address in free RAM (5B40 or above, or 0 for the top)")
-        } else {
-            format!("the machine's SP ({sp0:04X}) is not in free RAM: pass sp (for example the game's stack top)")
-        });
-    }
-    let mut regs = spec.registers.clone();
-    sort_registers(&mut regs);
-    let mut c = m.cpu().clone();
-    for (r, v) in &regs {
-        r.set(&mut c, *v);
-    }
-    *m.cpu_mut() = c;
-    for (at, bytes) in &spec.pokes {
-        for (i, b) in bytes.iter().enumerate() {
-            m.poke(at.wrapping_add(i as u16), *b);
-        }
-    }
-    for (i, b) in spec.stack.iter().enumerate() {
-        m.poke(sp0.wrapping_add(i as u16), *b);
-    }
-    // The return address: where the machine was, so a RET there with SP
-    // back at sp0 is the end of the call.
-    let ret = cpu0.pc;
-    let slot = sp0.wrapping_sub(2);
-    m.poke(slot, ret as u8);
-    m.poke(slot.wrapping_add(1), (ret >> 8) as u8);
-    if m.peek(slot) != ret as u8 || m.peek(slot.wrapping_add(1)) != (ret >> 8) as u8 {
-        return Err(format!("the stack at {slot:04X} is not writable RAM: pass sp"));
-    }
+    let entry = prepare(m, spec)?;
+    let Entry { cpu0, args, sp0, ret, slot } = entry;
     let routine = spec.routine;
-    {
-        let c = m.cpu_mut();
-        c.sp = slot;
-        c.pc = routine;
-        c.halted = false;
-        c.ei_pending = false;
-        c.iff1 = spec.interrupts;
-        c.iff2 = spec.interrupts;
-    }
     let before = m.cpu().clone();
     let mem0: Vec<u8> = (0..=0xFFFFu16).map(|i| m.peek(i)).collect();
     let paging0 = m.paging_description();
@@ -432,6 +389,65 @@ pub fn call(m: &mut Machine, spec: &CallSpec) -> Result<Call, String> {
         mem0,
         paging0,
     })
+}
+
+/// The return address and stack layout before the first instruction.
+pub(crate) struct Entry {
+    cpu0: Z80,
+    args: u16,
+    sp0: u16,
+    ret: u16,
+    slot: u16,
+}
+
+pub(crate) fn prepare(m: &mut Machine, spec: &CallSpec) -> Result<Entry, String> {
+    let cpu0 = m.cpu().clone();
+    // Stack arguments go below the caller's SP, as if pushed.
+    let args = spec.stack.len() as u16;
+    let sp0 = spec.sp.unwrap_or(cpu0.sp).wrapping_sub(args);
+    let room = if sp0 == 0 { 0x10000u32 } else { sp0 as u32 };
+    if room < 0x5B40 {
+        return Err(if spec.sp.is_some() {
+            format!("sp {sp0:04X}: the stack would grow into the screen or the ROM; give an address in free RAM (5B40 or above, or 0 for the top)")
+        } else {
+            format!("the machine's SP ({sp0:04X}) is not in free RAM: pass sp (for example the game's stack top)")
+        });
+    }
+    let mut regs = spec.registers.clone();
+    sort_registers(&mut regs);
+    let mut c = m.cpu().clone();
+    for (r, v) in &regs {
+        r.set(&mut c, *v);
+    }
+    *m.cpu_mut() = c;
+    for (at, bytes) in &spec.pokes {
+        for (i, b) in bytes.iter().enumerate() {
+            m.poke(at.wrapping_add(i as u16), *b);
+        }
+    }
+    for (i, b) in spec.stack.iter().enumerate() {
+        m.poke(sp0.wrapping_add(i as u16), *b);
+    }
+    // The return address: where the machine was, so a RET there with SP
+    // back at sp0 is the end of the call.
+    let ret = cpu0.pc;
+    let slot = sp0.wrapping_sub(2);
+    m.poke(slot, ret as u8);
+    m.poke(slot.wrapping_add(1), (ret >> 8) as u8);
+    if m.peek(slot) != ret as u8 || m.peek(slot.wrapping_add(1)) != (ret >> 8) as u8 {
+        return Err(format!("the stack at {slot:04X} is not writable RAM: pass sp"));
+    }
+    let routine = spec.routine;
+    {
+        let c = m.cpu_mut();
+        c.sp = slot;
+        c.pc = routine;
+        c.halted = false;
+        c.ei_pending = false;
+        c.iff1 = spec.interrupts;
+        c.iff2 = spec.interrupts;
+    }
+    Ok(Entry { cpu0, args, sp0, ret, slot })
 }
 
 /// Pixel row (0-191) of a bitmap offset (0-6143).

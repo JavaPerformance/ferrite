@@ -20,7 +20,11 @@ Everything stays egui, in Ferrite's existing style and spacing.
   "In my folders". A sort menu and a "Surprise me" (random) button sit at
   the right.
 * **Results grid in the middle.** Cards adapt to the pane's width, and
-  there is a grid/list toggle and a size slider.
+  the result count and the on-screen range stay above the gallery. A single
+  scrollbar covers all matches in the installed catalogue. **Grid** and
+  **List** switch between pictures and compact rows. **Display** controls
+  picture type and size. **Filters** shows the search options, and
+  **Catalogue settings** in Sources holds update and cache controls.
   * A card has the picture (loading screen or cover, per the setting), the
     title, then year and publisher in weaker text. Small badges show
     48K/128K, AY, joystick and "Your file" (local).

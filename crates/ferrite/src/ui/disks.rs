@@ -21,6 +21,7 @@ pub enum DiskAction {
     DetachBeta,
     BetaInsert(usize),
     BetaSave(usize),
+    BetaExportTrd(usize),
     BetaEject(usize),
     BetaMagic,
 }
@@ -154,7 +155,7 @@ fn beta(ui: &mut egui::Ui, cfg: &mut Config, st: &Status, actions: &mut Vec<Acti
         }
     });
     let Some(b) = &st.beta else { return };
-    ui.label(RichText::new("Opening a .trd/.scl file boots it from drive A:.").weak());
+    ui.label(RichText::new("Opening a TRD, SCL, FDI or UDI disk boots it from drive A:.").weak());
     ui.separator();
     for d in 0..4 {
         ui.horizontal(|ui| {
@@ -168,8 +169,11 @@ fn beta(ui: &mut egui::Ui, cfg: &mut Config, st: &Status, actions: &mut Vec<Acti
             match &b.drives[d] {
                 Some(disk) => {
                     ui.label(format!("{}{}", disk.name, if disk.modified { " (modified)" } else { "" }));
-                    if ui.small_button("Save…").clicked() {
+                    if ui.small_button("Save UDI…").on_hover_text("Save a working copy with the mounted track data").clicked() {
                         actions.push(act(DiskAction::BetaSave(d)));
+                    }
+                    if ui.small_button("Export TRD…").on_hover_text("Export standard 256-byte sectors. Custom track data stays on the mounted disk.").clicked() {
+                        actions.push(act(DiskAction::BetaExportTrd(d)));
                     }
                     if ui.small_button("Eject").clicked() {
                         actions.push(act(DiskAction::BetaEject(d)));

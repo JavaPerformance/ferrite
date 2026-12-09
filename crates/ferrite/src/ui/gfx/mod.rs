@@ -34,6 +34,7 @@
 //!    document and the undo labels) and add headless screenshots.
 
 mod animation;
+mod interchange;
 // U5.3: the animation studio (keyframes, paths, frames, rigs).
 pub mod anim;
 pub mod canvas;
@@ -181,6 +182,9 @@ pub struct Session {
     /// checked asm) on an item; the studio opens it.
     pub want_export: Option<crate::ui::studio::ExportSource>,
     project: Option<PathBuf>,
+    /// The open document's old export root after Close project. Reopening
+    /// that project can reconnect it. Opening a different asset releases it.
+    detached_from: Option<PathBuf>,
     stroke: Option<Stroke>,
     stamp: Option<SystemTime>,
     checked: Instant,
@@ -211,6 +215,7 @@ impl Default for Session {
             open_converter: false,
             want_export: None,
             project: None,
+            detached_from: None,
             stroke: None,
             stamp: None,
             checked: Instant::now(),
@@ -264,10 +269,26 @@ impl Session {
     }
 
     pub fn set_project(&mut self, dir: Option<&Path>) {
+        if let Some(previous) = &self.detached_from {
+            if !dir.is_some_and(|current| super::assembler::same_file(previous, current)) {
+                return;
+            }
+            self.detached_from = None;
+        }
         if self.project.as_deref() != dir {
             self.project = dir.map(Path::to_path_buf);
             self.load_style();
         }
+    }
+
+    pub fn detach_project(&mut self) {
+        if let Some(previous) = self.project.take() {
+            if self.path.is_some() || self.dirty() {
+                self.detached_from = Some(previous);
+            }
+            self.load_style();
+        }
+        self.play = None;
     }
 
     /// The project's style sheet (gfx/style.txt or style.txt).
@@ -300,6 +321,7 @@ impl Session {
         // A Kit model file (models/*.toml) is one vector item (U5.6).
         let doc = vector_model::read_file(path, &text).unwrap_or_else(|| zx_assets::text::parse(&text)).map_err(|e| format!("{}: {e}", path.display()))?;
         self.path = Some(path.to_path_buf());
+        self.detached_from = None;
         self.stamp = stamp_of(path);
         self.set_doc(doc);
         self.undo = UndoStack::new();
@@ -556,6 +578,8 @@ pub struct Host {
     /// The animation studio (U5.3), shown instead of the editor while open.
     pub motion: anim::Studio,
     new_name: String,
+    pub import_request: Option<crate::ui::studio::OpenTarget>,
+    import_preview: Option<interchange::Preview>,
 }
 
 impl Default for Host {
@@ -573,11 +597,23 @@ impl Default for Host {
             clash: clash::ClashStudio::default(),
             motion: anim::Studio::default(),
             new_name: "sprites".into(),
+            import_request: None,
+            import_preview: None,
         }
     }
 }
 
 impl Host {
+    pub fn import_external(&mut self, target: crate::ui::studio::OpenTarget, path: &Path, bytes: &[u8]) {
+        self.import_preview = None;
+        self.clash.open = false;
+        self.motion.open = false;
+        match interchange::Preview::load(target, path, bytes, &self.session) {
+            Ok(preview) => self.import_preview = Some(preview),
+            Err(e) => self.session.note(Status::Error, e),
+        }
+    }
+
     /// Open an asset file.
     pub fn open(&mut self, path: &Path) {
         if self.session.dirty() && self.session.path.as_deref() != Some(path) {
@@ -686,6 +722,12 @@ impl Host {
         let narrow = ui.available_width() < 780.0;
         self.toolbar(ui, env, narrow);
         ui.separator();
+        if let Some(preview) = &mut self.import_preview {
+            if !preview.ui(ui, &mut self.session) {
+                self.import_preview = None;
+            }
+            return;
+        }
         if self.clash.open {
             self.clash.ui(ui, env);
             return;
@@ -839,9 +881,25 @@ impl Host {
             if let Some(f) = pick {
                 self.open(&f);
             }
+            let can_import = self.session.path.as_ref().is_none_or(|p| p.to_str().is_some_and(zx_assets::is_asset_path));
+            ui.add_enabled_ui(can_import, |ui| {
+                ui.menu_button("Import…", |ui| {
+                    use crate::ui::studio::OpenTarget;
+                    for (label, target) in [("Aseprite animation…", OpenTarget::Aseprite), ("Tiled room…", OpenTarget::Tiled)] {
+                        if ui.button(label).clicked() {
+                            self.import_request = Some(target);
+                            ui.close();
+                        }
+                    }
+                });
+            }).response.on_disabled_hover_text("Open a .zxa or .anim graphics document to import assets");
             if ui
                 .add_enabled(dirty && self.session.path.is_some(), egui::Button::new("💾 Save"))
-                .on_hover_text("Write the file (and its assembler, when it has an export path)")
+                .on_hover_text(if self.session.project().is_some() {
+                    "Save the asset and its configured assembler export"
+                } else {
+                    "Save the asset file"
+                })
                 .clicked()
                 && let Err(e) = self.session.save()
             {
@@ -1014,7 +1072,9 @@ fn document_settings(ui: &mut egui::Ui, s: &mut Session, env: &Env<'_>) {
             }
         }
         if let Some(e) = &s.doc.export {
-            if (env.live_reads)(&e.path) {
+            if s.project().is_none() {
+                ui.label(RichText::new(format!("Open this asset's project to export {} when saving.", e.path)).color(theme::TEXT_WEAK));
+            } else if (env.live_reads)(&e.path) {
                 ui.label(theme::status_text(Status::Ok, format!("The running game includes {}: saving updates it (live reload)", e.path)));
             } else {
                 ui.label(RichText::new(format!("Saving writes {}. Include it in the game, then Build & Run with Live reload on to see changes as you save.", e.path)).color(theme::TEXT_WEAK));

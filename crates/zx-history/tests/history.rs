@@ -388,3 +388,55 @@ fn replay_files_round_trip_and_name_the_frame_a_tampered_one_diverges() {
     // Cut short.
     assert!(file::parse(&bytes[..bytes.len() / 2]).is_err());
 }
+
+/// Bank 7 stays on screen while $C000 is mapped back to bank 0. Looking up a
+/// bitmap or colour must find its own instruction and survive the later paging.
+#[test]
+fn shadow_screen_writers_survive_paging() {
+    use zx_history::SearchOutcome;
+    use std::time::Duration;
+    let program = z80_asm::assemble(r#"
+        org $8000
+    start: di
+        ld bc,$7ffd
+        ld a,15
+        out (c),a
+        ld a,$5a
+    bitmap: ld ($c000),a
+        ld a,$46
+    colour: ld ($d800),a
+        ld a,8
+        out (c),a
+        ld a,$99
+        ld ($c000),a
+    done: jr done
+        end start
+    "#).unwrap();
+    let mut m = Machine::new(Model::Spectrum128k);
+    for (addr, bytes) in &program.chunks {
+        for (i,b) in bytes.iter().enumerate() { m.poke(*addr + i as u16, *b); }
+    }
+    m.cpu_mut().pc = 0x8000;
+    let mut h = History::default();
+    h.begin(&m, Origin::load("screen test", None));
+    h.before_frame(&mut m);
+    m.run_frame();
+    h.after_run(&m);
+    let end = h.position();
+    for (off,label,value) in [(0, "bitmap", 0x5a), (6144, "colour", 0x46)] {
+        assert_eq!(m.displayed_screen_byte(off).unwrap().0, 7);
+        assert_eq!(m.mapped_ram_bank(0xc000), Some(0));
+        let mut search = h.screen_writer(&m, off).unwrap();
+        let hits = loop {
+            if let SearchOutcome::Done(hits) = h.search_step(&mut m, &mut search, Duration::from_secs(1)).unwrap() { break hits; }
+        };
+        let hit = &hits[0];
+        assert_eq!(hit.pc, program.symbols.iter().find(|(n,_)| n == label).unwrap().1);
+        assert_eq!(hit.pc_bank, Some(2));
+        assert_eq!(hit.new, value);
+        h.seek(&mut m, end).unwrap();
+        h.locate_write(&mut m, hit).unwrap();
+        assert_eq!(m.cpu().pc, hit.pc + 3);
+        h.seek(&mut m, end).unwrap();
+    }
+}

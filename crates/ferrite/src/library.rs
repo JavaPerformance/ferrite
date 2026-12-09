@@ -3,7 +3,7 @@
 //!
 //! Every job is started by a user action (a search, selecting a game,
 //! Play, a download). Interactive jobs get a thread each; loading-screen
-//! thumbnails for a result page go through one background thread that
+//! thumbnails for the visible cards go through one background thread that
 //! steps aside while an interactive job is running.
 
 use std::collections::VecDeque;
@@ -20,6 +20,12 @@ pub use zx_library::{Download, Entry, FileKind, GameFile, LibError, Query, Scree
 /// Wakes the UI when a reply is ready.
 pub type Waker = Arc<dyn Fn() + Send + Sync>;
 
+/// Complete local searches are cheap index views. Remote searches provide the first page.
+pub enum BrowseHits {
+    Catalogue(zx_library::zxdb::CatalogueMatches),
+    Page(SearchPage),
+}
+
 /// What a download is for (decides what the UI does with it).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Purpose {
@@ -32,10 +38,11 @@ pub enum Purpose {
 
 #[allow(clippy::large_enum_variant)] // a few replies per user action
 pub enum Reply {
-    Search { seq: u64, result: Result<SearchPage, LibError> },
+    Search { seq: u64, query: Query, result: Result<BrowseHits, LibError> },
+    More { seq: u64, page: u32, result: Result<SearchPage, LibError> },
     Details { id: String, result: Result<Arc<Entry>, LibError> },
     Screen { id: String, kind: ScreenKind, result: Result<Image, String> },
-    Thumb { id: String, image: Option<Image> },
+    Thumb { epoch: u64, id: String, picture: crate::config::ThumbPicture, image: Option<Image> },
     Download { id: String, file: GameFile, purpose: Purpose, result: Result<Download, LibError> },
     /// A cover scan, decoded and scaled to at most `COVER_MAX` pixels.
     Cover { id: String, side: CoverSide, result: Result<Image, String> },
@@ -52,8 +59,15 @@ pub const COVER_MAX: usize = 1024;
 pub const COVER_THUMB: usize = 256;
 
 
+#[derive(Default)]
+struct ThumbQueue {
+    waiting: VecDeque<Summary>,
+    active: Option<(u64, String)>,
+    epoch: u64,
+}
+
 struct Thumbs {
-    queue: Mutex<VecDeque<Summary>>,
+    queue: Mutex<ThumbQueue>,
     cv: Condvar,
     /// Screen or cover, per `[library] thumbnail_picture`.
     picture: Mutex<crate::config::ThumbPicture>,
@@ -86,7 +100,7 @@ impl LibraryService {
             rx,
             waker,
             thumbs: Arc::new(Thumbs {
-                queue: Mutex::new(VecDeque::new()),
+                queue: Mutex::default(),
                 cv: Condvar::new(),
                 picture: Mutex::new(Default::default()),
             }),
@@ -152,35 +166,55 @@ impl LibraryService {
         }
     }
 
-    /// Start a search; returns its sequence number (only the latest counts).
-    /// The page's thumbnails follow when `thumbnails` is set.
-    pub fn search(&self, query: Query, random: bool, thumbnails: bool) -> u64 {
-        let seq = self.seq.fetch_add(1, Ordering::SeqCst) + 1;
-        self.clear_thumbnails();
-        let thumbs = self.thumbs.clone();
+    /// Start a fresh result set. Artwork is separately requested by the viewport.
+    pub fn search(&self, query: Query, random: bool) -> u64 {
+        let seq = self.invalidate_search();
         self.spawn(move |lib| {
             let result = if random {
-                lib.random(&query, query.effective_page_size()).map(|hits| SearchPage {
+                lib.random(&query, query.effective_page_size()).map(|hits| BrowseHits::Page(SearchPage {
                     total: hits.len() as u64,
                     page: 0,
                     page_size: hits.len() as u32,
                     hits,
-                })
+                }))
+            } else if let Some(matches) = lib.browse_catalogue(&query) {
+                Ok(BrowseHits::Catalogue(matches))
             } else {
-                lib.search(&query)
+                lib.search_remote(&query).map(BrowseHits::Page)
             };
-            if thumbnails && let Ok(page) = &result {
-                lock(&thumbs.queue)
-                    .extend(page.hits.iter().filter(|h| !h.screens.is_empty() || !h.covers.is_empty()).cloned());
-                thumbs.cv.notify_all();
-            }
-            Reply::Search { seq, result }
+            Reply::Search { seq, query, result }
         });
         seq
     }
 
+    pub fn invalidate_search(&self) -> u64 {
+        self.clear_thumbnails();
+        self.seq.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    pub fn more(&self, seq: u64, query: Query) {
+        self.spawn(move |lib| Reply::More { seq, page: query.page, result: lib.search_remote(&query) });
+    }
+
+    /// Replace the pending artwork with what is now visible. A currently
+    /// running fetch can finish and is never scheduled twice for this view.
+    pub fn visible_thumbnails(&self, hits: Vec<Summary>) {
+        let mut q = lock(&self.thumbs.queue);
+        q.waiting = hits.into_iter().filter(|h| {
+            (!h.screens.is_empty() || !h.covers.is_empty())
+                && !q.active.as_ref().is_some_and(|(epoch, id)| *epoch == q.epoch && id == &h.id)
+        }).collect();
+        self.thumbs.cv.notify_all();
+    }
+
     pub fn clear_thumbnails(&self) {
-        lock(&self.thumbs.queue).clear();
+        let mut queue = lock(&self.thumbs.queue);
+        queue.waiting.clear();
+        queue.epoch = queue.epoch.wrapping_add(1);
+    }
+
+    pub fn thumbnail_epoch(&self) -> u64 {
+        lock(&self.thumbs.queue).epoch
     }
 
     pub fn details(&self, id: &str) {
@@ -231,16 +265,18 @@ impl LibraryService {
         let (thumbs, busy, shutdown) = (self.thumbs.clone(), self.busy.clone(), self.shutdown.clone());
         let r = std::thread::Builder::new().name("library-thumbs".into()).spawn(move || {
             loop {
-                let hit = {
+                let (hit, picture, epoch) = {
                     let mut q = lock(&thumbs.queue);
                     loop {
                         if shutdown.load(Ordering::SeqCst) {
                             return;
                         }
                         if busy.load(Ordering::SeqCst) == 0
-                            && let Some(h) = q.pop_front()
+                            && let Some(h) = q.waiting.pop_front()
                         {
-                            break h;
+                            let picture = *lock(&thumbs.picture);
+                            q.active = Some((q.epoch, h.id.clone()));
+                            break (h, picture, q.epoch);
                         }
                         q = thumbs
                             .cv
@@ -249,11 +285,11 @@ impl LibraryService {
                             .unwrap_or_else(|e| e.into_inner().0);
                     }
                 };
-                let picture = *lock(&thumbs.picture);
                 let image = card_picture(&lib, &hit, picture);
-                if tx.send(Reply::Thumb { id: hit.id.clone(), image }).is_err() {
+                if tx.send(Reply::Thumb { epoch, id: hit.id, picture, image }).is_err() {
                     return;
                 }
+                lock(&thumbs.queue).active = None;
                 waker();
             }
         });

@@ -30,7 +30,7 @@ mod disk;
 pub mod trdos;
 mod wd;
 
-pub use disk::{Disk, ImageFormat, MAX_CYLINDERS};
+pub use disk::{Disk, ImageFormat, MAX_CYLINDERS, SaveToken};
 pub use trdos::{DiskInfo, FileEntry};
 
 /// Status register bits of the WD1793.

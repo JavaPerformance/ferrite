@@ -637,3 +637,40 @@ fn missing_cli() {
     assert!(e.to_string().contains("not found"), "{e}");
     assert!(detect(CliKind::Codex, Some(&base.join("no-such-codex"))).is_err());
 }
+
+#[test]
+fn studio_window_turn_keeps_the_previous_cli_session_private() {
+    if !have_python() {
+        return;
+    }
+    for kind in [CliKind::ClaudeCode, CliKind::Codex] {
+        let m = Mock::new("studio-window", kind);
+        let steps = |id: &str| match kind {
+            CliKind::ClaudeCode => json!([init(id), result("OK", 0.01), {"wait_stdin_eof": true}]),
+            CliKind::Codex => json!([
+                {"emit":{"type":"thread.started","thread_id":id}},
+                {"emit":{"type":"turn.started"}},
+                {"emit":{"type":"item.completed","item":{"id":"reply","type":"agent_message","text":"OK"}}},
+                {"emit":{"type":"turn.completed","usage":{"input_tokens":2,"cached_input_tokens":0,"output_tokens":1}}}
+            ]),
+        };
+        m.script(steps("persistent"), steps("persistent"));
+        let workspace = Workspace::new(&m.project).unwrap().into_shared();
+        let mut session = CliSession::new(m.config(kind), workspace.clone()).unwrap();
+        session.send("First text", |_| {}).unwrap();
+        assert_eq!(session.session_id(), Some("persistent"));
+
+        m.script(steps("private"), steps("persistent"));
+        workspace.lock().unwrap().set_studio_view(Some(zx_gfx::Image::filled(3, 2, [1, 2, 3, 255]).encode_png()));
+        session.send("See my Studio", |_| {}).unwrap();
+        assert_eq!(session.session_id(), Some("persistent"));
+        session.send("Back to text", |_| {}).unwrap();
+        let starts = m.starts();
+        let private_flag = if kind == CliKind::ClaudeCode { "--no-session-persistence" } else { "--ephemeral" };
+        assert!(!argv(&starts[0]).iter().any(|x| x == private_flag));
+        assert!(argv(&starts[1]).iter().any(|x| x == private_flag));
+        assert!(starts[1]["resume_id"].is_null());
+        assert!(!argv(&starts[2]).iter().any(|x| x == private_flag));
+        assert_eq!(starts[2]["resume_id"], "persistent");
+    }
+}

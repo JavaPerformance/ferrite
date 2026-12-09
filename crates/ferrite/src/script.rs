@@ -19,6 +19,9 @@
 //! menu "File > Export > Tape as audio (WAV)…"
 //! drag 400,780 900,780 [N]     press, move over N frames (default 20), let go
 //! tab debugger                 open and show a tab (as View > Tabs)
+//! dialog save "theme.pt3"      choose a path for the next Studio byte export
+//! dialog open "theme.pt3"      choose a path for the next Music or Graphics Open
+//!                              (relative paths start in the script folder)
 //! key F5 | key Ctrl+S | key Tab
 //! type "10 PRINT 1"            keys, each held 3 frames (Enter: "\n")
 //! wait 50                      frames
@@ -43,7 +46,7 @@
 //! [`Ui::route_key`](crate::ui::Ui::route_key).
 
 use std::collections::VecDeque;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use egui::{Pos2, Rect};
 use winit::keyboard::{Key as Logical, KeyCode, NamedKey, PhysicalKey, SmolStr};
@@ -122,6 +125,7 @@ pub enum Step {
     Mouse(MouseIn),
     /// Note the frame counter (for `expect frame-back`).
     MarkFrame,
+    Dialog { save: bool, path: PathBuf },
 }
 
 /// The mouse as the host sees it (the pointer taken or not), for the mouse
@@ -209,6 +213,8 @@ impl Areas {
 
 pub struct Runner {
     steps: Vec<(usize, Step)>,
+    source_dir: PathBuf,
+    dialog: Option<(usize, bool, PathBuf)>,
     pc: usize,
     queue: VecDeque<Vec<Input>>,
     wait: u32,
@@ -367,6 +373,9 @@ pub fn parse(text: &str) -> Result<Vec<(usize, Step)>, String> {
             "rclick" => {
                 Step::Click(parse_target(&t[1..]).map_err(|e| format!("line {n}: {e}"))?, egui::PointerButton::Secondary)
             }
+            "dialog" if t.len() == 3 && matches!(t[1].as_str(), "open" | "save") && !t[2].is_empty() =>
+                Step::Dialog { save: t[1] == "save", path: t[2].clone().into() },
+            "dialog" => return Err(format!("line {n}: dialog needs open or save and a file path")),
             "hover" => Step::Hover(parse_target(&t[1..]).map_err(|e| format!("line {n}: {e}"))?),
             "drag" => Step::Drag(
                 parse_target(&t[1..t.len().min(2)]).map_err(|e| format!("line {n}: {e}"))?,
@@ -473,6 +482,8 @@ impl Runner {
     pub fn new(text: &str) -> Result<Runner, String> {
         Ok(Runner {
             steps: parse(text)?,
+            source_dir: PathBuf::new(),
+            dialog: None,
             pc: 0,
             queue: VecDeque::new(),
             wait: 0,
@@ -494,7 +505,9 @@ impl Runner {
     pub fn load(path: &Path) -> Result<Runner, String> {
         let text =
             std::fs::read_to_string(path).map_err(|e| format!("Couldn't read the script {}: {e}", path.display()))?;
-        Runner::new(&text).map_err(|e| format!("{}: {e}", path.display()))
+        let mut r = Runner::new(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        r.source_dir = path.parent().unwrap_or(Path::new("")).to_owned();
+        Ok(r)
     }
 
     /// Every step has run and its inputs are delivered.
@@ -771,6 +784,10 @@ impl Runner {
                     self.queue.push_back(vec![Input::Mouse(m)]);
                     break;
                 }
+                Step::Dialog { save, path } => {
+                    self.finish_dialogs();
+                    self.dialog = Some((line, save, self.source_dir.join(path)));
+                }
                 Step::MarkFrame => self.marked = Some(self.frame),
                 Step::Shot { name, crop, half } => {
                     // Of the frame about to be drawn.
@@ -795,6 +812,35 @@ impl Runner {
             Crop::Dock(side) => self.areas.docks.iter().find(|(s, _)| *s == side).map(|(_, r)| *r),
         };
         Some(Shot { name, rect, half })
+    }
+
+    /// Only a matching, explicit script step can answer a file picker.
+    pub fn apply_dialog(&mut self, action: &crate::ui::Action, ui: &mut Ui, cfg: &mut crate::config::Config) -> bool {
+        use crate::ui::Action;
+        let saving = match action {
+            Action::SaveBytes { .. } => true,
+            Action::MusicOpen | Action::StudioOpen(_) => false,
+            _ => return false,
+        };
+        let Some((line, requested_save, path)) = self.dialog.take() else { return false };
+        if requested_save != saving {
+            self.fail(line, format!("expected a {} dialog, got {}", if requested_save { "save" } else { "file-open" }, if saving { "save" } else { "file-open" }));
+            return true;
+        }
+        let result = match action {
+            Action::SaveBytes { data, .. } => std::fs::write(&path, data),
+            Action::MusicOpen => std::fs::read(&path).map(|bytes| ui.music.file_opened(path.clone(), bytes)),
+            Action::StudioOpen(t) => std::fs::read(&path).map(|bytes| ui.studio.file_opened(*t, path.clone(), bytes, cfg)),
+            _ => unreachable!(),
+        };
+        if let Err(e) = result { self.fail(line, format!("{}: {e}", path.display())); }
+        true
+    }
+
+    pub fn finish_dialogs(&mut self) {
+        if let Some((line, _, path)) = self.dialog.take() {
+            self.fail(line, format!("no matching file dialog for {}", path.display()));
+        }
     }
 
     /// The Spectrum's key matrix was set to `keys`.
@@ -1145,8 +1191,7 @@ impl Harness {
             display: &display,
         };
         let (ui, cfg) = (&mut self.ui, &mut self.cfg);
-        let mut actions = Vec::new();
-        let mut full = self.ctx.run_ui(raw, |root| actions = ui.draw(root, cfg, &input));
+        let (mut full, actions) = crate::ui::run_frame_with_actions(&self.ctx, raw, |root| ui.draw(root, cfg, &input));
         full.textures_delta.clear();
         if let Some(u) = full.platform_output.accesskit_update.take() {
             self.access = u
@@ -1158,6 +1203,7 @@ impl Harness {
         if let Some(r) = runner.as_deref_mut() {
             for a in &actions {
                 r.note_action(format!("{a:?}"));
+                r.apply_dialog(a, &mut self.ui, &mut self.cfg);
             }
             let _ = r.end_frame(&full.shapes, Areas::of(&self.ui, window));
         }
@@ -1177,6 +1223,7 @@ impl Harness {
         if !r.done() {
             r.failures.push(format!("the script did not finish in {max} frames"));
         }
+        r.finish_dialogs();
         r.failures
     }
 }
@@ -1184,6 +1231,24 @@ impl Harness {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paused_picture_menu_asks_for_the_clicked_screen_plane() {
+        for (label, expected) in [
+            ("Who drew this pixel?", zx_unit::call::bitmap_offset(16,100) as u16),
+            ("Who coloured this cell?", 6144 + 12 * 32 + 16),
+        ] {
+            let mut h = Harness::new(UiMode::Studio);
+            h.ui.start = false;
+            h.status.debug_stopped = true;
+            let mut travel = crate::script_travel::ScriptTravel::new();
+            travel.h.begin(&h.machine, zx_history::Origin::load("pixel test", None));
+            travel.fill(&mut h.status);
+            let errors = h.run(&format!("wait 2\nrclick picture\nwait 3\nexpect text \"{label}\"\nclick \"{label}\"\nwait 1"), 60);
+            assert!(errors.is_empty(), "{errors:?}");
+            assert!(h.actions.contains(&Action::Travel(crate::ui::travel::TravelAct::Cmd(crate::emu::TravelCmd::ScreenWriter(expected)))), "{:?}", h.actions);
+        }
+    }
 
     #[test]
     fn parses_every_step() {

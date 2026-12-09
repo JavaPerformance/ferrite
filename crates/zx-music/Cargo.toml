@@ -6,6 +6,7 @@ publish = false
 description = "AY music tracker (PT3-compatible) with a Z80 player, and beeper sound effects, for Spectrum games"
 
 [dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
 zx-sound = { path = "../zx-sound" }
 # The export helpers assemble the Z80 player, the beeper engine and the
 # demo program into binaries and a .tap. Part of this workspace,

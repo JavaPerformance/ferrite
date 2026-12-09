@@ -31,6 +31,7 @@ const NAME: Color32 = Color32::from_rgb(130, 200, 255);
 
 #[derive(Default)]
 pub struct SourceView {
+    pub test_context: Option<(Arc<DebugInfo>, String, Vec<String>)>,
     /// Inspection only (the emulation thread's engine runs the machine).
     engine: Engine,
     info: Option<Arc<DebugInfo>>,
@@ -78,6 +79,26 @@ fn value_text(s: &Shown) -> (String, Color32) {
     match &s.value {
         Ok(v) => (v.clone(), Color32::LIGHT_GRAY),
         Err(e) => (format!("<{e}>"), DIM),
+    }
+}
+
+fn source_setup(ui: &mut egui::Ui, have_project: bool, actions: &mut Vec<Action>) {
+    ui.strong("Source debugging");
+    if have_project {
+        ui.label("Build and run the project to step through its assembly, C or BASIC source.");
+        if ui.button("Build output").clicked() {
+            actions.push(Action::ShowTab(crate::config::TabId::Output));
+        }
+    } else {
+        ui.label("Open or create a game project, then build and run it to debug by source line.");
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Open project…").clicked() {
+                actions.push(Action::ProjectOpen);
+            }
+            if ui.button("Project tab").clicked() {
+                actions.push(Action::ShowTab(crate::config::TabId::Project));
+            }
+        });
     }
 }
 
@@ -138,27 +159,30 @@ impl SourceView {
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, st: &Status, actions: &mut Vec<Action>, dir: Option<PathBuf>) {
+        let have_project = dir.is_some();
         let Some(s) = st.source.clone() else {
-            // Empty state (F30): asm works too.
-            ui.label(
-                RichText::new("Build a project to debug it by source line: assembler, C and BASIC sources all work.")
-                    .color(DIM),
-            );
-            if ui.button("📁 Project tab").clicked() {
-                actions.push(Action::ShowTab(crate::config::TabId::Project));
-            }
+            source_setup(ui, have_project, actions);
             return;
         };
         self.sync(&s, dir);
+        let Some(info) = self.info.clone() else {
+            if let Some(e) = &s.error {
+                ui.colored_label(BP, e);
+            }
+            source_setup(ui, have_project, actions);
+            return;
+        };
         let stopped = st.debug_stopped || st.paused;
+        if let Some((map, name, failures)) = &self.test_context
+            && Arc::ptr_eq(map, &info)
+        {
+            ui.strong(format!("Recorded test · {name}"));
+            for failure in failures { ui.colored_label(BP, failure); }
+        }
         self.toolbar(ui, st, &s, stopped, actions);
         if let Some(e) = &s.error {
             ui.colored_label(BP, e);
         }
-        let Some(info) = self.info.clone() else {
-            ui.label(RichText::new("The build has no debug information.").color(DIM));
-            return;
-        };
         let d = st.debug.as_ref();
         let pc = d.map(|d| d.cpu.pc);
         // A new stop: show its file and line (once: other files can be

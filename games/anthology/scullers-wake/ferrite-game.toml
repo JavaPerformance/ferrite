@@ -1,0 +1,9 @@
+name = "sculler"
+title = "Sculler's Wake"
+author = "Ferrite"
+year = 2026
+model = "128k"
+source = "main.asm"
+entry = "start"
+formats = ["tap", "tzx"]
+compress = false

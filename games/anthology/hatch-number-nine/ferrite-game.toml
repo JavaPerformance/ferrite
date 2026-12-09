@@ -1,0 +1,20 @@
+name = "HatchNine"
+title = "Hatch Number Nine"
+author = "Ferrite"
+year = 2026
+model = "128k"
+source = "main.c"
+sources = ["../c-kit/press.asm", "marquee.asm"]
+formats = ["tap"]
+border = 0
+paper = 0
+ink = 7
+
+[compile]
+opt = "speed"
+
+[kit]
+path = "../../kit"
+modules = ["core", "screen", "input"]
+strip = true
+glyphs = 0xf800

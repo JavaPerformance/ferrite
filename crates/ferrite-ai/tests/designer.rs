@@ -415,6 +415,28 @@ fn tool_loop_with_parallel_calls_and_images() {
 }
 
 #[test]
+fn studio_window_is_sent_only_during_the_attached_message() {
+    let done = || Reply::Sse(Msg::new(usage_in()).text(&["OK"]).end("end_turn", usage_out(), Value::Null));
+    let mock = Mock::start(vec![
+        Reply::Sse(Msg::new(usage_in()).tool("view1", "studio_view", &[]).end("tool_use", usage_out(), Value::Null)),
+        done(),
+        done(),
+    ]);
+    let (mut s, dir) = session("studio-view", &mock);
+    let png = zx_gfx::Image::filled(3, 2, [100, 80, 70, 255]).encode_png();
+    let encoded = base64::engine::general_purpose::STANDARD.encode(&png);
+    s.workspace().lock().unwrap().set_studio_view(Some(png));
+    run(&mut s, "Inspect the attached Studio.").0.unwrap();
+    let saved = std::fs::read_to_string(dir.join(".ferrite/conversation.json")).unwrap();
+    assert!(saved.contains("window attachment expired") && !saved.contains(&encoded));
+    assert!(!json!(s.messages()).to_string().contains(&encoded));
+    run(&mut s, "Next message.").0.unwrap();
+    let reqs = mock.requests();
+    assert!(reqs[1].body["messages"].to_string().contains(&encoded));
+    assert!(!reqs[2].body["messages"].to_string().contains(&encoded));
+}
+
+#[test]
 fn truncated_and_invalid_tool_input_is_not_run() {
     let mock = Mock::start(vec![
         // Cut off at max_tokens in the middle of the input.

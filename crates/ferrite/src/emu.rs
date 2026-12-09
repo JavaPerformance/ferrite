@@ -27,6 +27,8 @@ mod ai;
 mod basic;
 mod debug;
 mod net;
+mod beta_save;
+pub use beta_save::BetaFormat;
 mod periph;
 mod record;
 mod source;
@@ -134,6 +136,7 @@ pub enum Command {
         name: String,
         data: Vec<u8>,
     },
+    DebugTest { name: String, state: Arc<Vec<u8>>, info: Option<Arc<zxc_debug::DebugInfo>> },
     /// The next `LoadFile` starts a tape on a 128K model in this mode
     /// instead of the configured one (the library's "load in USR 0 mode").
     TapeModeOnce(zx::Tape128Mode),
@@ -595,6 +598,22 @@ pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Shared {
+    fn new(model: zx::Model, wake: Box<dyn Fn() + Send + Sync>) -> Arc<Self> {
+        Arc::new(Self {
+            frame: Mutex::new(FrameBuf {
+                pixels: vec![0xFF00_0000; zx::SCREEN_WIDTH * zx::SCREEN_HEIGHT],
+                width: zx::SCREEN_WIDTH as u32,
+                height: zx::SCREEN_HEIGHT as u32,
+                seq: 0,
+            }),
+            frame_cv: std::sync::Condvar::new(),
+            status: Mutex::new(Status { model, ..Status::default() }),
+            events: Mutex::new(Vec::new()),
+            wake_pending: AtomicBool::new(false),
+            wake,
+        })
+    }
+
     fn wake(&self) {
         if !self.wake_pending.swap(true, Ordering::AcqRel) {
             (self.wake)();
@@ -630,19 +649,7 @@ impl EmuHandle {
         audio: Option<AudioSink>,
         wake: Box<dyn Fn() + Send + Sync>,
     ) -> EmuHandle {
-        let shared = Arc::new(Shared {
-            frame: Mutex::new(FrameBuf {
-                pixels: vec![0xFF00_0000; zx::SCREEN_WIDTH * zx::SCREEN_HEIGHT],
-                width: zx::SCREEN_WIDTH as u32,
-                height: zx::SCREEN_HEIGHT as u32,
-                seq: 0,
-            }),
-            frame_cv: std::sync::Condvar::new(),
-            status: Mutex::new(Status { model, ..Status::default() }),
-            events: Mutex::new(Vec::new()),
-            wake_pending: AtomicBool::new(false),
-            wake,
-        });
+        let shared = Shared::new(model, wake);
         let (tx, rx) = mpsc::channel();
         let sh = shared.clone();
         let thread = std::thread::Builder::new()
@@ -797,6 +804,8 @@ struct Emu {
     net: Option<net::Net>,
     card_names: [Option<String>; 2],
     beta_names: [Option<String>; 4],
+    beta_writes: beta_save::BetaWrites,
+    beta_save_hold: bool,
     basic_rom_only: bool,
     beta_cat_at: Instant,
     mdr_names: [Option<String>; 8],
@@ -926,6 +935,8 @@ impl Emu {
             net: None,
             card_names: [None, None],
             beta_names: Default::default(),
+            beta_writes: Default::default(),
+            beta_save_hold: false,
             basic_rom_only: false,
             beta_cat_at: Instant::now(),
             mdr_names: Default::default(),
@@ -971,6 +982,11 @@ impl Emu {
                 if self.quit {
                     return;
                 }
+            }
+            self.finish_beta_writes();
+            if self.beta_save_hold {
+                self.wait(0.01);
+                continue;
             }
             self.check_audio();
             self.poll_inputs();
@@ -1309,6 +1325,32 @@ impl Emu {
             Command::LoadFile { .. } | Command::RestartTape(_) if self.net.as_ref().is_some_and(|n| !n.is_host()) => {
                 self.tape_mode_once = None;
                 self.msg(Level::Warning, "During netplay only the host loads games");
+            }
+            Command::DebugTest { name, state, info } => {
+                if self.net.is_some() || self.rzx_active() {
+                    self.msg(Level::Warning, "End netplay or the RZX session before starting a unit test");
+                } else if let Err(e) = self.machine.load_state(&state) {
+                    self.msg(Level::Error, format!("Cannot debug {name}: {e}"));
+                } else {
+                    self.basic_cancel();
+                    self.input_watch.restart(&mut self.machine);
+                    self.machine.tape_eject();
+                    self.machine.set_cpu_speed(1);
+                    self.model_changed(self.machine.model());
+                    self.tape_dirty = true;
+                    self.history = History::new();
+                    self.rewind.clear();
+                    self.src.stop = None;
+                    self.source(SourceCmd::SetBuild(None));
+                    self.source(SourceCmd::SetDebugInfo(info));
+                    self.travel_loaded(&name, &[], zx::LoadKind::Snapshot);
+                    self.debug(DebugCmd::Break);
+                    let pc = self.machine.cpu().pc;
+                    self.src.stop = Some(zxdb::Stop { kind: zxdb::StopKind::Step, pc, at: self.src.engine.location(pc), mid_line: false });
+                    self.publish_status(true);
+                    self.publish_frame();
+                    self.msg(Level::Info, format!("{name}: paused at test entry. Step out to inspect its return."));
+                }
             }
             Command::TapeModeOnce(mode) => self.tape_mode_once = Some(mode),
             Command::RestartTape(mode) => match self.machine.restart_tape(mode) {

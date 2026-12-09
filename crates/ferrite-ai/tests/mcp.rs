@@ -40,7 +40,13 @@ async fn stdio_round_trip() {
     let client = ().serve(TokioChildProcess::new(cmd).unwrap()).await.expect("connect");
     let info = client.peer_info().expect("server info");
     assert_eq!(info.server_info.as_ref().map(|s| s.name.as_str()), Some("ferrite"));
-    assert!(info.instructions.as_deref().unwrap_or("").contains("run_build"));
+    let instructions = info.instructions.as_deref().unwrap_or("");
+    assert!(instructions.contains("run_build") && instructions.contains(r#"read_manual({"topic":"studio"})"#));
+    let guide = client
+        .call_tool(CallToolRequestParams::new("read_manual").with_arguments(args(json!({"topic":"studio","line_count":80}))))
+        .await
+        .unwrap();
+    assert!(text_of(&guide).contains("Learning loop for a game project"));
 
     let tools = client.list_all_tools().await.unwrap();
     let names: Vec<&str> = tools.iter().map(|t| t.name.as_ref()).collect();

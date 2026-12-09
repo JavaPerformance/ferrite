@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 use zx::Machine;
 use zx_history::{History, Pos};
 
-use crate::{CodeMap, bank_at_c000, is_bad};
+use crate::{CodeMap, bank_at_c000, is_bad, is_usr_ret};
 
 /// The machine before one instruction ran.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,11 +155,25 @@ fn scan_window(h: &mut History, m: &mut Machine, map: &CodeMap, from: Pos, to: P
     let mut entry: Option<Entry> = None;
     let mut clear = false;
     let mut guard = 0u64;
+    // In machine code that BASIC's `USR` entered (the ROM's PUSH BC ·
+    // RET at $34BA): a tape's boot code, say. Until it reaches the
+    // build's code, RAM the build does not know is not a crash there.
+    let mut usr = false;
+    let mut after_usr = false;
     while pos < to {
         let s = Step::of(m, pos);
         let ic = m.instruction_count();
         // A halted CPU's PC is past its HALT.
-        let bad = !s.halted && is_bad(map, s.pc, &s.op, s.bank);
+        let mut bad = !s.halted && is_bad(map, s.pc, &s.op, s.bank);
+        usr |= std::mem::take(&mut after_usr);
+        if usr {
+            if s.pc >= 0x4000 && map.is_code(s.pc, s.bank) == Some(true) {
+                usr = false;
+            } else if bad && s.pc >= 0x5B00 {
+                bad = false;
+            }
+        }
+        after_usr = s.op[0] == 0xC9 && is_usr_ret(m, s.pc);
         if bad && prev_bad == Some(false) {
             let since = ic - last_bad_ic.unwrap_or(ic0);
             if entry.is_none() || since > EPISODE_GAP {
