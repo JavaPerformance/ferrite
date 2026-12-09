@@ -37,6 +37,7 @@ case "${1:-}" in
         trap 'rm -rf "$staging"' EXIT
         export FERRITE_DIST="$staging/dist" FERRITE_HOST_ZXC="$shared/host-zxc"
         export FERRITE_WEB_PORT="$shared/web" FERRITE_STUDIO_MANUAL="$shared/documents/Ferrite-Studio-Manual.pdf"
+        export FERRITE_PROGRAMMERS_GUIDE="$shared/documents/Programmers-Guide.html"
         mkdir "$FERRITE_DIST"
         cp "$shared"/documents/{Ferrite-Studio-Manual.pdf,Programmers-Guide.html,Ferrite-Spectrum-Games.zip} "$FERRITE_DIST/"
         tools/package/"$2".sh

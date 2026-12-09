@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Check an extracted macOS bundle and record its post-signing executable digests."""
+import ctypes
+import hashlib
+import json
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+import zipfile
+
+
+def digest(file):
+    with file.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def main(app, native, shared, output):
+    root = Path(__file__).resolve().parents[2]
+    arch = platform.machine()
+    cpu, target = {"arm64": ("apple-m1", "aarch64-apple-darwin"),
+                   "x86_64": ("x86-64-v2", "x86_64-apple-darwin")}[arch]
+    info = json.loads((native / "build-info.json").read_text())
+    expected = dict(target=target, target_cpu=cpu, opt_level=2, lto="fat", codegen_units=1, strip="symbols")
+    if any(info[key] != value for key, value in expected.items()):
+        raise ValueError("Unexpected native macOS compiler settings")
+    for path, expected_hash in info["lock_sha256"].items():
+        if digest(root / path) != expected_hash:
+            raise ValueError(f"Lockfile changed since the native build: {path}")
+    shipped = {}
+    for name in ("ferrite", "zxc", "zx-lang-server", "ferrite-mcp"):
+        binary = app / "Contents/MacOS" / name
+        if digest(native / name) != info["binary_sha256"][name] or info["raw_profiles"][name] < 1:
+            raise ValueError(f"Missing native build or training evidence for {name}")
+        if subprocess.check_output(["lipo", "-archs", binary], text=True).strip() != arch:
+            raise ValueError(f"Wrong Mach-O architecture for {name}")
+        symbols = subprocess.check_output(["nm", "-a", binary], text=True)
+        if re.search(r"\st\s+__+(?:ZN|R)", symbols):
+            raise ValueError(f"Unstripped Rust text symbols in {name}")
+        subprocess.run([binary, "--version"], check=True)
+        shipped[name] = digest(binary)
+    driver = app / "Contents/Frameworks/libMoltenVK.dylib"
+    ctypes.CDLL(str(driver)).vkGetInstanceProcAddr
+    resources = app / "Contents/Resources"
+    with zipfile.ZipFile(shared / "documents/Ferrite-Spectrum-Games.zip") as collection:
+        tapes = [name for name in collection.namelist() if name.endswith(".tap")]
+        if len(tapes) != 22:
+            raise ValueError("Expected 22 tape images in the standalone game collection")
+        for name in tapes:
+            if (resources / name.split("/", 1)[1]).read_bytes() != collection.read(name):
+                raise ValueError(f"Mac and standalone game builds differ: {name}")
+    info.update(packaged_binary_sha256=shipped, moltenvk_version="1.4.1", moltenvk_sha256=digest(driver),
+                signing="ad hoc")
+    output.write_text(json.dumps(info, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main(*map(Path, sys.argv[1:]))

@@ -174,7 +174,7 @@ def main():
         info = json.loads((args.native_tools / "build-info.json").read_text())
         target = "x86_64-pc-windows-msvc" if windows else "x86_64-unknown-linux-gnu"
         require(info["version"] == version and info["target"] == target, "Native build provenance differs")
-        require(info["opt_level"] == 3 and info["lto"] == "fat" and info["codegen_units"] == 1
+        require(info["opt_level"] == 2 and info["lto"] == "fat" and info["codegen_units"] == 1
                 and info["target_cpu"] == "x86-64-v2" and info["panic"] == "unwind" and info["strip"] == "symbols",
                 "Unexpected release compiler settings")
         require(not windows or info["static_msvc_crt"], "The Windows package requires a static CRT")

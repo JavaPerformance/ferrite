@@ -81,7 +81,11 @@ install_resources() {
     mkdir -p "$dest/games/kit/tests"
     mkdir -p "$dest/screenshots"
     install -m 644 "$ROOT"/docs/screenshots/{cinder-convoy-studio,game-library,graphics-rooms,music-scopes}.png "$dest/screenshots/"
-    python3 "$ROOT/tools/package/guide.py" "$dest"
+    if [[ -n "${FERRITE_PROGRAMMERS_GUIDE:-}" ]]; then
+        install -m 644 "$FERRITE_PROGRAMMERS_GUIDE" "$dest/Programmers-Guide.html"
+    else
+        python3 "$ROOT/tools/package/guide.py" "$dest"
+    fi
     install -m 644 "$ROOT/docs/studio/AI-REFERENCE.md" "$dest/AI-REFERENCE.md"
     install -m 644 "$ROOT/tools/package/AGENTS.md" "$dest/AGENTS.md"
     if [[ -n "${FERRITE_STUDIO_MANUAL:-}" ]]; then

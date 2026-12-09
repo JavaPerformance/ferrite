@@ -12,7 +12,7 @@ version=${tag#v}
 marker="<!-- ferrite-release $source_sha $GITHUB_RUN_ID -->"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-files=(Ferrite-Windows-x86_64.zip Ferrite-Linux-x86_64.tar.gz Ferrite-Studio-Manual.pdf
+files=(Ferrite-Windows-x86_64.zip Ferrite-macOS-arm64.zip Ferrite-macOS-x86_64.zip Ferrite-Linux-x86_64.tar.gz Ferrite-Studio-Manual.pdf
        Programmers-Guide.html Ferrite-Spectrum-Games.zip BUILD-INFO.json SHA256SUMS)
 shopt -s dotglob nullglob
 contents=("$assets"/*)

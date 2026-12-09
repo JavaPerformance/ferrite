@@ -1,16 +1,14 @@
 # Ferrite Studio
 
+**[Windows x64 ZIP](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-Windows-x86_64.zip)** · **[Mac – Apple silicon](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-macOS-arm64.zip)** · **[Mac – Intel](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-macOS-x86_64.zip)** · **[Linux x86-64](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-Linux-x86_64.tar.gz)**
+
+Version 1.0.0-rc.2. Downloads become available when the release build passes and the candidate is published. [Build status](https://github.com/JavaPerformance/ferrite/actions/workflows/release.yml) · [System requirements](RELEASE-NOTES.md)
+
 Write a ZX Spectrum game in Boriel ZX BASIC, C or Z80 assembly. Build it, play it and debug it in the same window.
 
 - **A faster compiler for Boriel ZX BASIC.** Across 24 typed BASIC benchmarks on the emulated 48K, Ferrite’s generated Z80 code ran **3.67× as fast** as Boriel zxbc 1.19.0 at `-O2` (geometric mean). [Ferrite timings](crates/zxc/bench/baseline.txt) · [Boriel timings](crates/zxc/bench/scoreboard.txt)
 - **A new C compiler for the Z80.** Write the game logic in C, call your assembly routines and step through the result in the source debugger. Cinder Convoy below is a playable example. [C compiler and tools](crates/zxc/README.md)
 - **A Game Kit for all three languages.** Start with sprites, tile maps, input and sound already working, or open a complete game and change how it plays. [Game Kit](games/kit/README.md) · [Twenty editable games](games/anthology/README.md)
-
-## Download Ferrite Studio
-
-**1.0.0-rc.2 release assets** · [Windows 64-bit ZIP](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-Windows-x86_64.zip) · [Linux x86-64 archive](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-Linux-x86_64.tar.gz)
-
-These links become available when the candidate is published on GitHub. The compilers, Game Kit, games and illustrated manual come in one download. [Release notes and system requirements](RELEASE-NOTES.md)
 
 [![Ferrite’s project tree, Cinder Convoy running on the 48K, and its C source open side by side](docs/screenshots/cinder-convoy-studio.png)](docs/screenshots/cinder-convoy-studio.png)
 
@@ -18,8 +16,8 @@ These links become available when the candidate is published on GitHub. The comp
 
 ## Quick start
 
-1. Extract the **entire ZIP** on Windows and open **`ferrite.exe`**. On Linux, extract the archive and run `./ferrite`. Keep the tools and the `games` directory together.
-2. Copy the package’s `games` directory somewhere writable. In Studio, choose **File → Open project…** and select `games/anthology/wick-and-wicker/ferrite-game.toml` in your copy. Choose **Build & Run**, then click the Spectrum display to steer. The [game’s controls and rules](games/anthology/wick-and-wicker/README.md) explain how to guide the moths home.
+1. Extract the **entire ZIP** on Windows and open **`ferrite.exe`**. On macOS, extract `Ferrite.app` and open it. On Linux, extract the archive and run `./ferrite`. Keep the tools and the `games` directory together.
+2. Copy the package’s `games` directory somewhere writable (on a Mac, find it inside `Ferrite.app/Contents/Resources`). In Studio, choose **File → Open project…** and select `games/anthology/wick-and-wicker/ferrite-game.toml` in your copy. Choose **Build & Run**, then click the Spectrum display to steer. The [game’s controls and rules](games/anthology/wick-and-wicker/README.md) explain how to guide the moths home.
 3. Open **Tools → Music Studio** or **Tools → Graphics Studio** to work on sound and artwork. **Back to Studio** returns to the project. **Help** contains searchable instructions. Each desktop package includes the illustrated 200-page `Ferrite-Studio-Manual.pdf` and the offline `Programmers-Guide.html`.
 
 Choose another project from the [twenty-game collection](games/anthology/README.md), try the [Cinder Convoy bonus game](games/cinder-convoy/README.md), or build your own from the [programmer’s guide](docs/PROGRAMMERS-GUIDE.md).

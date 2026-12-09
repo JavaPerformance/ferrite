@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train and build Ferrite's four release executables on native x86-64 Linux or Windows."""
+"""Train and build Ferrite's four release executables on native Windows, Linux or macOS."""
 import argparse
 from contextlib import nullcontext
 import hashlib
@@ -19,7 +19,13 @@ ROOT = Path(__file__).resolve().parents[2]
 DESKTOP = ROOT / "crates/ferrite/Cargo.toml"
 TOOLS = {"zxc": "zxc", "zx-lang-lsp": "zx-lang-server", "ferrite-ai": "ferrite-mcp"}
 NAMES = ("ferrite", *TOOLS.values())
-TARGETS = {"x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"}
+OPT_LEVEL = 2
+TARGET_CPU = {
+    "x86_64-pc-windows-msvc": "x86-64-v2",
+    "x86_64-unknown-linux-gnu": "x86-64-v2",
+    "x86_64-apple-darwin": "x86-64-v2",
+    "aarch64-apple-darwin": "apple-m1",
+}
 
 
 def command_text(*args):
@@ -35,8 +41,8 @@ def toolchain():
     rust = command_text("rustc", "-vV")
     fields = dict(line.split(": ", 1) for line in rust.splitlines() if ": " in line)
     host = fields["host"]
-    if host not in TARGETS:
-        raise ValueError(f"Expected native Linux GNU or Windows MSVC x86-64, got {host}")
+    if host not in TARGET_CPU:
+        raise ValueError(f"Unsupported native release target {host}")
     suffix = ".exe" if "windows" in host else ""
     bundled = (Path(command_text("rustc", "--print", "target-libdir")).parent
                / "bin" / f"llvm-profdata{suffix}")
@@ -74,13 +80,13 @@ def build(host, suffix, target, profile_flag, resource):
     # The last matching prefix wins. OUT_DIR must map identically in both stages
     # even when the cargo targets are inside the checkout.
     mappings = [(ROOT, "/ferrite"), (cargo_home, "/cargo"), (sysroot, "/rust"), (target, "/ferrite-target")]
-    flags = ["-Ctarget-cpu=x86-64-v2", profile_flag]
+    flags = [f"-Ctarget-cpu={TARGET_CPU[host]}", profile_flag]
     flags.extend(f"--remap-path-prefix={path}={public}" for path, public in mappings)
     if "windows" in host:
         flags.append("-Ctarget-feature=+crt-static")
     env = {**os.environ, "CARGO_TARGET_DIR": str(target), "CARGO_INCREMENTAL": "0",
            "CARGO_BUILD_JOBS": os.getenv("CARGO_BUILD_JOBS", "4"),
-           "CARGO_PROFILE_RELEASE_OPT_LEVEL": "3", "CARGO_PROFILE_RELEASE_LTO": "fat",
+           "CARGO_PROFILE_RELEASE_OPT_LEVEL": str(OPT_LEVEL), "CARGO_PROFILE_RELEASE_LTO": "fat",
            "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "1", "CARGO_PROFILE_RELEASE_PANIC": "unwind",
            "CARGO_PROFILE_RELEASE_DEBUG": "false", "CARGO_PROFILE_RELEASE_STRIP": "symbols",
            "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
@@ -205,7 +211,7 @@ def release(work, output, ui):
                "train_and_merge": round(using_at - trained_at, 2),
                "profile_use_build": round(time.monotonic() - using_at, 2)}
     info = {"version": studio_version(), "target": host, "rustc": rust, "cargo": command_text("cargo", "--version"),
-            "llvm_profdata": llvm_version, "target_cpu": "x86-64-v2", "opt_level": 3, "lto": "fat",
+            "llvm_profdata": llvm_version, "target_cpu": TARGET_CPU[host], "opt_level": OPT_LEVEL, "lto": "fat",
             "codegen_units": 1, "panic": "unwind", "strip": "symbols", "static_msvc_crt": bool(suffix),
             "lock_sha256": {str(p.relative_to(ROOT).as_posix()): digest(p)
                             for p in (ROOT / "Cargo.lock", DESKTOP.with_name("Cargo.lock"))},

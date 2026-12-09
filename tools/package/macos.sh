@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # macOS release: dist/Ferrite-VERSION-macos.zip containing Ferrite.app.
-# RUN THIS ON A MAC (needs Xcode command line tools). Untested so far.
+# Run on macOS with Xcode command line tools.
 # Vulkan on macOS is MoltenVK: install the LunarG Vulkan SDK
 # (https://vulkan.lunarg.com/sdk/home#mac) and set VULKAN_SDK, or point
 # MOLTENVK_DYLIB at a libMoltenVK.dylib; it is bundled into the app.
@@ -15,7 +15,15 @@ APPDIR="$STAGE/Ferrite.app/Contents"
 mkdir -p "$APPDIR/MacOS" "$APPDIR/Resources/vulkan/icd.d" "$APPDIR/Frameworks"
 install_tools "$APPDIR/MacOS" "$CARGO_TARGET_DIR/release" "" strip
 install_resources "$APPDIR/Resources"
-cp "$MVK" "$APPDIR/Frameworks/libMoltenVK.dylib"
+lipo "$MVK" -verify_arch "$ARCH"
+if [[ "$(lipo -archs "$MVK")" == "$ARCH" ]]; then
+    cp "$MVK" "$APPDIR/Frameworks/libMoltenVK.dylib"
+else
+    lipo "$MVK" -thin "$ARCH" -output "$APPDIR/Frameworks/libMoltenVK.dylib"
+fi
+if [[ -n "${MOLTENVK_LICENSE:-}" ]]; then
+    install -m 644 "$MOLTENVK_LICENSE" "$APPDIR/Resources/MoltenVK-LICENSE.txt"
+fi
 cat > "$APPDIR/Resources/vulkan/icd.d/MoltenVK_icd.json" <<'JSON'
 { "file_format_version": "1.0.0",
   "ICD": { "library_path": "../../../Frameworks/libMoltenVK.dylib", "api_version": "1.2.0", "is_portability_driver": true } }
@@ -23,6 +31,9 @@ JSON
 ICONSET="$STAGE/ferrite.iconset"; mkdir -p "$ICONSET"
 for s in 16 32 128 256 512; do
     cp "$ROOT/tools/package/assets/ferrite-$s.png" "$ICONSET/icon_${s}x${s}.png"
+done
+for s in 16 32 128 256; do
+    cp "$ROOT/tools/package/assets/ferrite-$((s * 2)).png" "$ICONSET/icon_${s}x${s}@2x.png"
 done
 iconutil -c icns "$ICONSET" -o "$APPDIR/Resources/ferrite.icns"
 # Bundle version fields use numeric release components. Keep the semver label
