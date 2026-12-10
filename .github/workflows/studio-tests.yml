@@ -6,6 +6,14 @@ on:
         description: Full source commit to qualify
         required: true
         type: string
+      suite:
+        description: Studio test suite
+        type: choice
+        default: all
+        options:
+          - all
+          - libraries
+          - application
 
 permissions:
   contents: read
@@ -29,13 +37,16 @@ jobs:
           ref: ${{ inputs.source_commit }}
           persist-credentials: false
       - name: Check source and install build dependencies
+        id: dependencies
         run: |
           [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$SOURCE_COMMIT" ]]
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libdbus-1-dev libwayland-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers pkg-config glslc
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - name: Test Studio libraries with local protocol fixtures
+        if: inputs.suite != 'application'
         run: |
           cargo test --release --locked -p zx-assets -p zx-gfx -p zx-music -p ferrite-ai -p zx-crash -p zx-playreport -p zx-study -p zx-library --no-fail-fast -- --test-threads 3
       - name: Test the Studio application
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' && inputs.suite != 'libraries' }}
         run: cargo test --manifest-path crates/ferrite/Cargo.toml --locked --bins -- --test-threads 3

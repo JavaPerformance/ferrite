@@ -21,9 +21,18 @@ fn machine_hint_and_load_file() {
     let t = r.call(&mut ws, "machine_hint", &json!({"path": "glimmerwood.tzx"})).text_content();
     assert!(t.contains("best machine 128K, 100 % (certain)"), "{t}");
     assert!(t.contains("TZX hardware info"), "{t}");
-    let t = r.call(&mut ws, "machine_hint", &json!({"path": "build/glimmerwood.tap"})).text_content();
+    // Recreate the build-directory layout from the checked-in release fixture.
+    let project = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("ferrite-ai-tape-{}", std::process::id()));
+    std::fs::create_dir_all(project.join("build")).unwrap();
+    let showcase = games().join("showcase");
+    std::fs::copy(showcase.join("ferrite-game.toml"), project.join("ferrite-game.toml")).unwrap();
+    std::fs::copy(showcase.join("glimmerwood.tap"), project.join("build/glimmerwood.tap")).unwrap();
+    let mut built = Workspace::new(&project).unwrap();
+    let t = r.call(&mut built, "machine_hint", &json!({"path": "build/glimmerwood.tap"})).text_content();
     assert!(t.contains("best machine 128K, 100 %") && t.contains("ferrite-game.toml"), "{t}");
     assert_eq!(ws.machine.model(), zx::Model::Spectrum48k, "machine_hint does not touch the machine");
+    assert_eq!(built.machine.model(), zx::Model::Spectrum48k);
+    std::fs::remove_dir_all(project).unwrap();
     // Loaded without a model on an idle 48K: switched.
     let out = r.call(&mut ws, "load_file", &json!({"path": "glimmerwood.tap"}));
     assert!(!out.is_error, "{}", out.text_content());

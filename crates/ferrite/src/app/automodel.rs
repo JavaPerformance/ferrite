@@ -762,15 +762,15 @@ mod tests {
             zx::assess(&path.file_name().unwrap().to_string_lossy(), &data, &known, zx::Budget::FULL).unwrap()
         };
         // Glimmerwood's TAP (its project) and TZX (its hardware block): the 128K.
-        for t in ["showcase/build/glimmerwood.tap", "showcase/glimmerwood.tzx"] {
+        for t in ["showcase/glimmerwood.tap", "showcase/glimmerwood.tzx"] {
             let a = assess(t);
             assert_eq!((a.best, a.certain), (zx::Model::Spectrum128k, true), "{t}: {a:?}");
             assert!(matches!(plan(&a, &auto, zx::Model::Spectrum48k, false), Plan::Switch { .. }), "{t}");
         }
         // Glimmerwood's TAP from a 48K: on the 128K it plays the AY (the
         // registers, not by ear), as the studio and --headless run it.
-        let tap = games.join("showcase/build/glimmerwood.tap");
-        let Plan::Switch { model, .. } = plan(&assess("showcase/build/glimmerwood.tap"), &auto, zx::Model::Spectrum48k, false)
+        let tap = games.join("showcase/glimmerwood.tap");
+        let Plan::Switch { model, .. } = plan(&assess("showcase/glimmerwood.tap"), &auto, zx::Model::Spectrum48k, false)
         else {
             panic!("no switch")
         };
