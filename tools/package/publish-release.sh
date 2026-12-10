@@ -6,7 +6,17 @@ set -euo pipefail
 tag=$1 source_sha=$2 assets=$(cd "$3" && pwd)
 : "${GITHUB_RUN_ID:?}" "${GITHUB_REPOSITORY:?}"
 destination=${FERRITE_RELEASE_REPOSITORY:-$GITHUB_REPOSITORY}
-: "${GH_TOKEN:?A separate destination requires FERRITE_RELEASE_TOKEN with Contents access there}"
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    : "${GH_TOKEN:?A separate destination requires FERRITE_RELEASE_TOKEN with Contents access there}"
+else
+    # Use the operator's existing gh login for both the private run and the downloads repository.
+    gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" |
+        jq -e --arg sha "$source_sha" '.path == ".github/workflows/release.yml" and .head_sha == $sha
+            and .status == "completed" and .conclusion == "success"' >/dev/null || {
+                echo "The selected release build must have succeeded at the supplied commit." >&2
+                exit 1
+            }
+fi
 [[ "$destination" =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$ ]]
 version=${tag#v}
 marker="<!-- ferrite-release $source_sha $GITHUB_RUN_ID -->"
@@ -22,8 +32,8 @@ for name in "${files[@]}"; do
         echo "Missing or invalid release asset: $name" >&2; exit 1;
     }
 done
-jq -e --arg sha "$source_sha" --arg version "$version" --arg dest "$destination" \
-    '.source_commit == $sha and .version == $version and .release_repository == $dest' "$assets/BUILD-INFO.json" >/dev/null
+jq -e --arg sha "$source_sha" --arg version "$version" --arg dest "$destination" --arg run "$GITHUB_RUN_ID" \
+    '.source_commit == $sha and .version == $version and .release_repository == $dest and (.workflow_run | tostring) == $run' "$assets/BUILD-INFO.json" >/dev/null
 (cd "$assets" && sha256sum -c SHA256SUMS)
 
 # Resolve the destination's exact tag, including annotated tag objects. A

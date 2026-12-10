@@ -12,6 +12,18 @@ Release builds start manually. To publish, push the matching `v<VERSION>` tag, t
 
 For public downloads with private source, use a separate public distribution repository. Create the matching version tag on that repository’s own release-index commit. In the source repository, set the Actions variable `FERRITE_RELEASE_REPOSITORY` to its `owner/name` and the Actions secret `FERRITE_RELEASE_TOKEN` to a fine-grained token with **Contents: read and write** on that destination. Point all four README download links at the distribution repository before tagging the source. Only the final publish step uses that token. The public assets include the build record, packaged tools, example game sources and manuals. The application source stays in the original repository.
 
+To publish the exact packages from a successful manual build, use the GitHub CLI login that can read the source run and write releases in the downloads repository. From the build's source checkout, set `VERSION` and `GITHUB_RUN_ID` to the chosen version and run number. The public downloads repository needs its matching tag. These commands reuse the checked artifacts and consume no additional runner time.
+
+```sh
+export GITHUB_REPOSITORY=JavaPerformance/ferrite
+export FERRITE_RELEASE_REPOSITORY=JavaPerformance/ferrite-releases
+export GITHUB_RUN_ID
+assets=$(mktemp -d)
+source_sha=$(gh run view "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
+gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "Ferrite-$VERSION-release" --dir "$assets"
+tools/package/publish-release.sh "v$VERSION" "$source_sha" "$assets"
+```
+
 The main downloads are `Ferrite-Windows-x86_64.zip`, `Ferrite-macOS-arm64.zip`, `Ferrite-macOS-x86_64.zip` and `Ferrite-Linux-x86_64.tar.gz`. Extract the whole archive. Windows users open `ferrite.exe`, Mac users open `Ferrite.app`, and Linux users run `./ferrite`. The packaged compiler builds the included games without installing Rust.
 
 ## Local packaging
