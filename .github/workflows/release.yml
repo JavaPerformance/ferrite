@@ -179,11 +179,39 @@ jobs:
           brew list --versions bash >/dev/null || brew install bash
           echo "$(brew --prefix bash)/bin" >> "$GITHUB_PATH"
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
+      - name: Identify the native LLVM SDK
+        id: llvm-sdk
+        env:
+          RUNNER_IMAGE: ${{ matrix.runner }}
+          RECIPE: ${{ hashFiles('tools/package/llvm_sdk.py') }}
+        run: |
+          {
+            echo "$RUNNER_IMAGE $ARCH $MACOSX_DEPLOYMENT_TARGET $RECIPE"
+            xcodebuild -version
+            xcrun --sdk macosx --show-sdk-version
+            xcrun clang --version
+          } > "$RUNNER_TEMP/llvm-toolchain.txt"
+          echo "key=ferrite-llvm-sdk-$(shasum -a 256 "$RUNNER_TEMP/llvm-toolchain.txt" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Restore the native LLVM SDK
+        id: restore-llvm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ferrite-llvm-sdk
+          key: ${{ steps.llvm-sdk.outputs.key }}
+      - name: Build or verify the native LLVM SDK
+        run: python3 tools/package/llvm_sdk.py "$RUNNER_TEMP/ferrite-llvm-sdk"
+      - name: Save the SDK before building Ferrite
+        if: steps.restore-llvm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ferrite-llvm-sdk
+          key: ${{ steps.llvm-sdk.outputs.key }}
       - name: Train all four native executables and test the extracted app bundle
         run: |
           mkdir "$RUNNER_TEMP/shared"
           tar -C "$RUNNER_TEMP/shared" -xf "$RUNNER_TEMP/shared.tar"
-          python3 tools/package/native-pgo.py --build-llvm --output "$RUNNER_TEMP/native"
+          LLVM_SYS_221_PREFIX="$RUNNER_TEMP/ferrite-llvm-sdk" python3 tools/package/native-pgo.py --output "$RUNNER_TEMP/native"
           tools/package/ci-macos.sh "$RUNNER_TEMP/shared" "$RUNNER_TEMP/native" "$RUNNER_TEMP/package"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
