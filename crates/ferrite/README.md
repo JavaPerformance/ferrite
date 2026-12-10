@@ -491,10 +491,10 @@ ferrite [FILE | PROJECT]... [OPTIONS]
                               opened in studio mode
 
   --model <16k|48k|128k|plus2|plus2a|plus3|pentagon|tc2048>
-  --tape-128k <auto|basic128|usr0>
-                              how tapes start on the 128K models: auto (default:
-                              128 BASIC only when the tape needs it, else USR 0),
-                              always 128 BASIC, or always USR 0 (48K-compatible)
+  --tape-128k <auto|basic128|usr0|basic48>
+                              Auto chooses the start mode for the tape (default).
+                              basic128 enters 128 BASIC. usr0 enters 48 BASIC with
+                              paging available. basic48 locks paging until reset.
   --fullscreen
   --filter <sharp|smooth|crt|pal>
   --scale <N>                 initial window: N x the full-border frame (1-8, default 3)
@@ -560,24 +560,12 @@ second.
 
 ## Building
 
-Rust 1.95 or newer (edition 2024). Features:
+The desktop manifest declares Rust 1.95. Release builds use Rust 1.99.1. Run the commands below from `crates/ferrite`. For prerequisites and commands from the repository root, see the [source build instructions](../../README.md#build-from-source).
 
-- `library` (default): the game library; HTTPS through ureq + rustls
-  (ring), so building it needs a C compiler for the target (ring's
-  assembly/C). `--no-default-features` builds without it and without
-  network code.
-- `ai` (optional, off by default): the AI game designer (ferrite-ai:
-  tokio, reqwest with rustls/aws-lc, keyring). It cross-builds for Windows,
-  but its aws-lc C code needs the macOS SDK even for `cargo check`, so the
-  default build stays without it: `cargo build --features ai`.
-- `llvm` (optional): the LLVM recompiler engine and native BASIC; needs
-  LLVM 22, `/root/thingy/ferrite/.cargo/config.toml` sets
-  `LLVM_SYS_221_PREFIX`. The default build and the Windows/macOS cross
-  builds do not use it.
+- `library` and `ai` are enabled by default. They provide the game library and AI Designer. The TLS stack uses ring, which needs a C toolchain for the target. On Linux the keyring integration also needs the D-Bus development package. Use `--no-default-features` to build without the Library and Designer.
+- `llvm` enables Warp and native Sinclair BASIC with a developer installation of LLVM 22.1. Set `LLVM_SYS_221_PREFIX` to its prefix. The desktop release workflow uses `llvm-static` and bundles these features in the executable.
 
- The SPIR-V shaders are committed
-(`shaders/*.spv`); `build.rs` recompiles them with `glslc` only when it is
-installed and a `.glsl` source is newer, so normal builds need no Vulkan SDK.
+The repository includes compiled SPIR-V shaders (`shaders/*.spv`). Install `glslc` to rebuild them when editing the shader sources.
 
 ### Linux
 
@@ -597,7 +585,7 @@ cpal and gilrs. Both X11 and Wayland are supported; force X11 with
 ### Windows
 
 Native: `cargo build --release` with the MSVC or GNU toolchain. The Vulkan
-loader (`vulkan-1.dll`) comes with every GPU driver. Release builds use the
+loader (`vulkan-1.dll`) comes with a Vulkan-capable graphics driver. Release builds use the
 Windows subsystem (no console window) but attach to the console they were
 started from, so command-line output still appears.
 

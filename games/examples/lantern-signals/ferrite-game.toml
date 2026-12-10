@@ -1,0 +1,17 @@
+name = "lanterns"
+title = "Lantern Signals"
+model = "48k"
+source = "main.c"
+sources = ["../../anthology/bare48/io.asm"]
+formats = ["tap"]
+border = 0
+paper = 0
+ink = 7
+
+[assets]
+harbour = "gfx/harbour.zxa"
+
+[controls]
+select = "O/P steer left or right between the three lights"
+signal = "Space starts the first call or answers with the selected light"
+replay = "R shows the current call again"

@@ -1,28 +1,58 @@
 # Ferrite Studio
 
-**[Windows x64 ZIP](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-Windows-x86_64.zip)** · **[Mac – Apple silicon](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-macOS-arm64.zip)** · **[Mac – Intel](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-macOS-x86_64.zip)** · **[Linux x86-64](https://github.com/JavaPerformance/ferrite/releases/download/v1.0.0-rc.2/Ferrite-Linux-x86_64.tar.gz)**
+**[Windows x64 ZIP](https://github.com/JavaPerformance/ferrite-releases/releases/download/v1.0.0-rc.3/Ferrite-Windows-x86_64.zip)** · **[Mac – Apple silicon ZIP](https://github.com/JavaPerformance/ferrite-releases/releases/download/v1.0.0-rc.3/Ferrite-macOS-arm64.zip)** · **[Mac – Intel ZIP](https://github.com/JavaPerformance/ferrite-releases/releases/download/v1.0.0-rc.3/Ferrite-macOS-x86_64.zip)** · **[Linux x86-64 tar.gz](https://github.com/JavaPerformance/ferrite-releases/releases/download/v1.0.0-rc.3/Ferrite-Linux-x86_64.tar.gz)**
 
-Version 1.0.0-rc.2. Downloads become available when the release build passes and the candidate is published. [Build status](https://github.com/JavaPerformance/ferrite/actions/workflows/release.yml) · [System requirements](RELEASE-NOTES.md)
+The links above go live when **1.0.0-rc.3** is published. [All public releases](https://github.com/JavaPerformance/ferrite-releases/releases) · [System requirements](#system-requirements) · [Build from source](#build-from-source)
 
-Write a ZX Spectrum game in Boriel ZX BASIC, C or Z80 assembly. Build it, play it and debug it in the same window.
+Boot a ZX Spectrum, write a game in BASIC, C or Z80 assembly, and step through it in the debugger. **Ferrite BASIC is our independent Rust implementation of the Boriel ZX BASIC dialect.** José Manuel Rodríguez de la Rosa (“Boriel”) created the language and developed the upstream compiler with the Boriel BASIC contributors. Ferrite also includes a C compiler for the Z80 and a Game Kit for all three languages. Across 24 typed BASIC benchmarks on the emulated 48K, Ferrite BASIC’s generated code ran **3.67× as fast as Boriel zxbc** (geometric mean, zxbc 1.19.0 at `-O2`). [Ferrite timings](crates/zxc/bench/baseline.txt) · [Boriel timings](crates/zxc/bench/scoreboard.txt)
 
-- **A faster compiler for Boriel ZX BASIC.** Across 24 typed BASIC benchmarks on the emulated 48K, Ferrite’s generated Z80 code ran **3.67× as fast** as Boriel zxbc 1.19.0 at `-O2` (geometric mean). [Ferrite timings](crates/zxc/bench/baseline.txt) · [Boriel timings](crates/zxc/bench/scoreboard.txt)
-- **A new C compiler for the Z80.** Write the game logic in C, call your assembly routines and step through the result in the source debugger. Cinder Convoy below is a playable example. [C compiler and tools](crates/zxc/README.md)
+[![Ferrite Studio with the ZX Spectrum 48K startup screen between the Project and AI Designer panels](docs/studio/ux/02-studio-first-run-default-window.png)](docs/studio/ux/02-studio-first-run-default-window.png)
+
+*A freshly booted 48K Spectrum in Ferrite Studio, with the project on the left and the AI Designer on the right.*
+
+- **Ferrite BASIC.** Compile typed BASIC to Z80 machine code and load its tape on the Spectrum. The compiler, runtime and BASIC include files ship with Ferrite. [BASIC user guide](docs/programming/basic-user.md) · [Boriel attribution and licences](licenses/boriel/README.md)
+- **A new C compiler for the Z80.** Write the game logic in C, call your assembly routines and step through the result in the source debugger. [C compiler and tools](crates/zxc/README.md)
 - **A Game Kit for all three languages.** Start with sprites, tile maps, input and sound already working, or open a complete game and change how it plays. [Game Kit](games/kit/README.md) · [Twenty editable games](games/anthology/README.md)
 
-[![Ferrite’s project tree, Cinder Convoy running on the 48K, and its C source open side by side](docs/screenshots/cinder-convoy-studio.png)](docs/screenshots/cinder-convoy-studio.png)
+On Linux, extract the download and run `./install.sh` inside the extracted folder. It installs the whole Studio for your user and adds **Ferrite Studio** to the applications menu. You can then delete the extracted download. If you run a portable or development copy, choose **File → Install desktop launcher** to register that copy in place.
 
-*The rover takes a hit in the Ash Canal in [Cinder Convoy](games/cinder-convoy/README.md). Its C game logic is open on the right and its assembly routines are in the project tree on the left.*
+## System requirements
+
+The desktop Studio renders through Vulkan. The release packages include the emulator, assembler, Ferrite C and BASIC compilers, Game Kit and LLVM accelerators. To play a game or build one in Studio, extract the package for your machine. Rust, LLVM and the Vulkan SDK are development tools and can be left off a player's machine.
+
+| Download | What you need to run it |
+| --- | --- |
+| Windows x64 | Windows 10 or later (64-bit) on an Intel or AMD CPU supporting x86-64-v2. Install your GPU manufacturer's Vulkan-capable graphics driver. It supplies the Vulkan loader (`vulkan-1.dll`). The release links the Microsoft C runtime statically. [Windows target baseline](https://doc.rust-lang.org/rustc/platform-support/windows-msvc.html) |
+| macOS, Apple silicon or Intel | Choose Apple silicon for M-series Macs or Intel for an x86-64-v2 Mac. The app targets macOS 11 or later and needs Metal-capable graphics. Both ZIPs include MoltenVK, which runs Vulkan on Metal. The candidate is ad hoc signed. |
+| Linux x86-64 | An x86-64-v2 CPU, a glibc-based desktop with X11 or Wayland, and a Vulkan loader (`libvulkan.so.1`) plus a driver for your GPU. Ferrite also uses ALSA, libudev, D-Bus and libxkbcommon. The release workflow builds on Ubuntu 24.04. Older distributions can build from source against their own glibc. |
+
+If Studio reports a Vulkan error, list the devices its loader can see. From the extracted folder, run `.\ferrite.exe --list-gpus` in Windows PowerShell, `./ferrite --list-gpus` on Linux or `./Ferrite.app/Contents/MacOS/ferrite --list-gpus` on macOS. The command-line game compiler (`zxc`) can build tapes without a graphics device. [Platform checks and known limits](RELEASE-NOTES.md#compatibility-in-this-candidate)
 
 ## Quick start
 
 1. Extract the **entire ZIP** on Windows and open **`ferrite.exe`**. On macOS, extract `Ferrite.app` and open it. On Linux, extract the archive and run `./ferrite`. Keep the tools and the `games` directory together.
 2. Copy the package’s `games` directory somewhere writable (on a Mac, find it inside `Ferrite.app/Contents/Resources`). In Studio, choose **File → Open project…** and select `games/anthology/wick-and-wicker/ferrite-game.toml` in your copy. Choose **Build & Run**, then click the Spectrum display to steer. The [game’s controls and rules](games/anthology/wick-and-wicker/README.md) explain how to guide the moths home.
-3. Open **Tools → Music Studio** or **Tools → Graphics Studio** to work on sound and artwork. **Back to Studio** returns to the project. **Help** contains searchable instructions. Each desktop package includes the illustrated 200-page `Ferrite-Studio-Manual.pdf` and the offline `Programmers-Guide.html`.
+3. Open individual tabs from **Tools → Music** or **Tools → Graphics**. Drag their headers between docks, or right-click a header to choose its dock. Ferrite remembers the arrangement. **Help** contains searchable instructions. Each desktop package includes the illustrated 200-page `Ferrite-Studio-Manual.pdf` and the offline `Programmers-Guide.html`.
 
-Choose another project from the [twenty-game collection](games/anthology/README.md), try the [Cinder Convoy bonus game](games/cinder-convoy/README.md), or build your own from the [programmer’s guide](docs/PROGRAMMERS-GUIDE.md).
+To put artwork or music in your game, choose **Use in game…** in Tracker or Asset editor, then **Build & Run**. [Project assets and game labels](docs/studio/PROJECT-ASSETS.md)
+
+For a small first edit, redraw a harbour light or program a drum loop in the [two 48K demos](games/examples/README.md). The [games and demos index](games/README.md) also points to complete projects, from platform physics in Rooms to the same game written in assembly and C.
+
+## Programming guides
+
+| Subject | Learn by doing | Look up a detail |
+| --- | --- | --- |
+| Ferrite C | [Move a harbour light with O and P](docs/programming/c-user.md) | [Types, runtime, compiler options and assembly calls](docs/programming/c-reference.md) |
+| Ferrite BASIC | [Build a tide gauge and count safe crossings](docs/programming/basic-user.md) | [Language, Spectrum commands and Boriel compatibility](docs/programming/basic-reference.md) |
+| Game Kit | [Steer a ship to a beacon on the 48K and 128K](docs/programming/kit-user.md) | [Modules, frame sequence, sprites and calling contracts](docs/programming/kit-reference.md) |
+
+The same six guides are in **Help → Documentation**. Desktop packages include three printable books in the `Programming-Guides` folder.
 
 ## Inside the Studio
+
+**Code and play.** The rover takes a hit in the Ash Canal in Cinder Convoy. Its C game logic is open on the right and its assembly routines are in the project tree on the left. [Cinder Convoy](games/cinder-convoy/README.md)
+
+[![Ferrite’s project tree, Cinder Convoy running on the 48K, and its C source open side by side](docs/screenshots/cinder-convoy-studio.png)](docs/screenshots/cinder-convoy-studio.png)
 
 **Game Library.** Add a folder of tapes and snapshots to browse it by screenshot. This shelf includes Glimmerwood’s loading screen and a saved drive in Tideway.
 
@@ -38,15 +68,29 @@ Choose another project from the [twenty-game collection](games/anthology/README.
 
 ## Build from source
 
-Run these commands from the repository root. The desktop application has its own Cargo workspace.
+Start in the repository root with Rust and Cargo installed. The release workflow pins Rust **1.99.1**. Choose the native toolchain for your machine. [Install Rust with rustup](https://rustup.rs/)
+
+| Build host | Install before building Studio |
+| --- | --- |
+| Windows x64 | Install Visual Studio Build Tools with **Desktop development with C++**, including the Windows SDK. Use the `x86_64-pc-windows-msvc` Rust toolchain. [Microsoft setup guide](https://learn.microsoft.com/en-us/cpp/build/vscpp-step-0-installation?view=msvc-170) |
+| macOS | Install the Xcode Command Line Tools with `xcode-select --install`. To run the unbundled executable, install MoltenVK, for example with `brew install molten-vk`. [MoltenVK for Homebrew](https://formulae.brew.sh/formula/molten-vk) |
+| Ubuntu 24.04 | Install the native toolchain and headers with `sudo apt install build-essential pkg-config libasound2-dev libudev-dev libdbus-1-dev libwayland-dev libxkbcommon-dev`. For display, install `libvulkan1` and a driver such as `mesa-vulkan-drivers` for supported Intel/AMD graphics. |
+
+Build Studio and the standalone Spectrum compiler from their respective Cargo workspaces. The same commands work in PowerShell and a Unix shell.
 
 ```sh
-cargo build --release --locked --manifest-path crates/ferrite/Cargo.toml
-crates/ferrite/target/release/ferrite
-cargo test --release --locked
+cargo build --release --locked --manifest-path crates/ferrite/Cargo.toml --bin ferrite
+cargo build --release --locked -p zxc --bin zxc
 ```
 
-If you set `CARGO_TARGET_DIR`, the executable is in its `release` directory. The desktop uses Vulkan. The optional `llvm` feature adds the warp engine and native BASIC and requires LLVM 22. Packaging instructions cover the web player, resources and companion tools. [Build and package details](tools/package/README.md)
+| From the repository root | Windows PowerShell | Linux or macOS |
+| --- | --- | --- |
+| Start Studio | `.\crates\ferrite\target\release\ferrite.exe` | `./crates/ferrite/target/release/ferrite` |
+| Build the BASIC Game Kit demo | `.\target\release\zxc.exe build games/kit/demo-bas` | `./target/release/zxc build games/kit/demo-bas` |
+
+The game's tape is in `games/kit/demo-bas/build/`. If you set `CARGO_TARGET_DIR`, look for both executables in its `release` directory. The standard source build includes the Library and AI Designer. Precompiled shaders ship in the checkout. Install `glslc` when editing the shaders.
+
+To run the default core and compiler tests, use `cargo test --release --locked` from the repository root. For Studio's tests, use `cargo test --release --locked --manifest-path crates/ferrite/Cargo.toml`. For a developer build with Warp and native Sinclair BASIC, install LLVM 22.1, set `LLVM_SYS_221_PREFIX` to its installation prefix and add `--features llvm` to the Studio build command. The packaged releases embed LLVM. [Desktop build details](crates/ferrite/README.md#building) · [Release packaging and PGO](tools/package/README.md)
 
 ## Layout
 
@@ -60,10 +104,10 @@ If you set `CARGO_TARGET_DIR`, the executable is in its `release` directory. The
 | `crates/zx-netplay` | Two-player rollback netplay over UDP. |
 | `crates/z80-asm`, `crates/zx-pack`, `crates/zx-gfx`, `crates/zx-music` | The studio libraries: assembler; ZX0 + TAP/TZX builder with turbo loaders; screens, sprites, tiles, fonts and image conversion; PT3 tracker, Z80 player and beeper effects. |
 | `crates/z80-jit`, `crates/zx-basic` | LLVM recompiler ("warp") and the BASIC-to-native compiler (optional, LLVM 22). |
-| `crates/zxc`, `crates/zxc-*` | The Ferrite compilers: C (`zxc-c`) and Boriel ZX BASIC (`zxc-basic`) through one IR and Z80 backend, with `;@` routine contracts, `.fdbg` debug info, the runtime and the Game Kit bindings (`kit.h`, `kit.bas`); `zxc` builds projects mixing C, BASIC and asm (docs/compilers). |
+| `crates/zxc`, `crates/zxc-*` | The Ferrite compilers: C (`zxc-c`) and Ferrite BASIC (`zxc-basic`, implementing the Boriel dialect) through one IR and Z80 backend, with `;@` routine contracts, `.fdbg` debug info, the runtime and the Game Kit bindings (`kit.h`, `kit.bas`); `zxc` builds projects mixing C, BASIC and asm (docs/compilers). |
 | `crates/zx-library` | Game library: ZXDB through the ZXInfo API; downloads only titles whose distribution is permitted. |
 | `crates/zx-unit` | Z80 unit tests for game projects (`tests/*.toml`): call a routine with given registers and memory, check registers, flags, memory, screen and T-states. |
-| `crates/ferrite-ai` | AI game designer: the tool registry, the `ferrite-mcp` MCP server, the Claude API agent loop and the Claude Code / Codex CLI backends. |
+| `crates/ferrite-ai` | AI game designer: the tool registry, the `ferrite-mcp` MCP server, the local Ollama, LM Studio and llama.cpp connections, hosted model APIs, and the Claude Code, Codex and Gemini CLI backends. [Choose a Designer model](docs/studio/AI-REFERENCE.md#choose-a-designer-model). |
 | `crates/ferrite` | The desktop application (winit, ash/Vulkan, cpal, gilrs, egui). A separate cargo workspace. |
 | `games/kit`, `games/showcase`, `crates/ferrite-games` | The Ferrite Game Kit (Z80 engine), Glimmerwood, and their build/test harness. |
 | `ports/web`, `ports/esp32` | WebAssembly PWA (also the Android/iOS version); the T-Display-S3 AMOLED port. |
@@ -208,7 +252,7 @@ To connect an MCP client, launch the packaged `ferrite-mcp --project DIR --model
 
 ## Packaging
 
-GitHub Actions builds the Windows and Linux downloads with profile-guided optimization. Each archive includes the Studio, compiler, language server, MCP server, games and offline manuals. The packaging guide also covers local builds and the macOS recipe. [Release workflow](.github/workflows/release.yml) · [Packaging guide](tools/package/README.md)
+The GitHub Actions release workflow builds Windows x64, Linux x86-64, and Apple silicon and Intel Mac downloads on native runners with optimization level 2, fat LTO, profile-guided optimization and stripped symbols. Each archive includes the Studio, compiler, language server, MCP server, games and offline manuals. The packaging guide also covers local builds and the macOS recipe. [Release workflow](.github/workflows/release.yml) · [Packaging guide](tools/package/README.md)
 
 ## ESP32-S3
 
@@ -237,3 +281,9 @@ autopilot moving through each of its eight gardens and constant flaring.
 The test checks the game's overrun counter. Glimmerwood builds to `games/showcase/build/glimmerwood.tap`
 and a turbo `.tzx` through `zx-pack`. See [games/showcase/README.md](games/showcase/README.md)
 and [games/kit/README.md](games/kit/README.md).
+
+## Licence
+
+Copyright © 2026 Paul Anderson. The MIT licence covers Ferrite’s original software, documentation and example games. You can adapt and sell them. Keep the copyright and permission notice with copies or substantial portions. [MIT licence](LICENSE)
+
+Ferrite BASIC implements the Boriel ZX BASIC dialect independently. The optional, separately installed `zxbc` compiler and its libraries retain their upstream licences. Desktop builds link LLVM under Apache 2.0 with LLVM Exceptions and include `LLVM-NOTICES.txt`. The bundled Spectrum ROMs also carry separate terms. [Boriel attribution and licences](licenses/boriel/README.md) · [LLVM licence](https://llvm.org/LICENSE.txt) · [ROM terms](roms/README.copyright)
