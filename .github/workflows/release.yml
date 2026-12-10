@@ -8,8 +8,6 @@ on:
         type: boolean
         required: true
         default: false
-  push:
-    tags: ['v*']
 
 permissions:
   contents: read
@@ -302,7 +300,7 @@ jobs:
 
   publish:
     name: Publish the verified release
-    if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish)
+    if: github.ref_type == 'tag' && inputs.publish
     needs: [assemble, version]
     runs-on: ubuntu-24.04
     permissions:
