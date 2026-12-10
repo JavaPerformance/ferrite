@@ -1,8 +1,6 @@
 # Part B stages: detailed specifications
 
-Written 2026-12-08 by Claude at the user's request ("write detailed
-descriptions for these stages as you imagine them"), so another agent
-(Codex) can build them. Read `docs/HANDOVER.md` first: its rules
+These specifications describe the planned stages as of 2026-12-08. Read `docs/HANDOVER.md` first: its rules
 (section 4), its build and screenshot instructions (section 5) and its
 way of running a stage (section 6) apply to every stage here.
 

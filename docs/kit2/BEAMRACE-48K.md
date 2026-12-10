@@ -540,9 +540,9 @@ attempt's version 3 as the archived probe does):
 | v3, asm | steered | 1,504 (977) | 7,461 | 128 (10) | 117 | 2 | 69,757 T |
 
 The asm demo's 110,807 torn bytes are the figure measured on 2026-12-07,
-and v3's 80 / 117 overruns and 1 / 10 torn frames are Codex's. Codex
-counted frames with an isolated sprite split, 395-449 in frames on time;
-this scan finds a lone sprite (a group of one) split in 598 / 657 frames,
+and the earlier v3 replay recorded 80 / 117 overruns and 1 / 10 torn frames.
+It counted 395-449 on-time frames with an isolated sprite split.
+This scan finds a lone sprite (a group of one) split in 598 / 657 frames,
 overrun frames included and with a looser idea of isolated (footprints
 not touching), so the same effect, somewhat more of it. Counting every
 group, v3 splits 1,231 / 1,504. About 9 in 10 of today's split frames

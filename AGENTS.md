@@ -1,4 +1,4 @@
-# Instructions for coding agents (Codex, Claude, others)
+# Instructions for coding agents
 
 Start with the [Ferrite AI operator guide](docs/studio/AI-REFERENCE.md) for project and host workflows, screenshots, hardware and consent.
 

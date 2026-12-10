@@ -1,4 +1,4 @@
-# How a coding agent sees and drives Ferrite (for Codex, written 2026-12-09)
+# How a coding agent sees and drives Ferrite
 
 The [Ferrite AI operator guide](studio/AI-REFERENCE.md) covers scope, permission, guest versus host evidence and two runnable learning loops. The packaged `AI-REFERENCE.md` is the same document. Standalone MCP clients can call `read_manual({"topic":"studio"})` to read it.
 

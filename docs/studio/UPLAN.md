@@ -1274,7 +1274,7 @@ Builds on: `crates/zx-music` (Song model, PT3, renderer, Z80 player), the
 
 ## U6.1: the music studio's core (done 2026-12-08, most of it)
 
-Built by a Claude agent, 15:01-15:30. Everything plays into buffers: no
+Implemented between 15:01 and 15:30. Everything plays into buffers: no
 sound device is touched by the tests or the screenshot runs.
 
 **Built:**

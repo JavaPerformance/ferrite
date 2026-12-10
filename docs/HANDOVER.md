@@ -3,19 +3,16 @@
 For the December 9 release candidate, start with the [release notes](../RELEASE-NOTES.md), [package instructions](../tools/package/README.md) and [qualification record](RELEASE-QUALIFICATION.md). The dated notes below preserve the earlier development handover.
 
 
-Written 2026-12-08 about 10:45 by Claude, for whoever continues the work
-(Codex or another agent). Read this first. Then read `docs/ROADMAP.md`
+Development handover, 2026-12-08 at approximately 10:45. Read this first. Then read `docs/ROADMAP.md`
 and the plan for the track you take up. Everything a new agent needs
 should be here or linked from here. If something isn't, the history is in
 `docs/OVERNIGHT-2026-12-07.md`.
 
 **Current pickup, 9 December 2026.** Read the [Ferrite AI operator guide](studio/AI-REFERENCE.md) for the distinction between host, guest and project and for two reproducible operating exercises. The [release checks](RELEASE-QUALIFICATION.md) cover the Studio, individual workloads, packaging and outstanding native acceptance. Start at the [twenty-game collection](../games/anthology/README.md) or open the separate bonus [Cinder Convoy](../games/cinder-convoy/README.md). The 200-page manual is `Ferrite-Studio-Manual.pdf` in desktop distributions. Studio builds launched from the checkout find it at `dist/docs/Ferrite-Studio-Manual.pdf`. Run `python3 tools/package/manual.py dist/docs/Ferrite-Studio-Manual.pdf` to regenerate it. The user deferred the original steered 48K six-object sprite demo. Section 0 below is the historical handover.
 
-## 0. READ THIS FIRST: state at 18:20 on 2026-12-08 (Claude's usage nearly exhausted)
+## 0. READ THIS FIRST: state at 18:20 on 2026-12-08
 
-Claude's weekly usage was at 96 % when this was written, so these jobs may
-stop part way with no report. Everything below is what you need to finish
-them or tidy up after them. The stage-by-stage history is in section 3
+This snapshot records the jobs in progress and the information needed to resume them. The stage-by-stage history is in section 3
 and in `docs/OVERNIGHT-2026-12-07.md`.
 
 **Summary at 18:20:**
@@ -209,7 +206,7 @@ small leftovers).
 |---|---|---|
 | **U6.1: the music studio's core** (heavy, 15:01, due 17:30) | `docs/PART-B-STAGES.md` "U6", UPLAN "U6"; it extends `crates/zx-music` and `ui/music/` | `target/agent-m3`; `/tmp/claude-0/s/644348934172/scratchpad/u61/` |
 | **M12b step 1: cheaper calls** (heavy, 14:34, due 17:05; the user: "yes start step 1") | `docs/compilers/PROGRESS.md` "M12" items 3 and 5, plus a C blit twin in the benchmark | `target/agent-m8` |
-| **48K tear fix, fourth attempt** (light, 14:27, due 16:55; the user lifted the game pause for this one Kit job) | `docs/kit2/BEAMRACE-48K.md`; Codex's research in `tmp/reports/Sprites on the 48K Spectrum.md` | `target/agent-u5-app`; work in progress in `tmp/kit-48k-fix/wip-cells/` |
+| **48K tear fix, fourth attempt** (light, 14:27, due 16:55; the user lifted the game pause for this one Kit job) | `docs/kit2/BEAMRACE-48K.md`; the sprite timing research in `tmp/reports/Sprites on the 48K Spectrum.md` | `target/agent-u5-app`; work in progress in `tmp/kit-48k-fix/wip-cells/` |
 
 **If they stop part way:** check whether each one's done note is in
 PART-B-STAGES.md, then build and test as in section 3 ("If you take over
@@ -223,7 +220,7 @@ user wants all of it built):
 
 See `docs/studio/S7.md`, with shots in `docs/studio/ux/s7/`. It added the crate `zx-study`, the Study panel (Tools > Study…) and `ferrite --study`. On Glimmerwood it covers 69 % of RAM, the listing reassembles byte-identical, 190 of 191 routines that ran are labelled at their entry, and the lives POKE is proved by replay. AI tools: `study_summary`, `explain_routine` and `find_counters`. Our own games only; studies stay in the user's data folder. `tools/verify-all.sh` now also tests the studio's libraries (zx-assets, zx-gfx, zx-music, ferrite-ai, zx-crash, zx-playreport, zx-study).
 
-### The C compiler plan (the user, 14:33, after Codex's review)
+### The C compiler plan (the user, 14:33, after the compiler review)
 
 1. **Cheaper calls:** M12b items 3 and 5, plus a C blit with the asm's row-stepping in the benchmark (running).
 2. **Data sections with lifetimes:** a C `__section` attribute and linker regions for the 48K, with storage shared between the title and play checked by the linker. This is the path to *Glimmerwood 2* on the 48K.

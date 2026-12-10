@@ -377,7 +377,7 @@ pub struct SpriteScan {
     pub split_groups: u64,
     /// Frames with a split group.
     pub split_frames: usize,
-    /// Frames with a split group of one sprite (Codex's review counted these).
+    /// Frames with a split group of one sprite.
     pub isolated_frames: usize,
     /// Groups with a byte read as neither old nor new (torn).
     pub torn_groups: u64,
@@ -655,7 +655,7 @@ fn six_sprite_positive_control_tears() {
 
 /// Step 1's baseline for the second attempt's version 3 (compose, then
 /// copy; tmp/kit-48k-fix/wip-compose), injected into the asm demo as its
-/// probe did. Codex's review found 395-449 frames with an isolated sprite
+/// probe did. The earlier replay found 395-449 frames with an isolated sprite
 /// split that `tear_scan` passes. Needs the archived files: ignored.
 #[test]
 #[ignore]

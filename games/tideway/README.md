@@ -74,7 +74,7 @@ at any slot. Its Export writes the same records as asm.
 
 ## Sound
 
-**DONE 2026-12-09 01:15** (Claude; started 00:39; target dir
+**DONE 2026-12-09 01:15** (started 00:39; target dir
 `target/agent-m8`). The user asked for an engine with revs, a doppler
 effect past other cars and tyre screech. Changed: main.c, cold.asm,
 this README and crates/ferrite-games/tests/tideway.rs (no Kit file).
@@ -258,7 +258,7 @@ brackets).
 
 ## Speed, 2026-12-09 (DONE)
 
-Started 2026-12-08 23:38 (Claude; due 02:00). The user: "have a look at
+Started 2026-12-08 23:38 (due 02:00). The user: "have a look at
 tideway, make it faster". Scope: games/tideway/**, games/kit/road.asm and
 scale.asm (only Tideway uses them), and their tests. Target dir
 `target/agent-m8`. Backups and screenshots: tmp/tideway-speed/.

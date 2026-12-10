@@ -1,9 +1,7 @@
 # Performance view: what a Spectrum developer wants to see
 
-Work packet **S1** (user, 2026-12-06). Seeded by an idea from a Codex
-session (the statistics view should separate "is the emulator keeping up
-with the machine" from "is the game keeping up with its own budget"),
-extended here. **Phase 1 and phase 2's contention attribution, tear
+Work packet **S1** (user, 2026-12-06). The statistics view shows whether the host keeps up with the Spectrum
+and whether the game meets its frame budget. **Phase 1 and phase 2's contention attribution, tear
 detector and live per-routine costs are built (2026-12-06); see §10 for
 the status and where to resume.**
 
