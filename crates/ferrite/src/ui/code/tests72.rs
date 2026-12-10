@@ -158,8 +158,15 @@ fn fold_regions_on_game_files() {
     assert!(r.contains(&Region { start: 1, end: 4 }), "{r:?}");
     let c = game("kit/demo-c/main.c");
     let r = regions_of(FoldLang::C, &c);
-    assert!(r.contains(&Region { start: 25, end: 40 }), "draw_map's body, its closing brace shown: {r:?}");
-    assert!(r.contains(&Region { start: 28, end: 39 }), "the row loop");
+    let lines: Vec<_> = c.lines().collect();
+    let signature = lines.iter().position(|line| *line == "static void draw_map(void)").unwrap();
+    let start = signature + 1;
+    assert_eq!(lines[start], "{");
+    let close = start + lines[start..].iter().position(|line| *line == "}").unwrap();
+    let row = start + lines[start..close].iter().position(|line| line.trim_start().starts_with("for (uint8_t row")).unwrap();
+    let row_close = row + lines[row..close].iter().position(|line| *line == "    }").unwrap();
+    assert!(r.contains(&Region { start, end: close - 1 }), "draw_map's closing brace stays visible: {r:?}");
+    assert!(r.contains(&Region { start: row, end: row_close - 1 }), "the row loop: {r:?}");
     let r = regions_of(FoldLang::C, "#ifndef X\n#define X\nint a;\n#endif\n/* one\n   two */\nint f() { return 1; }\n");
     assert!(r.contains(&Region { start: 0, end: 2 }), "#ifndef..#endif: {r:?}");
     assert!(r.contains(&Region { start: 4, end: 5 }), "a block comment");

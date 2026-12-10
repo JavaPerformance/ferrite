@@ -4322,7 +4322,19 @@ mod tests {
                     continue;
                 }
                 n += 1;
-                let (want, got) = (Lang::of(Some(&p)), Lang::sniff(&t));
+                // An untitled buffer containing only a single comment has too little
+                // evidence to identify its language. A named file uses its extension.
+                let named = Lang::of(Some(&p));
+                let line = t.trim();
+                let lone_comment = !line.contains('\n') && match named {
+                    Lang::C => line.starts_with("//")
+                        || line.strip_prefix("/*").and_then(|s| s.split_once("*/"))
+                            .is_some_and(|(_, rest)| rest.is_empty()),
+                    Lang::Asm => line.starts_with(';'),
+                    _ => false,
+                };
+                let want = if lone_comment { Lang::Text } else { named };
+                let got = Lang::sniff(&t);
                 if got != want {
                     wrong.push(format!("{}: {got:?}, not {want:?}", p.display()));
                 }
