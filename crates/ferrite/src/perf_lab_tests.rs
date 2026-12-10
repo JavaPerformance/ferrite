@@ -1,4 +1,4 @@
-//! S1 phases 2-3's acceptance tests (docs/PART-B-STAGES.md): replay
+//! Performance replay tests: replay
 //! determinism, a forced overrun caught and replayed to the same cost, A/B
 //! on a known change, the game loop of a non-Kit program and of Swarm,
 //! the model matrix on Glimmerwood.

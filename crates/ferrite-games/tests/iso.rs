@@ -1,6 +1,6 @@
 //! K8: the isometric module (games/kit/iso.asm, `iso_`).
 //!
-//! * The spike (docs/kit2/PROGRESS.md "K8"): one room of 8 x 8 cells
+//! * The spike: one room of 8 x 8 cells
 //!   with blocks, 6 movers (24 x 24 pictures, boxes 12 x 12 x 12)
 //!   bouncing round it and off each other, timed update by update on the
 //!   emulated 48K and 128K (contention included); the frame rate each
@@ -10,7 +10,7 @@
 //!   byte, after every update of the spike.
 //! * Movement: walls, blocks, pushing, falling, landing, touching.
 
-use ferrite_games::{harness, kit2};
+use ferrite_games::{harness, kit_support};
 use zx_assets::iso::{art, Bx, Frame, Obj, Scene, AREA_H, CELL};
 
 const ROW: usize = 16; // ISO_ROW
@@ -192,10 +192,10 @@ fn updates(m: &mut zx::Machine, mark: u16, n: usize, mut each: impl FnMut(&zx::M
 fn iso_spike_frame_rate() {
     let mut report = String::new();
     for (n, small) in [(6usize, false), (4, false), (3, false), (6, true), (5, true), (4, true)] {
-        let a = kit2::assemble(&program(n, small));
+        let a = kit_support::assemble(&program(n, small));
         let code = a.symbol("code_end").unwrap() - 0x8000;
         for model in [zx::Model::Spectrum48k, zx::Model::Spectrum128k] {
-            let mut m = kit2::start_machine(&a, model, "ready");
+            let mut m = kit_support::start_machine(&a, model, "ready");
             // the room's drawing: from ready to the first mark
             let mut bad_lines = 0;
             let costs = updates(&mut m, a.symbol("mark").unwrap(), 400, |m| {
@@ -245,9 +245,9 @@ fn iso_spike_frame_rate() {
 
 /// The spike's room on the flat Z80, iso_init and iso_room called, no
 /// movers: slot `s`'s record address.
-fn flat_room() -> (kit2::Cpu, u16) {
-    let a = kit2::assemble(&program(0, true).replace("NMOV equ 0", "NMOV equ 1"));
-    let mut c = kit2::Cpu::new(&a);
+fn flat_room() -> (kit_support::Cpu, u16) {
+    let a = kit_support::assemble(&program(0, true).replace("NMOV equ 0", "NMOV equ 1"));
+    let mut c = kit_support::Cpu::new(&a);
     c.call_sym("iso_init");
     c.cpu.hl = c.sym("room");
     c.call_sym("iso_room");
@@ -256,7 +256,7 @@ fn flat_room() -> (kit2::Cpu, u16) {
     (c, tab)
 }
 
-fn put(c: &mut kit2::Cpu, tab: u16, slot: u16, flags: u8, b: [u8; 6]) {
+fn put(c: &mut kit_support::Cpu, tab: u16, slot: u16, flags: u8, b: [u8; 6]) {
     let r = tab + slot * 16;
     c.poke(r, flags | 0x80);
     for (i, v) in b.iter().enumerate() {
@@ -267,7 +267,7 @@ fn put(c: &mut kit2::Cpu, tab: u16, slot: u16, flags: u8, b: [u8; 6]) {
     c.poke(r + 9, (g >> 8) as u8);
 }
 
-fn mv(c: &mut kit2::Cpu, slot: u8, dx: i8, dy: i8) -> u8 {
+fn mv(c: &mut kit_support::Cpu, slot: u8, dx: i8, dy: i8) -> u8 {
     c.set_a(slot);
     c.cpu.de = dx as u8 as u16;
     c.cpu.bc = dy as u8 as u16;
@@ -275,7 +275,7 @@ fn mv(c: &mut kit2::Cpu, slot: u8, dx: i8, dy: i8) -> u8 {
     c.a()
 }
 
-fn fall(c: &mut kit2::Cpu, slot: u8, dz: i8) -> u8 {
+fn fall(c: &mut kit_support::Cpu, slot: u8, dz: i8) -> u8 {
     c.set_a(slot);
     c.cpu.de = dz as u8 as u16;
     c.call_sym("iso_fall");

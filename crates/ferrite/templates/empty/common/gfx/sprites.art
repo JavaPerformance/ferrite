@@ -1,4 +1,4 @@
-# Kit 1 sprites: 16x16, `#` is ink, anything else is paper; the mask is
+# Fixed 16x16 sprites, `#` is ink, anything else is paper; the mask is
 # the outline. `sprite LABEL SHIFTS` (8: smooth, 4: smaller).
 # New projects make gen/sprites.asm from this file.
 

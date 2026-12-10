@@ -71,7 +71,7 @@ fn profile_text(title: &str, v: &[(String, u16, u64)], frames: usize) -> String 
 #[test]
 #[ignore]
 fn m11_cold_profile() {
-    use ferrite_games::kit5::{until_scene, FE_ATTRACT, FE_PLAY, FE_TITLE};
+    use ferrite_games::front_end::{until_scene, FE_ATTRACT, FE_PLAY, FE_TITLE};
     let mut text = String::new();
     {
         let p = glimmerwood2::project();
@@ -239,7 +239,7 @@ fn m11_sizes() {
 #[test]
 #[ignore]
 fn m11_write_profiles() {
-    use ferrite_games::kit5::{until_scene, FE_ATTRACT, FE_PLAY, FE_TITLE};
+    use ferrite_games::front_end::{until_scene, FE_ATTRACT, FE_PLAY, FE_TITLE};
     let Some(d) = out_dir() else { return };
     std::fs::create_dir_all(&d).unwrap();
     let write = |name: &str, b: &zxc::project::ProjectBuild, prof: &[u32]| {

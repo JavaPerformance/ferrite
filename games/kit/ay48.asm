@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - ay48 (snd_ay48): is there an AY on this 48K?
+; Ferrite Game Kit - ay48 (snd_ay48): is there an AY on this 48K?
 ; Melodik-style interfaces and many modern clones put an AY at the 128K's
 ; ports ($FFFD select / read, $BFFD write). A game asks once at start-up
 ; and plays its AY music when there is one, else its beeper version

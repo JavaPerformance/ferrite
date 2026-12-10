@@ -4173,6 +4173,8 @@ impl Fx<'_, '_> {
             }
             let ev = self.expr(e);
             let (h, owned) = self.str_of(ev, e.loc());
+            // In a$ = a$ the borrowed handle points at the string about to
+            // be freed. Take ownership of the replacement while it is still valid.
             let new = self.own(h, owned);
             let old = self.b.load(Ty::Ptr, addr, false);
             self.call_rt("__zxc_free", vec![old]);

@@ -7,7 +7,7 @@
 mod beeper;
 mod composer;
 mod cues;
-mod providers;
+pub(crate) mod providers;
 mod routes;
 pub use routes::MusicAiPreferences;
 pub(super) use composer::ComposerEnv;
@@ -32,37 +32,10 @@ use super::Action;
 use super::assembler::Assembler;
 use crate::music_preview::MusicPreview;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Tab {
-    Tracker,
-    Cues,
-    /// U6.1: the same patterns as notes on a time grid.
-    PianoRoll,
-    /// U6.1: the on-screen piano (tuning per clock) and the key map.
-    Piano,
-    /// U6.1: the song on emulated machines, A/B, mute/solo, meters.
-    Machines,
-    /// U6.1: scopes, spectrum, spectrogram, registers, envelope.
-    Analysis,
-    Samples,
-    Ornaments,
-    Effects,
-    Export,
-}
-
-impl Tab {
-    fn task(self) -> super::help::tasks::Task {
-        use super::help::tasks::*;
-        match self {
-            Self::Tracker => TRACKER, Self::Cues => CUES, Self::PianoRoll => ROLL,
-            Self::Piano => PIANO, Self::Machines => MACHINES, Self::Analysis => SCOPES,
-            Self::Samples => SAMPLE, Self::Ornaments => ORNAMENT, Self::Effects => BEEPER, Self::Export => MUSIC_EXPORT,
-        }
-    }
-}
+use crate::config::TabId as Tab;
 
 impl MusicStudio {
-    pub(in crate::ui) fn help_task(&self) -> super::help::tasks::Task { self.tab.task() }
+    pub(in crate::ui) fn help_task(&self) -> super::help::tasks::Task { super::help::tasks::for_tab(self.tab) }
 }
 
 /// Where the preview is in the song: one entry per frame, in the edited
@@ -163,6 +136,7 @@ pub struct MusicStudio {
     bank: Option<cues::Bank>,
     new_cue_name: String,
     name: String,
+    pub(super) source: Option<(PathBuf, Vec<u8>)>,
     undo: Vec<Song>,
     redo: Vec<Song>,
     tracker: tracker::Tracker,
@@ -202,6 +176,7 @@ impl Default for MusicStudio {
             bank: None,
             new_cue_name: String::new(),
             name: "demo".into(),
+            source: None,
             undo: Vec::new(),
             redo: Vec::new(),
             tracker: tracker::Tracker::default(),
@@ -230,15 +205,32 @@ impl Default for MusicStudio {
 }
 
 impl MusicStudio {
+    pub(super) fn asset_name(&self) -> String {
+        match &self.bank { Some(bank) => format!("{}.fcues",bank.filename), None => format!("{}.pt3",self.name) }
+    }
+
+    pub(super) fn asset_bytes(&self) -> Result<Vec<u8>,String> {
+        if let Some(bank) = &self.bank { return bank.save(&self.song); }
+        if self.machines.ts_second.is_some() { return Err("Use Machines to export the TurboSound arrangement or choose a single AY song.".into()); }
+        zx_music::to_pt3(&self.song).map_err(|e| e.to_string())
+    }
+
     /// The sound output's preview input (None: no sound device).
     pub fn set_audio(&mut self, out: Option<crate::audio::Preview>) {
         self.rate = out.as_ref().map_or(48_000, |o| o.rate);
         self.preview = out.map(MusicPreview::new);
     }
 
+    pub fn selected_view(&self) -> Tab { self.tab }
+
+    pub(super) fn select_editor(&mut self, tab: Tab) {
+        if Tab::MUSIC_VIEWS.contains(&tab) && !matches!(tab, Tab::Composer | Tab::SignalMonitors) {
+            self.tab = tab;
+        }
+    }
+
     /// Open and play the song (visual tests).
     pub fn open_playing(&mut self) {
-        self.open = true;
         self.play_all();
     }
 
@@ -281,6 +273,7 @@ impl MusicStudio {
         if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("fcues")) {
             match cues::Bank::load(&bytes, name) {
                 Ok((bank, song)) => {
+                    self.source = Some((path.clone(),bytes.clone()));
                     self.bank = Some(bank);
                     self.song = song;
                     self.machines.ts_second = None;
@@ -291,7 +284,6 @@ impl MusicStudio {
                 }
                 Err(e) => self.status = format!("{}: {e}", path.display()),
             }
-            self.open = true;
             return;
         }
         let mut second_part = None;
@@ -345,6 +337,7 @@ impl MusicStudio {
                 self.composer.clear_draft();
                 self.machines.ts_second = second_part;
                 self.song = song;
+                self.source = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pt3")).then(|| (path.clone(), bytes));
                 self.name = name.clone();
                 self.export_label = zx_gfx::export::label(&name);
                 self.tracker = tracker::Tracker::default();
@@ -357,7 +350,6 @@ impl MusicStudio {
             }
             Err(e) => self.status = format!("{}: {e}", path.display()),
         }
-        self.open = true;
     }
 
     fn stop(&mut self) {
@@ -499,15 +491,16 @@ impl MusicStudio {
     }
 
     /// Every frame: closed, the preview stops; playing, the grid follows.
-    pub fn update(&mut self, ctx: &egui::Context) {
-        if (!self.open || self.tab != Tab::Analysis) && let Some(preview) = &self.preview {
+    pub fn update(&mut self, ctx: &egui::Context, dock_open: bool, scopes_visible: bool) {
+        let open = self.open || dock_open;
+        if !scopes_visible && (!self.open || self.tab != Tab::Scopes) && let Some(preview) = &self.preview {
             preview.enable_channel_scopes(false);
         }
-        if self.piano.abandoned(ctx) || (!self.open && !self.piano.notes().is_empty()) {
+        if self.piano.abandoned(ctx) || (!open && !self.piano.notes().is_empty()) {
             self.piano.clear();
             if let Some(p) = &self.preview { p.release_piano(); }
         }
-        if !self.open {
+        if !open {
             if self.preview.as_ref().is_some_and(|p| p.state().playing) {
                 self.stop();
             }
@@ -526,21 +519,22 @@ impl MusicStudio {
         let playing = self.preview.as_ref().is_some_and(|p| p.state().playing);
         self.toolbar(ui, actions, playing);
         ui.separator();
-        self.body(ui, assembler, actions);
+        self.body(self.tab, ui, assembler, actions);
     }
 
-    fn body(&mut self, ui: &mut egui::Ui, assembler: &mut Assembler, actions: &mut Vec<Action>) {
-        match self.tab {
+    fn body(&mut self, view: Tab, ui: &mut egui::Ui, assembler: &mut Assembler, actions: &mut Vec<Action>) {
+        match view {
             Tab::Tracker => self.tracker_tab(ui),
             Tab::Cues => self.cues_tab(ui, actions),
             Tab::PianoRoll => self.roll_tab(ui, self.playing_at()),
             Tab::Piano => self.piano_tab(ui),
             Tab::Machines => self.machines_tab(ui, actions),
-            Tab::Analysis => self.analysis_tab(ui),
+            Tab::Scopes => self.analysis_tab(ui),
             Tab::Samples => self.samples_tab(ui),
             Tab::Ornaments => self.ornaments_tab(ui),
-            Tab::Effects => self.effects_tab(ui, assembler, actions),
-            Tab::Export => self.export_tab(ui, assembler, actions),
+            Tab::BeeperEffects => self.effects_tab(ui, assembler, actions),
+            Tab::MusicExport => self.export_tab(ui, assembler, actions),
+            _ => unreachable!("not a song editor view: {view:?}"),
         }
     }
 
@@ -552,15 +546,26 @@ impl MusicStudio {
                 (Tab::PianoRoll, "Piano roll"),
                 (Tab::Piano, "Piano"),
                 (Tab::Machines, "Machines"),
-                (Tab::Analysis, "Scopes"),
+                (Tab::Scopes, "Scopes"),
                 (Tab::Samples, "Samples"),
                 (Tab::Ornaments, "Ornaments"),
-                (Tab::Effects, "🔊 Beeper effects"),
-                (Tab::Export, "📝 Export"),
+                (Tab::BeeperEffects, "🔊 Beeper effects"),
+                (Tab::MusicExport, "📝 Export"),
             ] {
-                ui.selectable_value(&mut self.tab, t, RichText::new(label).strong()).on_hover_text(t.task().tip);
+                ui.selectable_value(&mut self.tab, t, RichText::new(label).strong()).on_hover_text(super::help::tasks::for_tab(t).tip);
             }
         });
+        self.transport(ui, actions, playing, false);
+    }
+
+    pub(in crate::ui) fn docked(&mut self, view: Tab, ui: &mut egui::Ui, assembler: &mut Assembler, actions: &mut Vec<Action>) {
+        let playing = self.preview.as_ref().is_some_and(|p| p.state().playing);
+        self.transport(ui, actions, playing, true);
+        ui.separator();
+        self.body(view, ui, assembler, actions);
+    }
+
+    fn transport(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>, playing: bool, docked: bool) {
         self.cue_selector(ui, actions);
         ui.horizontal_wrapped(|ui| {
             if ui.button("▶ Song").on_hover_text("Play the song from the start (looping)").clicked() {
@@ -600,7 +605,9 @@ impl MusicStudio {
             }
             ui.separator();
             if self.bank.is_some() {
-                if ui.button("Manage cues").clicked() { self.tab = Tab::Cues; }
+                if ui.button("Manage cues").clicked() {
+                    if docked { actions.push(Action::ShowTab(Tab::Cues)); } else { self.tab = Tab::Cues; }
+                }
             } else if ui.button("New").clicked() {
                 self.machines.ts_second = None;
                 self.composer.clear_draft();
@@ -614,6 +621,7 @@ impl MusicStudio {
                     ..Song::default()
                 };
                 self.name = "song".into();
+                self.source = None;
                 self.tracker = tracker::Tracker::default();
                 self.roll.reset_viewport();
                 self.scope_source = None;
@@ -633,7 +641,10 @@ impl MusicStudio {
             }
             if ui.button(if self.bank.is_some() { "Cue .pt3…" } else { "💾 .pt3…" }).clicked() {
                 match zx_music::to_pt3(&self.song) {
-                    Ok(m) => actions.push(Action::SaveBytes { name: format!("{}.pt3", self.name), data: m }),
+                    Ok(m) => {
+                        let name = format!("{}.pt3", self.name);
+                        actions.push(if self.bank.is_some() || self.machines.ts_second.is_some() { Action::SaveBytes {name,data:m} } else { Action::SaveMusicAs {name,data:m} });
+                    }
                     Err(e) => self.status = format!("Cannot write a module: {e}"),
                 }
             }
@@ -936,7 +947,6 @@ impl MusicStudio {
     /// `clock:128k|pentagon|48k=MHZ`; `keys:protracker|vortex|musical`;
     /// `solo:N`, `mute:N`; `edit-demo` (a note drawn in the piano roll).
     pub fn open_view(&mut self, spec: &str) {
-        self.open = true;
         let target = |s: &str| match s {
             "48k" => zx_music::studio::Target::Ay48k,
             "pentagon" => zx_music::studio::Target::Pentagon,
@@ -947,10 +957,14 @@ impl MusicStudio {
         match spec.split_once(':').unwrap_or((spec, "")) {
             ("tracker", _) => self.tab = Tab::Tracker,
             ("cues", _) => self.tab = Tab::Cues,
-            ("roll", _) => self.tab = Tab::PianoRoll,
+            ("roll" | "piano-roll", _) => self.tab = Tab::PianoRoll,
             ("piano", _) => self.tab = Tab::Piano,
             ("machines", _) => self.tab = Tab::Machines,
-            ("scopes", _) => self.tab = Tab::Analysis,
+            ("scopes", _) => self.tab = Tab::Scopes,
+            ("samples", _) => self.tab = Tab::Samples,
+            ("ornaments", _) => self.tab = Tab::Ornaments,
+            ("beeper-effects", _) => self.tab = Tab::BeeperEffects,
+            ("export", _) => self.tab = Tab::MusicExport,
             ("ab", v) => {
                 let (a, b) = v.split_once(',').unwrap_or((v, "beeper"));
                 self.machines.a = target(a);
@@ -1093,6 +1107,10 @@ impl MusicStudio {
                 if ui.button("➡ Insert into the assembler").clicked() {
                     assembler.insert_text(text);
                     self.status = "Appended to the assembler's source".into();
+                }
+                if ui.button("Save player only…").on_hover_text("A relocatable PT3 player for registered songs. Includes all supported note tables.").clicked() {
+                    let source = zx_music::z80player::player_source(&Default::default());
+                    actions.push(Action::SaveBytes { name: "pt3-player.asm".into(), data: source.into_bytes() });
                 }
                 if ui.button("💾 Save .asm…").clicked() {
                     actions.push(Action::SaveBytes { name: format!("{name}.asm"), data: text.clone().into_bytes() });

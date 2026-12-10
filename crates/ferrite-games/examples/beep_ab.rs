@@ -13,7 +13,7 @@
 //!
 //! Two variants: glimmerwood-b2 (`b2_play`, the title frozen while the
 //! tune plays) and glimmerwood-b2-anim (the release's title loop, b2_ in
-//! frame_sync's idle time: the 48K sound rule, docs/kit2/BEEPER.md). For
+//! frame_sync's idle time: the 48K sound rule, docs/kit/BEEPER.md). For
 //! the second, `animated()` also compares the fireflies frame by frame
 //! with the AY title on a 128K, times the title's work, looks for sprite
 //! writes behind the beam, tries the keys and the demo, and writes
@@ -58,7 +58,8 @@ fn main() {
         eprintln!("beep_ab: games/showcase/title.asm is no longer 1.0's (no beeper title tune to replace): the A/B compares 1.0 only. Nothing done.");
         return;
     }
-    let out = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| "/tmp/claude-0/s/644348934172/scratchpad/beep".into()));
+    let out = std::env::args_os().nth(1).map(PathBuf::from)
+        .unwrap_or_else(|| ferrite_games::harness::shots_dir().join("beeper"));
     std::fs::create_dir_all(&out).unwrap();
     let mut report = String::new();
 

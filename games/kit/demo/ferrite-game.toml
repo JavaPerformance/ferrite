@@ -5,7 +5,7 @@ author   = "Ferrite"
 year     = 2026
 model    = "48k"
 models   = ["48k", "128k"]   # runs on both (double buffered on the 128K)
-best     = "128k"         # best on the 128K (double buffered); its TZX tells emulators so
+best     = "128k"         # the 128K adds AY sound and a hardware screen flip
 source   = "main.asm"
 formats  = ["tap", "tzx"]
 turbo    = "3x"
@@ -15,3 +15,7 @@ border   = 0
 paper    = 0
 ink      = 7
 entry    = "start"
+
+[controls]
+ship = "O/P move left/right, Q/A move up/down"
+sound = "Space plays the effect"

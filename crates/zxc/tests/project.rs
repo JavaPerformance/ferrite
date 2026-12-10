@@ -240,7 +240,7 @@ fn contract_outputs_through_runtime_pointers() {
 /// A value live across a contract call whose inputs and changes take
 /// every main register (A, DE, BC in, AF HL clobbered): placing the
 /// arguments must not move it into a register the routine changes (once
-/// "value %7 has no location", Kit 2's `spr_move`).
+/// "value %7 has no location", Kit's `spr_move`).
 #[test]
 fn value_kept_across_a_contract_taking_every_register() {
     const MV_ASM: &str = "mv:     ld hl,0\n        ret\n";

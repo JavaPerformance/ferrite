@@ -2,7 +2,8 @@
 //! BASIC differential tests and the temporary whole-program fallback
 //! (DESIGN.md section 1, "The zxbc fallback", and decision 8).
 //!
-//! zxbc is AGPL-3.0 and is only ever *run* as a separate program: it is
+//! Upstream zxbc 1.19.0 is AGPL-3.0-or-later (see `licenses/boriel/README.md`).
+//! Ferrite runs it as a separate program. It is
 //! never bundled, linked or a runtime dependency of Ferrite, and nothing
 //! here reads its sources. For development it is installed into
 //! `target/zxbc-venv` by `tools/zxbc-oracle.sh`; a project that opts into

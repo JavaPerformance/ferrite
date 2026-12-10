@@ -58,6 +58,7 @@ pub fn bar(
     hint: Option<&(String, f32)>,
     messages: Option<(crate::emu::Level, u32)>,
     chip: (&str, bool, &str),
+    spectrum_keys: bool,
     show_budget: bool,
     turbo_warning: Option<&str>,
 ) -> Option<Click> {
@@ -75,6 +76,9 @@ pub fn bar(
         {
             click = Some(Click::Machine);
         }
+        sep(ui);
+        let owner = if spectrum_keys { "⌨ Spectrum" } else { "⌨ Studio" };
+        ui.label(owner).on_hover_text("Keyboard input goes here. Click the picture to play or a Studio tool to edit.");
         sep(ui);
         // Speed.
         let speed = if st.debug_stopped {

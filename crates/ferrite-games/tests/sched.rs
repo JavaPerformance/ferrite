@@ -1,4 +1,4 @@
-//! Kit 2's task scheduler (games/kit/sched.asm) on a flat Z80: which
+//! Kit's task scheduler (games/kit/sched.asm) on a flat Z80: which
 //! tasks run on which update (periods, staggered phases), catching up
 //! (a due task runs once with all the elapsed frames), overruns counted
 //! against the task that passed the deadline, the second-screen runs on
@@ -11,7 +11,7 @@
 //! its number, A) and, if it is the `slow` one, moves `frames` on itself:
 //! it "took" that long.
 
-use ferrite_games::kit2::{self, Cpu, Map, TEST_DATA};
+use ferrite_games::kit_support::{self, Cpu, Map, TEST_DATA};
 
 const CODE: &str = "
 start:  ret
@@ -71,7 +71,7 @@ struct S {
 
 impl S {
     fn new() -> S {
-        let a = kit2::assemble(&kit2::program(Map::High, &["frame.asm", "sched.asm"], CODE));
+        let a = kit_support::assemble(&kit_support::program(Map::High, &["frame.asm", "sched.asm"], CODE));
         let mut c = Cpu::new(&a);
         c.poke(c.sym("fr_rate"), 1);
         c.call_sym("fr_tasks_init");
@@ -160,7 +160,7 @@ fn catch_up_runs_a_due_task_once() {
     let tasks = [(4i32, 0i32), (3, 1), (1, 0)];
     let mut count: Vec<i32> = tasks.iter().map(|(p, ph)| p - ph % p).collect();
     let mut last = [0u16; 3];
-    let mut rng = kit2::Rng(0x5EED);
+    let mut rng = kit_support::Rng(0x5EED);
     let (mut runs0, mut frames0) = (0, 0u32);
     for _ in 0..500 {
         let e = 1 + rng.u8() % 6;

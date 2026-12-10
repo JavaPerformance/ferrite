@@ -1,8 +1,17 @@
-//! Ferrite: a ZX Spectrum emulator with a Vulkan frontend.
+//! Ferrite's desktop Studio and command-line entry points.
+//!
+//! In the desktop app, `ui` turns gestures into actions and `app` dispatches
+//! them from the window event loop. The emulation thread in `emu` owns the
+//! running Spectrum. It receives machine commands and publishes frames and
+//! status for the UI. Follow that path to trace a menu action into the emulator.
+//!
+//! The off-screen renderer starts in `headless`. Source-level debugger
+//! clients start in `dap` and use standard input and output for the protocol.
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
+mod app_icon;
 mod audio;
 mod cli;
 mod config;
@@ -49,6 +58,8 @@ mod tape_export;
 /// U3: game templates, lessons, "one line, three ways".
 mod templates;
 mod lessons;
+#[cfg(feature = "llvm")]
+mod llvm_check;
 mod three_ways;
 /// S2.1: the turbo-CPU warning for beam-racing programs.
 mod turbo_warning;
@@ -69,6 +80,23 @@ fn main() -> ExitCode {
     #[cfg(windows)]
     attach_console();
     let cli = cli::Cli::parse();
+    #[cfg(target_os = "linux")]
+    if cli.install_desktop {
+        return match app_icon::launcher::install() {
+            Ok(path) => { println!("Installed Ferrite Studio launcher at {}", path.display()); ExitCode::SUCCESS }
+            Err(error) => { eprintln!("Could not install the Ferrite Studio launcher: {error}"); ExitCode::FAILURE }
+        };
+    }
+    #[cfg(feature = "llvm")]
+    if cli.test_llvm {
+        return match llvm_check::run() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if cli.dap {
         // Before the logger: stdout carries the protocol only (logs go to
         // stderr, warnings and up).

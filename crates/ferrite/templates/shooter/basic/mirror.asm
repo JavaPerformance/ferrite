@@ -1,4 +1,4 @@
-; The Sprites 2 frames and animations in the mirror region (the same
+; The animation frames and animations in the mirror region (the same
 ; bytes in bank 0 and bank 7, so the 128K's double buffer can draw them
 ; whichever bank is paged) and the glyph planes (font and tiles). Made
 ; from gfx/shooter.anim (gen/sprites.asm).

@@ -313,7 +313,7 @@ impl PlaytestUi {
             ui.selectable_value(&mut self.view, View::Findings, format!("Findings ({n})"));
             ui.selectable_value(&mut self.view, View::Clash, "Clash map");
             ui.add_enabled_ui(has_rooms, |ui| {
-                ui.selectable_value(&mut self.view, View::Rooms, "Rooms").on_disabled_hover_text("The game has no K4 map (room_cur and a map named \"world\")");
+                ui.selectable_value(&mut self.view, View::Rooms, "Rooms").on_disabled_hover_text("The game has no Kit room map (room_cur and a map named \"world\")");
             });
             ui.selectable_value(&mut self.view, View::Runs, format!("Runs ({})", s.runs.len()));
         });
@@ -375,7 +375,7 @@ impl PlaytestUi {
     fn rooms_ui(&mut self, ui: &mut egui::Ui) {
         let Some((s, _)) = &self.session else { return };
         if s.coverage.is_empty() {
-            ui.label("The game has no K4 map (room_cur and a map named \"world\"): rooms are not tracked.");
+            ui.label("The game has no Kit room map (room_cur and a map named \"world\"): rooms are not tracked.");
             return;
         }
         let machines: Vec<String> = s.coverage.iter().map(|c| c.machine.clone()).collect();

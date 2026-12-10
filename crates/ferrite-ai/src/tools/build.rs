@@ -42,12 +42,7 @@ pub fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             "new_project",
-            "Create a new game project in the project directory: ferrite-game.toml (the zx-pack build manifest), \
-             game.asm, and DESIGN.md (a design document outline to fill in). template=kit (default when the Ferrite \
-             Game Kit is available) copies the kit's Z80 engine (IM 2 interrupts, frame sync, text/glyphs, tile \
-             background, masked sprites, input, sound) into kit/ and starts a game on it; template=minimal is a small \
-             self-contained program. The template is checked to build before this returns. Refuses to overwrite an \
-             existing project unless overwrite=true.",
+            "Create and build-check a ZX Spectrum game. Choose language asm (default), c or basic and a kit or minimal template. Kit projects include their engine sources. Existing files require overwrite=true.",
             Effect::Writes,
             object(
                 json!({
@@ -55,6 +50,7 @@ pub fn tools() -> Vec<Tool> {
                     "title": {"type": "string", "maxLength": 32, "description": "Game title (shown on screen, TZX info)."},
                     "author": {"type": "string", "maxLength": 64},
                     "model": {"type": "string", "enum": ["48k", "128k"], "description": "Target machine. Default 48k."},
+                    "language": {"type":"string","enum":["asm","c","basic"],"description":"Default asm."},
                     "template": {"type": "string", "enum": ["kit", "minimal"]},
                     "overwrite": {"type": "boolean", "description": "Replace existing project files. Default false."}
                 }),
@@ -64,12 +60,12 @@ pub fn tools() -> Vec<Tool> {
         )
         .approval(|ws, a| {
             let mut v = Vec::new();
-            for f in [MANIFEST, "game.asm", "DESIGN.md"] {
-                if ws.exists(f) {
+            if let Ok((_, template, _)) = prepare_template(ws, a) {
+                for (path, _) in template.files.iter().filter(|(path, _)| ws.exists(path)) {
                     v.push(ApprovalRequest {
                         tool: "new_project".into(),
-                        kind: ApprovalKind::OverwriteFile { path: f.into() },
-                        summary: format!("replace {f} with a new project template"),
+                        kind: ApprovalKind::OverwriteFile { path: path.clone() },
+                        summary: format!("replace {path} with a new project template"),
                         proposal: None,
                     });
                 }
@@ -237,7 +233,7 @@ impl From<&ProjectBuild> for Expanded {
 /// Read a project file for a build, through the workspace (no links, not
 /// the designer's own directory); a path that climbs out of the project
 /// (`include "../x"`) is refused.
-fn reader(ws: &Workspace) -> impl Fn(&str) -> io::Result<Vec<u8>> + '_ {
+pub(super) fn reader(ws: &Workspace) -> impl Fn(&str) -> io::Result<Vec<u8>> + '_ {
     move |p: &str| {
         let rel = normalise(p);
         if rel.split('/').next() == Some("..") {
@@ -250,7 +246,7 @@ fn reader(ws: &Workspace) -> impl Fn(&str) -> io::Result<Vec<u8>> + '_ {
 
 /// List a project directory for the build (the Kit's modules): inside the
 /// project only, like `reader`.
-fn lister(ws: &Workspace) -> impl Fn(&str) -> io::Result<Vec<String>> + '_ {
+pub(super) fn lister(ws: &Workspace) -> impl Fn(&str) -> io::Result<Vec<String>> + '_ {
     move |d: &str| {
         let rel = normalise(d);
         if rel.split('/').next() == Some("..") {
@@ -693,6 +689,12 @@ fn project_info(ws: &mut Workspace, _a: &Args) -> Result<ToolOutput, String> {
                     m.source,
                     output_paths(&m).join(", ")
                 );
+                let _ = writeln!(s, "source languages: {}", m.source_languages().join(", "));
+                match &m.kit {
+                    Some(k) => { let _ = writeln!(s, "manifest Kit: {} (modules: {})", k.path,
+                        k.modules.as_ref().map_or_else(|| "all".to_owned(), |v| v.join(", "))); }
+                    None => s.push_str("no [kit] section (assembly can include Kit modules directly)\n"),
+                }
                 // The main source, `sources`, and the files they include.
                 let (mut files, mut lines) = (Vec::<String>::new(), 0);
                 for src in std::iter::once(&m.source).chain(&m.sources) {
@@ -755,7 +757,7 @@ fn sanitize_name(name: &str) -> Result<String, String> {
     Ok(n)
 }
 
-fn new_project(ws: &mut Workspace, a: &Args) -> Result<ToolOutput, String> {
+fn prepare_template(ws: &Workspace, a: &Args) -> Result<(NewProject, project::Template, String), String> {
     let name = sanitize_name(a.req_str("name")?)?;
     let p = NewProject {
         title: a.str("title").map(str::to_string).unwrap_or_else(|| name.clone()),
@@ -764,61 +766,88 @@ fn new_project(ws: &mut Workspace, a: &Args) -> Result<ToolOutput, String> {
         year: 2026,
         name,
     };
-    if !a.bool_or("overwrite", false) {
-        for f in [MANIFEST, "game.asm"] {
-            if ws.exists(f) {
-                return Err(format!("{f} already exists: this directory has a project (pass overwrite=true to replace it)"));
-            }
-        }
-    }
+    let language = a.str("language").unwrap_or("asm");
     let wanted = a.str("template");
+    let kit = ws.kit_dir.as_deref().filter(|_| wanted != Some("minimal"));
     let mut note = String::new();
-    let mut template = None;
-    if wanted != Some("minimal") {
-        match ws.kit_dir.as_deref().and_then(|d| project::kit(&p, d)) {
-            Some(t) => template = Some(t),
-            None if wanted == Some("kit") => note.push_str("the Game Kit was not found; "),
-            None => {}
+    let template = if language == "asm" {
+        kit.and_then(|dir| project::kit(&p, dir)).unwrap_or_else(|| project::minimal(&p))
+    } else {
+        if wanted == Some("kit") && kit.is_none() {
+            return Err("Install the Game Kit or choose template=minimal.".into());
         }
-    }
-    let mut template = template.unwrap_or_else(|| project::minimal(&p));
-    write_template(ws, &template)?;
-    // The template must build; if the kit's sources changed under it, fall
-    // back to the minimal template (and say why).
-    if let Err(e) = build_project(ws)
-        && template.kind == "kit"
-    {
-        let _ = write!(note, "the kit template did not build ({}), so the minimal template was used; ", e.lines().take(3).collect::<Vec<_>>().join(" / "));
-        for (path, _) in &template.files {
-            if let Ok(full) = ws.resolve(path) {
-                let _ = std::fs::remove_file(full);
-            }
-        }
-        template = project::minimal(&p);
-        write_template(ws, &template)?;
-    }
-    let report = match build_project(ws) {
-        Ok((b, _)) => {
-            let total: usize = b.output.report.blocks.iter().map(|b| b.len).sum();
-            format!("the template builds ({total} bytes of code and data)")
-        }
-        Err(e) => format!("WARNING: the template does not build: {e}"),
+        project::compiled(&p, language == "basic", kit)?
     };
-    let files: Vec<&str> = template.files.iter().map(|(p, _)| p.as_str()).filter(|p| !p.starts_with("kit/")).collect();
-    let kit_files = template.files.iter().filter(|(p, _)| p.starts_with("kit/")).count();
-    Ok(ToolOutput::text(format!(
-        "{note}created a {} project '{}' for the {}: {}{}. {report}. Next: fill in DESIGN.md, then edit game.asm and use run_build.",
-        template.kind,
-        p.title,
-        p.model,
-        files.join(", "),
-        if kit_files > 0 { format!(", kit/ ({kit_files} kit files; read their headers)") } else { String::new() },
-    )))
+    if wanted == Some("kit") && template.kind == "minimal" {
+        note.push_str("the Game Kit was not found; the minimal template was used; ");
+    }
+    Ok((p, template, note))
 }
 
-fn write_template(ws: &Workspace, t: &project::Template) -> Result<(), String> {
-    for (path, data) in &t.files {
-        ws.write(path, data)?;
+/// Build only from the proposed files. A broken template must be detected
+/// before it can overwrite an existing project.
+fn check_template(t: &project::Template) -> Result<(String, usize), String> {
+    let read = |p: &str| {
+        let path = normalise(p);
+        t.files
+            .iter()
+            .find(|(name, _)| name == &path)
+            .map(|(_, d)| d.clone())
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, path))
+    };
+    let list = |d: &str| {
+        let dir = normalise(d);
+        let mut names: Vec<_> = t
+            .files
+            .iter()
+            .filter_map(|(path, _)| {
+                let (parent, name) = path.rsplit_once('/').unwrap_or(("", path));
+                (dir == parent).then(|| name.to_owned())
+            })
+            .collect();
+        names.sort();
+        Ok(names)
+    };
+    let text = read(MANIFEST).map_err(|e| e.to_string())?;
+    let m = Manifest::parse(std::str::from_utf8(&text).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let b = zxc::project::build_project_with(&m, &read, &list).map_err(|e| format!("{} {:?}", e.message, e.errors))?;
+    Ok((m.source, b.output.report.blocks.iter().map(|b| b.len).sum()))
+}
+
+fn new_project(ws: &mut Workspace, a: &Args) -> Result<ToolOutput, String> {
+    let (p, mut template, mut note) = prepare_template(ws, a)?;
+    let (source, total) = match check_template(&template) {
+        Err(e) if template.kind == "kit" && a.str("language").unwrap_or("asm") == "asm" => {
+            let _ = write!(note, "the kit template did not build ({e}), so the minimal template was used; ");
+            template = project::minimal(&p);
+            check_template(&template)?
+        }
+        other => other?,
+    };
+    let mut previous = Vec::new();
+    for (path, _) in &template.files {
+        let dest = ws.resolve(path)?;
+        if dest.exists() && !a.bool_or("overwrite", false) {
+            return Err(format!("{path} already exists (pass overwrite=true to replace it)"));
+        }
+        previous.push(if dest.exists() { Some(ws.read(path)?) } else { None });
     }
-    Ok(())
+    for (i, (path, data)) in template.files.iter().enumerate() {
+        if let Err(mut err) = ws.write(path, data) {
+            for ((path, _), before) in template.files[..i].iter().zip(&previous).rev() {
+                let restored = match before {
+                    Some(bytes) => ws.write(path, bytes).map(|_| ()),
+                    None => ws.resolve(path).and_then(|p| std::fs::remove_file(p).map_err(|e| e.to_string())),
+                };
+                if let Err(e) = restored {
+                    let _ = write!(err, "; could not restore {path}: {e}");
+                }
+            }
+            return Err(err);
+        }
+    }
+    Ok(ToolOutput::text(format!(
+        "{note}created a {} project '{}' for the {}. The source is {source}; the template builds ({total} bytes of code and data). Edit {source} and use run_build.",
+        template.kind, p.title, p.model
+    )))
 }

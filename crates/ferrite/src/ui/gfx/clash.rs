@@ -3,7 +3,7 @@
 //! * **Plan**: the project's colour plan (`colours.asm`, which the game
 //!   assembles and reads: `zx_assets::clash::Plan`): the HUD and playfield
 //!   regions, the playfield's PAPER and INK, each sprite class's INK and
-//!   ownership (the Kit's Sprites 2 colour masks), and cell locks. Every
+//!   ownership (the Kit's Sprites colour masks), and cell locks. Every
 //!   edit is an undo step; Save writes the values in place in the file.
 //!   **Live**: the running game's screen with its clashing cells outlined
 //!   and counted, read from the Kit's sprite table in the machine's
@@ -736,7 +736,7 @@ impl ClashStudio {
                 label = "Unlock a cell".into();
             }
             let ui = &mut cols[1];
-            ui.label(RichText::new("Sprites (Sprites 2 colours)").strong());
+            ui.label(RichText::new("Sprite colours").strong());
             ui.label(RichText::new("Who colours a shared cell: the sprite the engine draws last (lower on the screen). Make a class \"never\" to give its cells to the others.").small().color(theme::TEXT_WEAK));
             egui::Grid::new("clash-sprites").num_columns(3).spacing([10.0, 6.0]).striped(true).show(ui, |ui| {
                 ui.label(RichText::new("Class").strong());

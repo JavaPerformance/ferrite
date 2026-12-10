@@ -45,7 +45,7 @@ pub fn tools() -> Vec<Tool> {
              address (after an assemble/build), its `;@` contract in one line (signature with registers, clobbers, \
              cost, ...; and errors in `;@` lines), and the comment block directly above it, on its line or right \
              below it (what it does, inputs, outputs, clobbered registers, cost). Data labels and constants are left \
-             out, and so is kit/ unless kit=true. In a C project each contract also shows the C prototype it has in \
+             out. kit=true includes the manifest-selected Kit modules and dependencies. In a C project each contract also shows the C prototype it has in \
              kit.h or asm.h (build/include/, written by build), in a BASIC project the DECLARE it has in kit.bas or \
              asm.bas, and the compiled C functions and BASIC SUBs/FUNCTIONs are listed with the registers they take. \
              Read contracts here before reading routine bodies.",
@@ -169,6 +169,20 @@ pub fn tools() -> Vec<Tool> {
 fn routines(ws: &mut Workspace, a: &Args) -> Result<ToolOutput, String> {
     let filter = a.str("filter").map(|f| f.trim().to_ascii_lowercase()).filter(|f| !f.is_empty());
     let kit = a.bool_or("kit", false);
+    let manifest = super::build::read_manifest(ws).ok();
+    let languages = manifest.as_ref().map(|m| m.source_languages()).unwrap_or_default();
+    let (c_project, basic_project) = (languages.contains(&"C"), languages.contains(&"BASIC"));
+    let kit_spec = manifest.as_ref().and_then(|m| m.kit.as_ref());
+    let kit_dir = kit_spec.map(|k| zx_pack::include::normalise(&k.path));
+    let in_kit = |path: &str| path.starts_with("kit/") || kit_dir.as_ref().is_some_and(|dir| {
+        path.rsplit_once('/').map_or("", |(d, _)| d) == dir
+    });
+    let mut selected = None;
+    if kit && !a.has("file") && let Some(spec) = kit_spec {
+        let mut all = zxc::kit::find_modules(&spec.path, &super::build::reader(ws), &super::build::lister(ws)).map_err(|e| e.join("\n"))?;
+        let order = zxc::kit::module_order(spec, &mut all).map_err(|e| e.join("\n"))?;
+        selected = Some(all.into_iter().filter(|m| order.contains(&m.name)).map(|m| m.path).collect::<std::collections::HashSet<_>>());
+    }
     let mut skipped_kit = false;
     let files: Vec<String> = match a.str("file") {
         Some(f) => vec![split_relative(f)?.join("/")],
@@ -180,14 +194,14 @@ fn routines(ws: &mut Workspace, a: &Args) -> Result<ToolOutput, String> {
                 .map(|(p, _)| p)
                 .filter(|p| is_source(p) && !p.starts_with("build/"))
                 .filter(|p| {
-                    let in_kit = p.starts_with("kit/");
+                    let in_kit = in_kit(p);
                     skipped_kit |= in_kit && !kit;
-                    kit || !in_kit
+                    !in_kit || (kit && selected.as_ref().is_none_or(|paths| paths.contains(p)))
                 })
                 .collect();
             v.sort();
             // The manifest's source first.
-            if let Ok(m) = super::build::read_manifest(ws)
+            if let Some(m) = &manifest
                 && let Some(i) = v.iter().position(|p| *p == m.source)
             {
                 let main = v.remove(i);
@@ -198,10 +212,6 @@ fn routines(ws: &mut Workspace, a: &Args) -> Result<ToolOutput, String> {
     };
     // A C or BASIC project: contracts as C prototypes or BASIC DECLAREs,
     // and the compiled functions (SUBs and FUNCTIONs).
-    let manifest = super::build::read_manifest(ws).ok();
-    let has = |ext: &str| manifest.as_ref().is_some_and(|m| std::iter::once(&m.source).chain(&m.sources).any(|f| f.to_ascii_lowercase().ends_with(ext)));
-    let (c_project, basic_project) = (has(".c"), has(".bas"));
-    let kit_dir = manifest.as_ref().and_then(|m| m.kit.as_ref()).map(|k| format!("{}/", k.path.trim_end_matches('/')));
     let mut records = std::collections::HashSet::new();
     if c_project || basic_project {
         for f in &files {
@@ -224,8 +234,9 @@ fn routines(ws: &mut Workspace, a: &Args) -> Result<ToolOutput, String> {
             Err(_) => continue,
         };
         let mut any = false;
+        let in_kit = in_kit(f);
         for r in parse_routines(&text) {
-            if filter.as_ref().is_some_and(|f| !r.name.to_ascii_lowercase().contains(f)) {
+            if filter.as_ref().is_some_and(|f| !r.name.to_ascii_lowercase().contains(f) && !(in_kit && format!("kit_{}", r.name.to_ascii_lowercase()).contains(f))) {
                 continue;
             }
             found += 1;
@@ -249,7 +260,6 @@ fn routines(ws: &mut Workspace, a: &Args) -> Result<ToolOutput, String> {
             body.push('\n');
             if let Some(c) = &r.contract {
                 let _ = writeln!(body, "  ;@ {}", clip(&c.to_line(), CONTRACT_CHARS));
-                let in_kit = f.starts_with("kit/") || kit_dir.as_ref().is_some_and(|k| f.starts_with(k.as_str()));
                 let st = if in_kit { zxc_contract::bind::Style::kit() } else { zxc_contract::bind::Style::asm() };
                 if c_project {
                     let h = if in_kit { "kit.h" } else { "asm.h" };

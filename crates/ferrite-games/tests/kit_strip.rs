@@ -38,7 +38,9 @@ fn stripping_unused_kit_routines() {
     tiny.generated.insert("main.c".into(), b"#include \"kit.h\"\nint main(void)\n{\n    kit_cls(0);\n    for (;;) {}\n}\n".to_vec());
     let mut m = tiny.manifest().unwrap();
     m.sources.clear();
-    m.kit.as_mut().unwrap().modules = Some(vec!["screen".into()]);
+    let kit = m.kit.as_mut().unwrap();
+    kit.modules = Some(vec!["screen".into()]);
+    kit.config.retain(|(name, _, _)| !name.to_ascii_lowercase().starts_with("spr_"));
     let (a, b) = saved("one routine (C)", &tiny, &m);
     assert!(b < a);
     // Asm-only projects are not stripped by default (build_path.rs checks

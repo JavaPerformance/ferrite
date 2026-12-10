@@ -1,4 +1,4 @@
-' A flick-screen platformer from Kit 4's demo, Rooms (games/rooms), in
+' A flick-screen platformer from Kit's demo, Rooms (games/rooms), in
 ' compiled BASIC: the same game as the C version of this template.
 '
 ' Pip climbs an old observatory looking for the sparks that went out:
@@ -16,7 +16,7 @@
 '
 ' The game here: leaving the room by an edge, the sparks, the enemies
 ' (crawlers walk, bats fly up and down), lives, the HUD, the attract
-' mode's player (auto_input). The front end is Kit 5's (front.asm: the
+' mode's player (auto_input). The front end is Kit's (front.asm: the
 ' title, menus, hi-scores, the attract mode replaying the last game);
 ' its record, rooms_game in cold.asm, names start, frame, auto_input,
 ' title, game_over and score below.

@@ -17,7 +17,7 @@ use winit::dpi::{LogicalSize, PhysicalSize};
 use winit::event::{DeviceEvent, ElementState, KeyEvent, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
-use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
+use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
 use crate::audio::{self, AudioOutput};
 use crate::cli::{Cli, Overrides};
@@ -95,6 +95,8 @@ struct App {
     cfg_dirty: Option<Instant>,
 
     window: Option<Arc<Window>>,
+    #[cfg(target_os = "linux")]
+    wayland_icon: Option<crate::app_icon::wayland::WindowIcon>,
     renderer: Option<Renderer>,
     studio_monitor: Option<(Renderer, Arc<Window>)>,
     renderer_failures: u32,
@@ -308,7 +310,7 @@ impl App {
             match std::fs::read(p) {
                 Ok(b) => {
                     let mut c = cfg.clone();
-                    ui.studio.file_opened(target, PathBuf::from(p), b, &mut c);
+                    ui.graphics_file_opened(target, PathBuf::from(p), b, &mut c);
                 }
                 Err(e) => log::warn!("{p}: {e}"),
             }
@@ -334,7 +336,7 @@ impl App {
             ui.note(Note::wrap("Couldn't open the project", e));
         }
         if project.is_some() && cli.open_window.last().is_some_and(|w| w == "music" || w.starts_with("music:") || w == "music-play") {
-            ui.open_tab(crate::config::TabId::Music);
+            ui.open_tab(ui.music.selected_view());
         }
         for p in &cfg.ui.symbol_files {
             match std::fs::read_to_string(p)
@@ -353,6 +355,8 @@ impl App {
             overrides,
             cfg_dirty: None,
             window: None,
+            #[cfg(target_os = "linux")]
+            wayland_icon: None,
             renderer: None,
             studio_monitor: None,
             renderer_failures: 0,
@@ -501,15 +505,19 @@ impl App {
             w = w.max(1440).min(sw * 9 / 10);
             h = h.max(900).min(sh * 9 / 10);
         }
-        let mut attrs = Window::default_attributes()
+        let mut attrs = crate::app_icon::window_attributes()
             .with_title("Ferrite")
             .with_inner_size(LogicalSize::new(w as f64, h as f64))
-            .with_min_inner_size(LogicalSize::new(176.0, 148.0))
-            .with_window_icon(Some(icon()));
+            .with_min_inner_size(LogicalSize::new(176.0, 148.0));
         if self.fullscreen {
             attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(None)));
         }
         let window = Arc::new(el.create_window(attrs).map_err(|e| format!("cannot create the window: {e}"))?);
+        #[cfg(target_os = "linux")]
+        {
+            self.wayland_icon = crate::app_icon::wayland::WindowIcon::new(el.owned_display_handle());
+            if let Some(icon) = &self.wayland_icon { icon.apply(&window); }
+        }
         let renderer = self.create_renderer(&window)?;
         let max_tex = 8192;
         let state = egui_winit::State::new(
@@ -554,9 +562,11 @@ impl App {
             self.close_studio_monitor();
             return;
         }
-        let attrs = Window::default_attributes().with_title("Ferrite · Spectrum monitor")
+        let attrs = crate::app_icon::window_attributes().with_title("Ferrite · Spectrum monitor")
             .with_inner_size(LogicalSize::new(704.0, 592.0)).with_active(false);
         let result = el.create_window(attrs).map_err(|e| e.to_string()).and_then(|w| {
+            #[cfg(target_os = "linux")]
+            if let Some(icon) = &self.wayland_icon { icon.apply(&w); }
             let renderer = self.create_renderer(&w)?;
             Ok((renderer, Arc::new(w)))
         });
@@ -592,9 +602,9 @@ impl App {
             }
             WindowEvent::RedrawRequested => {
                 let display = video::display_settings(&self.cfg, self.emu.status().model);
-                let mut framebuffer = |sink: &mut dyn FnMut(&[u32], u32, u32)| {
+                let mut framebuffer = |sink: &mut video::FrameSink<'_>| {
                     let frame = lock(&self.emu.shared.frame);
-                    sink(&frame.pixels, frame.width, frame.height);
+                    sink(&frame.pixels, frame.width, frame.height, frame.seq);
                 };
                 window.pre_present_notify();
                 if let Err(e) = renderer.render(FrameInput {
@@ -974,7 +984,6 @@ impl App {
         } else {
             self.file_name = Some(name.clone());
             self.emu.send(Command::LoadFile { name, data });
-            self.ui.game_loaded();
         }
     }
 
@@ -1121,7 +1130,6 @@ impl App {
                     self.file_name = Some(name.clone());
                     self.emu.send(Command::LoadFile { name, data });
                 }
-                self.ui.game_loaded();
                 self.cfg.add_recent(path);
                 self.mark_dirty();
             }
@@ -1199,7 +1207,6 @@ impl App {
                     // A tape may wait for machine choice (app/automodel.rs).
                     self.emu.send(Command::LoadFile { name, data });
                 }
-                self.ui.game_loaded();
                 self.cfg.add_recent(path);
                 self.mark_dirty();
                 // Cheats with the same name next to the game.
@@ -1816,15 +1823,29 @@ impl App {
             #[cfg(feature = "library")]
             Action::OpenLocal { path, member } => self.open_local(&path, member.as_deref()),
             Action::LoadBytes { name, data } => self.load_bytes(name, data),
-            Action::SaveBytes { name, data } => {
+            Action::ChooseGameAsset => {
+                let mut dialog = self.file_dialog(window).set_title("Add a game asset");
+                if let Some(dir) = self.ui.project.dir() { dialog = dialog.set_directory(dir); }
+                if let Some(path) = dialog.add_filter("Game assets", &["zxa", "anim", "pt3", "fcues", "scr", "bin"]).pick_file()
+                    && let Err(error) = self.ui.choose_game_asset(&path)
+                { self.ui.note(Note::wrap("Add game asset", error)); }
+            }
+            Action::AssetSettings(_) | Action::UseGraphicsAsset(_) | Action::UseMusicAsset | Action::UseExportAsset {..} | Action::EditMusicFile(_) => {}
+            action @ (Action::SaveMusicAs { .. } | Action::SaveBytes { .. }) => {
+                let saving_music = matches!(action,Action::SaveMusicAs {..});
+                let (name,data) = match action { Action::SaveMusicAs {name,data} | Action::SaveBytes {name,data} => (name,data), _ => unreachable!() };
                 let ext = name.rsplit_once('.').map(|(_, e)| e.to_string()).unwrap_or_default();
                 let mut d = self.file_dialog(window).set_file_name(&name);
+                if saving_music && let Some(dir) = self.ui.project.dir() { d = d.set_directory(dir); }
                 if !ext.is_empty() {
                     d = d.add_filter(ext.to_uppercase(), &[ext.as_str()]);
                 }
                 if let Some(p) = d.add_filter("All files", &["*"]).save_file() {
                     match std::fs::write(&p, &data) {
-                        Ok(()) => self.ui.note(Note::success(format!("Saved {}", p.display()))),
+                        Ok(()) => {
+                            self.ui.note(Note::success(format!("Saved {}", p.display())));
+                            if saving_music { self.ui.music_saved(p,data); }
+                        }
                         Err(e) => self.ui.note(Note::failed("save", &p, e)),
                     }
                 }
@@ -1839,7 +1860,7 @@ impl App {
                 {
                     match std::fs::read(&p) {
                         Ok(bytes) => {
-                            self.ui.studio.file_opened(target, p, bytes, &mut self.cfg);
+                            self.ui.graphics_file_opened(target, p, bytes, &mut self.cfg);
                             self.mark_dirty();
                         }
                         Err(e) => self.ui.note(Note::failed("open", &p, e)),
@@ -1959,7 +1980,7 @@ impl App {
                         Ok(bytes) => {
                             self.cfg.studio.last_dir = p.parent().map(Path::to_path_buf);
                             self.mark_dirty();
-                            self.ui.music.file_opened(p, bytes);
+                            self.ui.music_file_opened(p, bytes);
                         }
                         Err(e) => self.ui.note(Note::failed("open", &p, e)),
                     }
@@ -2161,6 +2182,11 @@ impl App {
                 }
             }
             Action::Screenshot => self.screenshot(),
+            #[cfg(target_os = "linux")]
+            Action::InstallDesktopLauncher => match crate::app_icon::launcher::install() {
+                Ok(_) => self.ui.toast(Level::Info, "Ferrite Studio is in your applications menu"),
+                Err(e) => self.ui.toast(Level::Warning, format!("Could not install the desktop launcher: {e}")),
+            },
             Action::Quit => {
                 if self.confirm(Media::Quit, "quitting", Action::Quit) {
                     el.exit();
@@ -2470,6 +2496,7 @@ impl App {
                 Event::Message(level, text) => self.ui.toast(level, text),
                 Event::Command(c, pressed) => self.pad_commands.push((c, pressed)),
                 Event::Loaded { name, info } => {
+                    self.ui.media_loaded(&self.egui_ctx, info.kind);
                     let kind = match info.kind {
                         zx::LoadKind::Snapshot => "snapshot",
                         zx::LoadKind::Tape => "tape",
@@ -2507,7 +2534,9 @@ impl App {
                     self.ui.toast(Level::Info, text);
                 }
                 Event::Rs232(bytes) => self.ui.periph.rs232(&bytes),
+                Event::TapePlaying => self.ui.focus.set(&self.egui_ctx, crate::ui::focus::Owner::Spectrum),
                 Event::TapeRestarted(start) => {
+                    self.ui.focus.set(&self.egui_ctx, crate::ui::focus::Owner::Spectrum);
                     let text = match start {
                         Some(s) => format!("Reloading the tape in {}", mode_name(s.mode)),
                         None => "Reloading the tape".to_string(),
@@ -2660,7 +2689,7 @@ impl App {
 
     fn redraw(&mut self, el: &ActiveEventLoop) {
         if let Some((_, monitor)) = &self.studio_monitor {
-            if self.cfg.ui.layout.workspace_tab().is_some() && self.cfg.ui.layout.mode == crate::config::UiMode::Studio {
+            if self.cfg.ui.layout.mode == crate::config::UiMode::Studio {
                 monitor.request_redraw();
             } else {
                 self.close_studio_monitor();
@@ -2777,7 +2806,7 @@ impl App {
         let mut seq = 0;
         let mut fb_copy: Option<(Vec<u32>, u32)> = None;
         let pattern = self.test_pattern.as_deref();
-        let mut copy_fb = |sink: &mut dyn FnMut(&[u32], u32, u32)| {
+        let mut copy_fb = |sink: &mut video::FrameSink<'_>| {
             let mut f = lock(&shared.frame);
             if let Some(old) = expect_new {
                 let until = Instant::now() + Duration::from_millis(5);
@@ -2793,7 +2822,7 @@ impl App {
                 Some(p) => (p, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32),
                 None => (f.pixels.as_slice(), f.width, f.height),
             };
-            sink(px, w, h);
+            sink(px, w, h, f.seq);
             seq = f.seq;
             if test_capture {
                 fb_copy = Some((px.to_vec(), w));
@@ -3303,22 +3332,6 @@ impl ApplicationHandler<UserEvent> for App {
     }
 }
 
-/// 32x32 window icon: the Spectrum's rainbow flash on black.
-fn icon() -> Icon {
-    const N: u32 = 32;
-    let stripes = [[0xD7u8, 0x00, 0x00], [0xD7, 0xD7, 0x00], [0x00, 0xD7, 0x00], [0x00, 0xD7, 0xD7]];
-    let mut rgba = Vec::with_capacity((N * N * 4) as usize);
-    for y in 0..N {
-        for x in 0..N {
-            // Diagonal bands in the lower right corner.
-            let d = x as i32 + y as i32 - 30;
-            let c = if (0..16).contains(&d) { stripes[(d / 4) as usize] } else { [0x10, 0x10, 0x10] };
-            rgba.extend_from_slice(&[c[0], c[1], c[2], 0xFF]);
-        }
-    }
-    Icon::from_rgba(rgba, N, N).expect("valid icon")
-}
-
 /// Every file under `dir` with its path relative to `root` ('/'-separated).
 pub(crate) fn collect_files(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
@@ -3356,6 +3369,7 @@ pub(crate) fn collect_files(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<
 fn mode_name(mode: zx::Tape128Mode) -> &'static str {
     match mode {
         zx::Tape128Mode::Usr0 => "USR 0 mode",
+        zx::Tape128Mode::Basic48 => "48 BASIC",
         _ => "128 BASIC",
     }
 }

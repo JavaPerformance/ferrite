@@ -64,7 +64,7 @@ fn atlas_preserves_indexed_tags_trim_alpha_and_pivot_through_edit_and_export() {
     assert_ne!(asm, before);
     s.open(&dir.join("pilot.zxa")).unwrap();
     assert!(s.doc.image("pilot_0").unwrap().ink_at(4, 5));
-    let kit = include_str!("../../../../../../games/kit/sprites2.asm");
+    let kit = include_str!("../../../../../../games/kit/sprite_frames.asm");
     let commands =
         kit.lines().filter(|line| line.starts_with("ANIM_") && line.contains(" equ ")).collect::<Vec<_>>().join("\n");
     let assembled = format!("org $8000\n{commands}\n{}", String::from_utf8(asm).unwrap());

@@ -33,7 +33,7 @@ pub fn tools() -> Vec<Tool> {
     vec![
         Tool::new(
             "clash_report",
-            "The colour clash heat map of a recorded session of the project's game (Game Kit Sprites 2 games): \
+            "The colour clash heat map of a recorded session of the project's game (Game Kit Sprites games): \
              the session is replayed headless and, each time the engine has drawn, the Kit's sprite table is \
              read (which sprite is where, which cells it colours, with what). Reports how many frames clashed, \
              the score (clashing cell-frames), the hottest cells (column,row) with the first frame each \

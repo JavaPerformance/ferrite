@@ -1,7 +1,7 @@
 //! Glimmerwood 2 (games/glimmerwood2): Kit stage K18, the showcase.
-//! *Glimmerwood* (games/showcase, asm) rebuilt in C on Kit 2: Sprites 2,
+//! *Glimmerwood* (games/showcase, asm) rebuilt in C on Kit: Sprites,
 //! collision, the framework (K5 front end), on the original's assets: the
-//! same tiles, font and logo glyphs, the same sprite art (as Sprites 2
+//! same tiles, font and logo glyphs, the same sprite art (as Sprites
 //! frames: hotspot at the top-left, so a sprite's point is the original's
 //! S_X, S_Y; hitbox 11 x 11 from there, so two boxes overlap exactly when
 //! the original's `collide` test |dx| < 11 and |dy| < 11 holds), the same
@@ -9,8 +9,7 @@
 //! levels (`levels::all`, as a C header with ZX0-packed maps), the same
 //! music and note tables.
 //!
-//! Build variants (the clash strategy per model, docs/kit2/PROGRESS.md
-//! K18): `project()` is the plain build (designed for clash: black paper,
+//! Build variants for the per-model clash strategy: `project()` is the plain build (designed for clash: black paper,
 //! only Pip paints his cells, creatures take the colour of the light);
 //! `project_variant(Variant::Ulaplus)` loads a ULAplus palette for the
 //! classes' attributes; `Variant::Timex` uses the TC2048's 8x1 hi-colour
@@ -77,7 +76,7 @@ pub fn levels_h(levels: &[Level]) -> String {
     out
 }
 
-/// The Sprites 2 frames: (hot, low) sources. The low ones (spider,
+/// The animation frames: (hot, low) sources. The low ones (spider,
 /// wraith, puff: rarely drawn or only in some gardens) go in main memory,
 /// the others in the mirror region (both screens' banks on the 128K).
 pub fn sprites_asm() -> (String, String) {

@@ -1,4 +1,4 @@
-//! The Help tab (UX.md U1-10, F19): Documentation (the read-me, built in so
+//! The Help tab: Documentation (the read-me, built in so
 //! it works offline), What's new and About; and the simple markdown the AI
 //! designer's replies use too.
 
@@ -15,7 +15,7 @@ const QUICK_START: &str = "\
 ### Make and run a game
 Open the Project tab, choose New…, pick a template and create the project. Edit source opens its main file. Build & Run builds the tape and starts it on the Spectrum. Build output shows the result. If a line failed, select Open first error to jump to the Editor.
 ### Edit music and graphics
-Open Music studio or Graphics studio from Tools. In Music Studio, use the tracker or piano roll for notes and the co-composer for a draft you can audition before applying. Back to Studio returns to the ordinary workspace.
+Open individual tabs from Tools → Music or Tools → Graphics. Drag a tab header to another dock or right-click it to choose a dock. Try Tracker beside Scopes while playing a song, or Sprites beside Tiles while drawing.
 ### Find your way back
 View lets you switch between Play mode and Studio mode. Reset layout in that menu restores the default arrangement of docks. Click the Spectrum or press Esc to give it the keyboard. Help > Keyboard shortcuts lists the commands for the active platform.";
 
@@ -28,7 +28,15 @@ const GUIDES: &[(&str, &str)] = &[
     ("Compiler", include_str!("../../../../crates/zxc/README.md")),
     ("Debugger", include_str!("../../../../docs/studio/DAP.md")),
     ("Programmer’s guide", include_str!("../../../../docs/PROGRAMMERS-GUIDE.md")),
+    ("C user guide", include_str!("../../../../docs/programming/c-user.md")),
+    ("C reference", include_str!("../../../../docs/programming/c-reference.md")),
+    ("BASIC user guide", include_str!("../../../../docs/programming/basic-user.md")),
+    ("BASIC reference", include_str!("../../../../docs/programming/basic-reference.md")),
+    ("Game Kit user guide", include_str!("../../../../docs/programming/kit-user.md")),
+    ("Game Kit reference", include_str!("../../../../docs/programming/kit-reference.md")),
+    ("Boriel ZX BASIC credits and licences", include_str!("../../../../licenses/boriel/README.md")),
     ("Ferrite handbook", README),
+    ("Game assets", include_str!("../../../../docs/studio/PROJECT-ASSETS.md")),
 ];
 
 /// The hardware test tape (games/hwtest), built in for Help > Hardware
@@ -52,7 +60,7 @@ pub const WHATS_NEW: &str = "\
 - **Settings for this game**: what a game, the library or detection changes stays with that game. \
   The machine in the status bar shows what changed, with **Undo**; \
   **📌 Remember for this game** keeps it for next time.
-- **Keyboard focus**: the Spectrum has the keys until you click a tool; **Esc** gives them back. \
+- **Keyboard focus**: running a tape or project gives the Spectrum the keys. The status bar shows who has them. Click a tool to edit or the picture to play. \
   **Left Alt** opens the menus (Alt+P the command palette) wherever the keys are.
 - **Assembler**: **Ctrl+F** finds (Enter next, Shift+Enter previous), **Ctrl+G** goes to a line, \
   and the tab shows ⚫ while the file has unsaved changes.
@@ -148,12 +156,12 @@ impl Help {
                     if ui.button("Search Studio help").on_hover_text("Find a task or a heading in the built-in guides").clicked() {
                         self.browser.search(tasks::PROJECT);
                     }
-                    browser::manual_link(ui);
+                    browser::manual_link(ui, GUIDES[self.guide].0);
                 });
                 let previous = self.guide;
                 ui.horizontal_wrapped(|ui| {
                     ui.label("Guide");
-                    egui::ComboBox::from_id_salt("help-guide").selected_text(GUIDES[self.guide].0).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt("help-guide").height(520.0).selected_text(GUIDES[self.guide].0).show_ui(ui, |ui| {
                         for (i, (label, _)) in GUIDES.iter().enumerate() {
                             ui.selectable_value(&mut self.guide, i, *label);
                         }
@@ -175,7 +183,7 @@ impl Help {
                     if sections.len() > 1 {
                         ui.horizontal_wrapped(|ui| {
                             ui.label("Section");
-                            egui::ComboBox::from_id_salt("help-section").selected_text(title(self.section)).show_ui(ui, |ui| {
+                            egui::ComboBox::from_id_salt("help-section").height(460.0).selected_text(title(self.section)).show_ui(ui, |ui| {
                                 for i in 0..sections.len() {
                                     ui.selectable_value(&mut self.section, i, title(i));
                                 }
@@ -227,10 +235,13 @@ pub fn about(ui: &mut egui::Ui, input: &super::UiInput<'_>) {
     }
     ui.separator();
     ui.label(RichText::new("Licences").strong());
+    ui.label("Ferrite Studio © 2026 Paul Anderson. MIT licence.");
     ui.label(
         "Spectrum ROMs © Amstrad plc, distributed with permission (you may not sell them on their own). \
          The TC2048 ROM is derived from Amstrad's; Timex's changes are in the public domain.",
     );
+    ui.label("Ferrite BASIC independently implements the Boriel ZX BASIC dialect created by José Manuel Rodríguez de la Rosa (Boriel).");
+    ui.hyperlink_to("Boriel BASIC project and upstream library licences", "https://github.com/boriel-basic/zxbasic");
     match beside_program("THIRD-PARTY-LICENSES.txt") {
         Some(p) => ui.label(format!("The libraries' licences: {}", p.display())),
         None => ui.label("The libraries' licences: THIRD-PARTY-LICENSES.txt in the release archive."),
@@ -250,7 +261,8 @@ pub fn about(ui: &mut egui::Ui, input: &super::UiInput<'_>) {
 /// `code`.
 pub fn markdown(ui: &mut egui::Ui, text: &str) {
     let mut code: Option<String> = None;
-    for line in text.lines() {
+    let mut lines = text.lines().peekable();
+    while let Some(line) = lines.next() {
         if line.trim_start().starts_with("```") {
             match code.take() {
                 Some(block) => {
@@ -269,6 +281,16 @@ pub fn markdown(ui: &mut egui::Ui, text: &str) {
         if let Some(block) = code.as_mut() {
             block.push_str(line);
             block.push('\n');
+            continue;
+        }
+        if line.starts_with('|') && lines.peek().is_some_and(|s| s.starts_with("| ---")) {
+            let cells = |s: &str| s.trim().trim_matches('|').split(" | ").count();
+            let columns = cells(line);
+            lines.next();
+            table_row(ui, line, columns, true);
+            while let Some(row) = lines.next_if(|s| s.starts_with('|')) {
+                table_row(ui, row, columns, false);
+            }
             continue;
         }
         let t = line.trim_start();
@@ -308,6 +330,34 @@ pub fn markdown(ui: &mut egui::Ui, text: &str) {
     if let Some(block) = code {
         ui.label(RichText::new(block).monospace());
     }
+}
+
+/// Wrap a reference table within the current dock. On narrow panels the
+/// fields of each row stack in reading order.
+fn table_row(ui: &mut egui::Ui, row: &str, columns: usize, heading: bool) {
+    let fields = row.trim().trim_matches('|').trim().split(" | ");
+    let cell = |ui: &mut egui::Ui, field: &str| {
+        let mut job = egui::text::LayoutJob::default();
+        let base = egui::TextFormat {
+            font_id: egui::FontId::proportional(14.0),
+            color: if heading { ui.visuals().strong_text_color() } else { ui.visuals().text_color() },
+            ..Default::default()
+        };
+        inline(&mut job, field.trim(), &base, ui.visuals().extreme_bg_color);
+        ui.add(egui::Label::new(job).wrap());
+    };
+    if ui.available_width() >= 140.0 * columns as f32 && fields.clone().count() == columns {
+        ui.columns(columns, |slots| {
+            for (slot, field) in slots.iter_mut().zip(fields) {
+                cell(slot, field);
+            }
+        });
+    } else {
+        for field in fields {
+            cell(ui, field);
+        }
+    }
+    ui.separator();
 }
 
 fn inline(job: &mut egui::text::LayoutJob, s: &str, base: &egui::TextFormat, code_bg: Color32) {

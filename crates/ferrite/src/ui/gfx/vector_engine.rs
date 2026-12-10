@@ -210,7 +210,7 @@ pub fn run(obj: &Object, views: &[Orbit], kit: &Path) -> Result<EngineRun, Strin
     let sym = |n: &str| a.symbol(n).ok_or_else(|| format!("no symbol {n}"));
     let mut mc = zx::Machine::new(zx::Model::Spectrum48k);
     mc.set_options(zx::Options { tape_sound: false, ..Default::default() });
-    ferrite_games::kit2::poke_chunks(&mut mc, &a);
+    ferrite_games::kit_support::poke_chunks(&mut mc, &a);
     {
         let c = mc.cpu_mut();
         (c.pc, c.sp, c.iff1, c.iff2, c.halted) = (sym("start")?, 0xFF00, false, false, false);
@@ -300,7 +300,7 @@ picture:
     let sym = |n: &str| a.symbol(n).ok_or_else(|| format!("no symbol {n}"));
     let mut mc = zx::Machine::new(zx::Model::Spectrum48k);
     mc.set_options(zx::Options { tape_sound: false, ..Default::default() });
-    ferrite_games::kit2::poke_chunks(&mut mc, &a);
+    ferrite_games::kit_support::poke_chunks(&mut mc, &a);
     {
         let c = mc.cpu_mut();
         (c.pc, c.sp, c.iff1, c.iff2, c.halted) = (sym("start")?, 0xFF00, false, false, false);

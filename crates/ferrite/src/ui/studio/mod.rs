@@ -68,22 +68,7 @@ impl OpenTarget {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Tab {
-    Converter,
-    Sprites,
-    Tiles,
-    Font,
-    /// Sprites and animations on the common frame (U5.0, `ui/gfx`).
-    Animation,
-}
-
-impl Tab {
-    fn task(self) -> super::help::tasks::Task {
-        use super::help::tasks::*;
-        match self { Self::Converter => CONVERT, Self::Sprites => SPRITES, Self::Tiles => TILES, Self::Font => FONT, Self::Animation => ANIM }
-    }
-}
+use crate::config::TabId as Tab;
 
 pub struct GraphicsStudio {
     pub open: bool,
@@ -103,7 +88,7 @@ impl Default for GraphicsStudio {
     fn default() -> Self {
         GraphicsStudio {
             open: false,
-            tab: Tab::Converter,
+            tab: Tab::ImageConverter,
             compact_preview: false,
             gfx: super::gfx::Host::default(),
             converter: converter::Converter::default(),
@@ -138,7 +123,7 @@ impl GraphicsStudio {
 
     pub(in crate::ui) fn help_task(&self) -> super::help::tasks::Task {
         use super::help::tasks::*;
-        if self.tab == Tab::Animation {
+        if self.tab == Tab::AssetEditor {
             if self.gfx.clash.open { return CLASH; }
             if self.gfx.motion.open { return ANIM; }
             match self.gfx.session.selected_item().map(|item| item.kind()) {
@@ -149,18 +134,19 @@ impl GraphicsStudio {
                 _ => {}
             }
         }
-        self.tab.task()
+        super::help::tasks::for_tab(self.tab)
     }
 
-    pub(super) fn ai_overview(&self) -> serde_json::Value {
-        let name = match self.tab {
-            Tab::Converter => "Converter", Tab::Sprites => "Sprites", Tab::Tiles => "Tiles", Tab::Font => "Font",
-            Tab::Animation if self.gfx.clash.open => "Clash studio",
-            Tab::Animation if self.gfx.motion.open => "Animation studio",
-            Tab::Animation => "Asset editor",
+    pub(super) fn ai_overview(&self, tab: Tab) -> serde_json::Value {
+        let name = match tab {
+            Tab::ImageConverter => "Converter", Tab::Sprites => "Sprites", Tab::Tiles => "Tiles", Tab::Font => "Font",
+            Tab::AssetEditor if self.gfx.clash.open => "Clash studio",
+            Tab::AssetEditor if self.gfx.motion.open => "Animation studio",
+            Tab::AssetEditor => "Asset editor",
+            _ => unreachable!("not a graphics editor"),
         };
         let mut view = serde_json::json!({"view": name});
-        if self.tab == Tab::Animation {
+        if tab == Tab::AssetEditor {
             let s = &self.gfx.session;
             view["asset"] = serde_json::json!(s.path.as_deref().and_then(|p| p.file_name()).and_then(|n| n.to_str()));
             view["item"] = serde_json::json!(s.selected);
@@ -174,23 +160,26 @@ impl GraphicsStudio {
         self.waker = Some(w);
     }
 
+    pub fn selected_view(&self) -> Tab { self.tab }
+
+    pub(super) fn select_editor(&mut self, tab: Tab) {
+        if Tab::GRAPHICS_VIEWS.contains(&tab) { self.tab = tab; }
+    }
+
     /// Show the sprite editor (the project's "Edit sprites").
     pub fn show_sprites(&mut self) {
-        self.open = true;
         self.tab = Tab::Sprites;
     }
 
     /// Open the export dialog for the current sprite (visual tests).
     pub fn show_sprite_export(&mut self) {
-        self.open = true;
         self.tab = Tab::Sprites;
         self.export.show(ExportSource::Sprites(vec![self.sprites.current_sprite()]));
     }
 
     /// Show the Animation editor (U5.0; the K3 window's menu item).
     pub fn show_animation(&mut self) {
-        self.open = true;
-        self.tab = Tab::Animation;
+        self.tab = Tab::AssetEditor;
     }
 
     /// Open a sprite and animation file in the Animation editor.
@@ -201,7 +190,7 @@ impl GraphicsStudio {
 
     /// Grab from the emulator wants the machine's memory published.
     pub fn wants_memory(&self) -> bool {
-        self.open && self.tab == Tab::Animation && self.gfx.wants_memory()
+        self.open && self.tab == Tab::AssetEditor && self.gfx.wants_memory()
     }
 
     /// The user picked a file for `target`.
@@ -211,18 +200,21 @@ impl GraphicsStudio {
         let result = match target {
             OpenTarget::Aseprite | OpenTarget::Tiled => {
                 self.gfx.import_external(target, &path, &bytes);
-                self.tab = Tab::Animation;
+                self.tab = Tab::AssetEditor;
                 Ok(())
             }
             OpenTarget::Asset => {
                 self.open_asset(&path);
                 Ok(())
             }
-            OpenTarget::FontFile => self.font.load_bytes(&name, &bytes),
+            OpenTarget::FontFile => {
+                self.tab = Tab::Font;
+                self.font.load_bytes(&name, &bytes)
+            }
             _ => crate::imageio::decode(&bytes).map(|img| match target {
                 OpenTarget::Converter => {
                     self.converter.set_source(name.clone(), img, self.waker.clone());
-                    self.tab = Tab::Converter;
+                    self.tab = Tab::ImageConverter;
                 }
                 OpenTarget::SpriteImport => {
                     self.sprites.set_import_image(name.clone(), img);
@@ -238,11 +230,11 @@ impl GraphicsStudio {
                 }
                 OpenTarget::AnimFrames => {
                     self.gfx.import_png(&name, img);
-                    self.tab = Tab::Animation;
+                    self.tab = Tab::AssetEditor;
                 }
                 OpenTarget::PixelConvert => {
                     self.gfx.convert_picture(&name, img);
-                    self.tab = Tab::Animation;
+                    self.tab = Tab::AssetEditor;
                 }
                 OpenTarget::FontFile | OpenTarget::Asset | OpenTarget::Aseprite | OpenTarget::Tiled => {}
             }),
@@ -250,7 +242,6 @@ impl GraphicsStudio {
         if let Err(e) = result {
             self.converter.status = format!("{name}: {e}");
         }
-        self.open = true;
     }
 
     /// Every frame, shown or not: conversions finish on a worker thread.
@@ -284,25 +275,29 @@ impl GraphicsStudio {
     /// The graphics studio tab, with the project and the machine (the
     /// Animation editor's files, grab and live reload).
     pub fn ui_with(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>, env: &super::gfx::Env<'_>) {
-        let mut requests = Vec::new();
         ui.horizontal_wrapped(|ui| {
             for (t, label) in [
-                (Tab::Converter, "🖼 Image converter"),
+                (Tab::ImageConverter, "🖼 Image converter"),
                 (Tab::Sprites, "👾 Sprites"),
-                (Tab::Animation, "🎨 Editor"),
+                (Tab::AssetEditor, "🎨 Editor"),
                 (Tab::Tiles, "🗺 Tiles"),
                 (Tab::Font, "🔤 Font"),
             ] {
-                ui.selectable_value(&mut self.tab, t, RichText::new(label).strong()).on_hover_text(t.task().tip);
+                ui.selectable_value(&mut self.tab, t, RichText::new(label).strong()).on_hover_text(super::help::tasks::for_tab(t).tip);
             }
         });
         ui.separator();
-        match self.tab {
-            Tab::Converter => self.converter.ui(ui, actions, &mut requests),
+        self.view_ui(self.tab, ui, actions, env);
+    }
+
+    pub(in crate::ui) fn view_ui(&mut self, view: Tab, ui: &mut egui::Ui, actions: &mut Vec<Action>, env: &super::gfx::Env<'_>) {
+        let mut requests = Vec::new();
+        match view {
+            Tab::ImageConverter => self.converter.ui(ui, actions, &mut requests),
             Tab::Sprites => self.sprites.ui(ui, &mut requests),
             Tab::Tiles => self.tiles.ui(ui, &mut requests),
             Tab::Font => self.font.ui(ui, &mut requests),
-            Tab::Animation => {
+            Tab::AssetEditor => {
                 self.gfx.ui(ui, env);
                 if let Some(target) = self.gfx.import_request.take() {
                     requests.push(Request::Open(target));
@@ -321,9 +316,15 @@ impl GraphicsStudio {
                     actions.push(Action::RunTape { name, data, model: Some(model) });
                 }
             }
+            _ => unreachable!("not a graphics editor: {view:?}"),
         }
         actions.extend(self.gfx.clash.take_actions());
         self.requests(requests, actions);
+    }
+
+    fn select(&mut self, tab: Tab, actions: &mut Vec<Action>) {
+        self.tab = tab;
+        if !self.open { actions.push(Action::ShowTab(tab)); }
     }
 
     fn requests(&mut self, requests: Vec<Request>, actions: &mut Vec<Action>) {
@@ -333,15 +334,15 @@ impl GraphicsStudio {
                 Request::Export(src) => self.export.show(src),
                 Request::NewSprite(name, s) => {
                     self.sprites.add(name, s);
-                    self.tab = Tab::Sprites;
+                    self.select(Tab::Sprites, actions);
                 }
                 Request::ScreenToTiles(s) => {
                     self.tiles.set_screen(s);
-                    self.tab = Tab::Tiles;
+                    self.select(Tab::Tiles, actions);
                 }
                 Request::ScreenToSprites(s) => {
                     self.sprites.set_import_screen(s);
-                    self.tab = Tab::Sprites;
+                    self.select(Tab::Sprites, actions);
                 }
             }
         }

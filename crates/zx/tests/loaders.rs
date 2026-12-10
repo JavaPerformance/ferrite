@@ -480,6 +480,26 @@ fn marker_set(m: &mut Machine) -> bool {
     run_until(m, 50 * 20, |m| m.peek(0x7FFF) == 42).is_some()
 }
 
+/// Knight Lore writes A to port (A << 8) | FD when Start is pressed.
+#[test]
+fn locked_48_basic_ignores_aliases_of_the_128k_paging_port() {
+    let code = [
+        0x3E, 0x55, 0x32, 0x00, 0xC0, // store a sentinel in bank zero
+        0x3E, 0x7E, 0xD3, 0xFD,       // OUT ($FD),A selects bank six if unlocked
+        0x3A, 0x00, 0xC0, 0x32, 0x00, 0x90, 0xC9, // copy the paged byte to $9000
+    ];
+    let tape = marker_tape(false, &code, &[]);
+    for model in MODELS_128 {
+        let mut m = machine_with_mode(model, Tape128Mode::Basic48);
+        let info = m.load_file("alias.tzx", &tape).unwrap();
+        assert_eq!(info.tape_start.unwrap().mode, Tape128Mode::Basic48);
+        assert!(marker_set(&mut m), "{model:?} must return to 48 BASIC");
+        assert_eq!(m.peek(0x9000), 0x55, "{model:?} paged out the sentinel");
+        m.restart_tape(Tape128Mode::Usr0).unwrap();
+        assert!(!m.paging_description().contains("(locked)"), "reset must release the paging latch");
+    }
+}
+
 /// The Bowling 2000 case: a 48K game that writes over 0x5B00. In 128 BASIC
 /// (the 128K menu's tape loader) the next ROM switch jumps into what it
 /// wrote and the program never gets back, on every 128K model. Auto sees

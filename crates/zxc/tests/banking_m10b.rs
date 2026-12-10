@@ -1,4 +1,4 @@
-//! 128K banking, M10b (docs/compilers/PROGRESS.md, "M10b"):
+//! 128K banking, M10b:
 //!
 //! * hand-written routines that never page $C000-$FFFF nor use memory
 //!   there (`;@ pages none`, or derived from their code) no longer keep

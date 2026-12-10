@@ -20,6 +20,7 @@ mod iso;
 pub(crate) mod history;
 mod machine;
 mod manual;
+mod discovery;
 mod memmap;
 // The performance view's numbers (S1 phase 3).
 mod perf;
@@ -249,6 +250,33 @@ impl Registry {
         tools.extend(explain::tools());
         tools.extend(study::tools());
         Registry { tools }
+    }
+
+    /// The same registry with a small advertised surface for the built-in Designer.
+    pub fn designer() -> Self {
+        let mut registry = Self::new();
+        registry.tools.extend(discovery::tools());
+        registry
+    }
+
+    pub fn advertised_tools(&self) -> impl Iterator<Item = &Tool> {
+        let compact = self.get("find_tools").is_some();
+        self.tools.iter().filter(move |t| !compact || discovery::starter(t.name))
+    }
+
+    /// Resolve a Designer tool call before classifying its effects or showing it
+    /// for approval. Direct calls from saved conversations still work.
+    pub fn resolve_call(&self, mut name: String, mut input: Value) -> Result<(String, Value), String> {
+        self.validate(&name, &input)?;
+        if name == "use_tool" {
+            name = input["name"].as_str().unwrap().to_owned();
+            if discovery::starter(&name) {
+                return Err(format!("Call {name} directly."));
+            }
+            input = input["arguments"].take();
+            self.validate(&name, &input).map_err(|e| format!("{name}: {e}"))?;
+        }
+        Ok((name, input))
     }
 
     pub fn tools(&self) -> &[Tool] {

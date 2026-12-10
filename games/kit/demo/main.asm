@@ -1,8 +1,8 @@
 ; =====================================================================
 ; Ferrite Game Kit demo: the smallest complete program using the kit.
-; Two bouncing balls on the 48K, five on the 128K, plus the player's ship.
-; O P Q A move it and SPACE plays a sound. The 48K leaves time for the
-; visible-screen redraw above the playfield. The 128K uses a hidden screen.
+; Five bouncing balls and the player's ship on both machines.
+; O P Q A move it and SPACE plays a sound. The 48K publishes composed
+; pixels each frame. The 128K flips to a hidden screen.
 ; Build: ferrite_games::demo::project() (cargo test -p ferrite-games --test kit)
 ; =====================================================================
 
@@ -10,6 +10,8 @@
 KIT_VARS    equ $5B00           ; 256 bytes of kit variables
 SPR_TAB     equ $5C00           ; sprite slots (32 bytes each)
 SPR_SLOTS   equ 8
+SPR_CELLS   equ 1
+SPR_BACKDROP equ $E000          ; the 48K clean bitmap ends at GLYPHS
 VARS        equ $5D00           ; the demo's own variables
 MIRROR_BUF  equ $5E00           ; 1 KB buffer for kit_mirror (128K start)
 SPR_OWN0    equ $6200           ; who painted each cell, screen 0 / 1
@@ -24,10 +26,7 @@ GLYPHS      equ $F800           ; 2 KB glyph planes (font + tiles)
 balls       equ VARS            ; 7 x (dx, dy)
 ticks       equ VARS+16         ; word: main loop iterations
 NBALLS      equ 5               ; ship is always in slot 5
-NBALLS48    equ 2
-TOP48       equ 40              ; first sprite line on the single screen
-ball_count  equ VARS+18
-play_top    equ VARS+19
+PLAY_TOP    equ 16              ; two character rows for the HUD
 
         org $8000
 start:  di
@@ -88,18 +87,7 @@ start:  di
         call kit_copy_screen
         ld a,1
         call db_enable          ; double buffer on a 128K
-        ld a,(machine)
-        or a
         ld b,NBALLS
-        ld c,16
-        jr nz,.limits
-        ld b,NBALLS48
-        ld c,TOP48
-.limits:
-        ld a,c
-        ld (play_top),a
-        ld a,b
-        ld (ball_count),a
 .ball:  push bc
         ld a,b
         dec a
@@ -110,9 +98,7 @@ start:  di
         ld d,a                  ; x
         call rand
         and 127
-        ld hl,play_top
-        add a,(hl)
-        add a,4
+        add a,PLAY_TOP+4
         ld c,a                  ; y
         ld b,d
         pop af
@@ -183,11 +169,9 @@ move_balls:
         add a,(ix+S_X)
 .xok:   ld (ix+S_X),a
         inc l
-        ld a,(play_top)
-        ld b,a
         ld a,(ix+S_Y)
         add a,(hl)
-        cp b
+        cp PLAY_TOP
         jr c,.yflip
         cp 176
         jr c,.yok
@@ -198,8 +182,7 @@ move_balls:
 .yok:   ld (ix+S_Y),a
         pop af
         inc a
-        ld hl,ball_count
-        cp (hl)
+        cp NBALLS
         jr nz,.b
         ret
 
@@ -232,9 +215,7 @@ move_ship:
 .u:     bit 3,b
         jr z,.f
         ld a,(ix+S_Y)
-        ld hl,play_top
-        sub 2
-        cp (hl)
+        cp PLAY_TOP+2
         jr c,.f
         dec (ix+S_Y)
         dec (ix+S_Y)
@@ -250,7 +231,7 @@ sfx_zap:
         db 6,120,-10,$A1        ; noisy tail
         db 0
 
-title:  db "FERRITE GAME KIT DEMO",1,0,1,"48K: 3 SPRITES   128K: 6 SPRITES",0
+title:  db "FERRITE GAME KIT DEMO",1,0,1,"5 BALLS + SHIP   O P Q A TO MOVE",0
 
         include "../core.asm"
         include "../screen.asm"
@@ -271,6 +252,9 @@ code_end:
         include "gen/sprites.asm"
 mirror_end:
         assert mirror_end <= GLYPHS
+        IFDEF SPR_BACKDROP
+        assert mirror_end <= SPR_BACKDROP && SPR_BACKDROP+6144 <= GLYPHS
+        ENDIF
 
         org GLYPHS
         include "gen/glyphs.asm"

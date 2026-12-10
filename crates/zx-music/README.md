@@ -324,7 +324,7 @@ and the effect data are in uncontended memory (#8000 and up on a 48K).
   the song (AY registers follow the Rust player for 600 frames) and returns
   to BASIC muted after a key press.
 
-The tests write previews to the session scratchpad:
+The tests write previews under `zx-music/` in Cargo’s integration-test temporary directory (`target/tmp/` by default).
 `zx-music-demo.wav`, `zx-music-random.wav`, `beeper_presets.wav`,
 `zx-music-demo.tap`, `music.asm`, `sfx.asm`.
 

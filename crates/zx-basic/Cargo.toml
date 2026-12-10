@@ -1,9 +1,14 @@
 [package]
+authors.workspace = true
+license.workspace = true
 name = "zx-basic"
 version = "0.1.0"
 edition = "2024"
 publish = false
 description = "Sinclair BASIC to native code compiler (LLVM), running against a ZX Spectrum's screen"
+
+[features]
+llvm-static = ["inkwell/llvm22-1-force-static"]
 
 [dependencies]
 zx = { path = "../zx" }

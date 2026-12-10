@@ -35,7 +35,7 @@ pub use bankload::BankBlock;
 pub use basic::list as list_basic;
 pub use build::{BlockReport, BuildOutput, OutputFile, Report, build, package};
 pub use include::{Expanded, ProjectBuild, ProjectFailure, SourceError, build_project, expand_includes, read_manifest};
-pub use manifest::{Basic, BlockSpec, Compile, Format, Hardware, Joystick, KitSpec, Manifest};
+pub use manifest::{Basic, BlockSpec, Compile, Format, Hardware, Joystick, KitSpec, Manifest, edit_asset};
 pub use tape::{BlockLayout, Boot, Layout, LoaderOptions, MIN_CODE, Machine, Packing, TapeBuilder, TapeInfo, Target};
 pub use turbo::{Stripes, Turbo};
 

@@ -75,10 +75,31 @@ def main():
                 a.getpixel((169, 137)) != (0, 0, 0) or b.getpixel((169, 137)) != (255, 255, 0)):
             raise ValueError("the running game's pixel change differed from the sprite edit")
 
+    assets = out / "assets/project"
+    shutil.copytree(fixtures / "graphics/project", assets, ignore=shutil.ignore_patterns("gen", "build"))
+    lookup = bytes([0xAD, 0x60, 0x31, 0xFE, 0xD9, 0x28])
+    (assets / "gfx/lookup.bin").write_bytes(lookup)
+    run("assets", "link", "1600x1000", "48k", assets, "--ui-mode", "studio",
+        "--open-window", f"anim:{assets}/gfx/art.zxa")
+    tape = (assets / "build/silkwing.tap").read_bytes()
+    song = (assets / "music/demo.pt3").read_bytes()
+    if tape.count(song) != 1 or tape.count(lookup) != 1 or (assets / "gen/wing.asm").exists():
+        raise ValueError("a clean Studio build did not embed each registered source once")
+    for ext in ("h", "bas"):
+        bindings = (assets / f"build/include/assets.{ext}").read_text()
+        if any(name not in bindings for name in ("art_silkwing_0", "demo", "lookup")):
+            raise ValueError(f"missing game labels in assets.{ext}")
+
+    run("assets", "revise", "1600x1000", "48k", assets, "--ui-mode", "studio")
+    edited_song = (assets / "music/demo.pt3").read_bytes()
+    edited_tape = (assets / "build/silkwing.tap").read_bytes()
+    if b"Silkwing tune" not in edited_song or edited_song == song or edited_tape.count(edited_song) != 1 or song in edited_tape:
+        raise ValueError("the rebuilt game did not pick up the tracker edit")
+
     for action in ["close", "panel"]:
         run("project", action, "1250x820", "48k", out / "games/anthology/candle-census", "--ui-mode", "studio")
     run("cinder", "play", "1150x760", "48k", out / "games/cinder-convoy", "--ui-mode", "studio")
-    print("Passed song round trip, sprite export, running pixel, Help, Close Project and Cinder Build & Run.")
+    print("Passed project asset registration and clean build, song round trip, sprite export, running pixel, Help, Close Project and Cinder Build & Run.")
 
 
 if __name__ == "__main__":

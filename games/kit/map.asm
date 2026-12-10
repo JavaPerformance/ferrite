@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 4 - maps and rooms (map_, room_): a world of
+; Ferrite Game Kit - maps and rooms (map_, room_): a world of
 ; flick-screen rooms built from meta-tiles (2 x 2 glyphs with their
 ; attributes), packed (ZX0) and loaded by number through the bank
 ; module, so rooms may live in the 128K's banks; exits, spawn lists,
@@ -514,7 +514,7 @@ room_amark:
 ; shown at one flip, then the other screen. One screen: a wipe. Then
 ; room_time = frames since room_load, and the frame clock restarts.
 ; Cost: one screen (the 48K) 128,000-192,000 T (139 T a blank cell, 225 T
-; a drawn one, the wipe and the colours 30,000 T: tests/kit4.rs measures
+; a drawn one, the wipe and the colours 30,000 T: tests/tile_maps.rs measures
 ; 150,000 on its rooms); two screens twice that and the wait for the flip.
 ;@ room_show()
 ;@   clobbers AF BC DE HL

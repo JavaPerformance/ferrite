@@ -1,11 +1,11 @@
-//! Rooms (games/rooms): Kit 4's demo, a flick-screen platformer in C on
+//! Rooms (games/rooms): Kit's demo, a flick-screen platformer in C on
 //! the Kit's maps and rooms (map.asm), platform physics (plat.asm) and
 //! resources (bank.asm). Its world is games/rooms/gfx/world.zxa (tiles,
 //! meta-tiles, 24 rooms, entities: the graphics studio's map editor), its
 //! sprites games/rooms/gfx/sprites.anim. This module makes the generated
 //! sources from them: `gen/world.asm` and the 128K's bank image exactly
 //! as the studio's save writes them (`zx_assets::map::export::doc_asm`),
-//! the Sprites 2 frames and the font's glyph planes.
+//! the animation frames and the font's glyph planes.
 
 use std::collections::HashMap;
 use std::path::PathBuf;

@@ -115,49 +115,49 @@ fn kit_demo_in_basic_runs_at_50fps() {
     }
 }
 
-/// Kit 2's modules (as in kit_c.rs): built in a program of their own,
+/// Kit's modules (as in kit_c.rs): built in a program of their own,
 /// with core.
-const KIT2: [&str; 6] = ["maths", "pixel", "frame", "sched", "bank", "wire"];
-/// Kit 3's arcade core (as in kit_c.rs): a third program, with what it
+const KIT_SUPPORT: [&str; 6] = ["maths", "pixel", "frame", "sched", "bank", "wire"];
+/// Kit's arcade core (as in kit_c.rs): a third program, with what it
 /// uses.
-const KIT3: [&str; 3] = ["sprites2", "collide", "actor"];
+const SPRITE_ACTORS: [&str; 3] = ["sprite_frames", "collide", "actor"];
 
-/// Kit 4's maps and platforms (as in kit_c.rs): a fourth program.
-const KIT4: [&str; 3] = ["bankres", "map", "plat"];
-/// Kit 5's game framework (as in kit_c.rs): a fifth program.
-const KIT5: [&str; 7] = ["input2", "replay", "hiscore", "scene", "ui", "save", "front"];
-/// Kit 6's scrolling, camera and bullets (as in kit_c.rs): a sixth and
+/// Kit's maps and platforms (as in kit_c.rs): a fourth program.
+const TILE_MAPS: [&str; 3] = ["bankres", "map", "plat"];
+/// Kit's game framework (as in kit_c.rs): a fifth program.
+const FRONT_END: [&str; 7] = ["input2", "replay", "hiscore", "scene", "ui", "save", "front"];
+/// Kit's scrolling, camera and bullets (as in kit_c.rs): a sixth and
 /// a seventh program.
-const KIT6: [&str; 4] = ["scroll", "stamp", "camera", "script"];
-/// Kit 7's flight modules (as in kit_c.rs; those there are): an eighth
+const SCROLLING: [&str; 4] = ["scroll", "stamp", "camera", "script"];
+/// Kit's flight modules (as in kit_c.rs; those there are): an eighth
 /// program (the views: solid, cells) and a ninth (the rest).
-const KIT7: [&str; 5] = ["solid", "cells", "world", "flight", "panel"];
-/// Kit 8's isometric rooms (as in kit_c.rs): a ninth program.
-const KIT8: [&str; 1] = ["iso"];
-/// Kit 9's trick add-ons (as in kit_c.rs): a tenth program.
-const KIT9: [&str; 7] = ["guard", "multi", "ulaplus", "mouse", "tsound", "drums", "b2slice"];
-/// Kit 10's road and scaled sprites (as in kit_c.rs): a program of its own.
-const KIT10: [&str; 2] = ["road", "scale"];
+const FLIGHT_KIT: [&str; 5] = ["solid", "cells", "world", "flight", "panel"];
+/// Kit's isometric rooms (as in kit_c.rs): a ninth program.
+const ISOMETRIC: [&str; 1] = ["iso"];
+/// Kit's trick add-ons (as in kit_c.rs): a tenth program.
+const PERIPHERALS: [&str; 7] = ["guard", "multi", "ulaplus", "mouse", "tsound", "drums", "b2slice"];
+/// Kit's road and scaled sprites (as in kit_c.rs): a program of its own.
+const ROAD_RENDER: [&str; 2] = ["road", "scale"];
 
 fn kit_parts(p: &ferrite_games::project::Project) -> [Vec<String>; 15] {
     let all = zxc::kit::find_modules("..", &|f| p.read(f), &|d| p.list(d)).unwrap_or_else(|e| panic!("{e:?}"));
     let names: Vec<String> = all.iter().map(|md| md.name.clone()).collect();
-    let kit1: Vec<String> =
-        names.iter().filter(|n| ![&KIT2[..], &KIT3, &KIT4, &KIT5, &KIT6, &KIT7, &KIT8, &KIT9, &KIT10].iter().any(|k| k.contains(&n.as_str()))).cloned().collect();
-    let kit2: Vec<String> = names.iter().filter(|n| *n == "core" || KIT2.contains(&n.as_str())).cloned().collect();
-    let kit3: Vec<String> = KIT3.iter().map(|n| n.to_string()).collect();
-    let kit4: Vec<String> = KIT4.iter().map(|n| n.to_string()).collect();
-    let kit5: Vec<String> = KIT5.iter().map(|n| n.to_string()).collect();
-    let kit6: Vec<String> = KIT6.iter().map(|n| n.to_string()).collect();
-    // (Kit 7's in four: solid and flight (whose records name solid's);
+    let base_kit: Vec<String> =
+        names.iter().filter(|n| ![&KIT_SUPPORT[..], &SPRITE_ACTORS, &TILE_MAPS, &FRONT_END, &SCROLLING, &FLIGHT_KIT, &ISOMETRIC, &PERIPHERALS, &ROAD_RENDER].iter().any(|k| k.contains(&n.as_str()))).cloned().collect();
+    let kit_support: Vec<String> = names.iter().filter(|n| *n == "core" || KIT_SUPPORT.contains(&n.as_str())).cloned().collect();
+    let sprite_actors: Vec<String> = SPRITE_ACTORS.iter().map(|n| n.to_string()).collect();
+    let tile_maps: Vec<String> = TILE_MAPS.iter().map(|n| n.to_string()).collect();
+    let front_end: Vec<String> = FRONT_END.iter().map(|n| n.to_string()).collect();
+    let scrolling: Vec<String> = SCROLLING.iter().map(|n| n.to_string()).collect();
+    // (Flight modules in four groups: solid and flight (whose records name solid's);
     // cells; world; panel; each with the code of what it uses, calling its
-    // own, from $6400 (KIT7_ORG); more together no longer fit)
+    // own, from $6400 (FLIGHT_KIT_ORG); more together no longer fit)
     let k7 = |m: &[&str]| -> Vec<String> { names.iter().filter(|n| m.contains(&n.as_str())).cloned().collect() };
-    let (kit7, kit7c, kit7w, kit7b) = (k7(&["solid", "flight"]), k7(&["cells"]), k7(&["world"]), k7(&["panel"]));
-    let kit8: Vec<String> = names.iter().filter(|n| KIT8.contains(&n.as_str())).cloned().collect();
-    let kit9: Vec<String> = names.iter().filter(|n| KIT9.contains(&n.as_str())).cloned().collect();
-    let kit10: Vec<String> = names.iter().filter(|n| KIT10.contains(&n.as_str())).cloned().collect();
-    [kit9[..4].to_vec(), kit9[4..].to_vec(), kit1, kit2, kit3, kit4, kit5, kit6[..2].to_vec(), kit6[2..].to_vec(), kit8, kit7, kit7c, kit7w, kit7b, kit10]
+    let (flight_kit, cells, world, panel) = (k7(&["solid", "flight"]), k7(&["cells"]), k7(&["world"]), k7(&["panel"]));
+    let isometric: Vec<String> = names.iter().filter(|n| ISOMETRIC.contains(&n.as_str())).cloned().collect();
+    let peripherals: Vec<String> = names.iter().filter(|n| PERIPHERALS.contains(&n.as_str())).cloned().collect();
+    let road_render: Vec<String> = names.iter().filter(|n| ROAD_RENDER.contains(&n.as_str())).cloned().collect();
+    [peripherals[..4].to_vec(), peripherals[4..].to_vec(), base_kit, kit_support, sprite_actors, tile_maps, front_end, scrolling[..2].to_vec(), scrolling[2..].to_vec(), isometric, flight_kit, cells, world, panel, road_render]
 }
 
 /// `modules` and every module they use (what the build selects).
@@ -196,7 +196,7 @@ fn manifest_with(p: &ferrite_games::project::Project, modules: &[String]) -> zx_
             spec.config.push((k.into(), v.into(), 0));
         }
     }
-    // (K6's script uses maths, camera, actor, sprites2: with fewer
+    // (K6's script uses maths, camera, actor, sprite_frames: with fewer
     // particles, actors and XOR objects it fits below the fast blocks)
     if modules.iter().any(|n| n == "script") {
         for (k, v) in [("pt_max", "2"), ("act_max", "1"), ("xo_max", "2"), ("scr_max", "2"), ("spr_istack_size", "64")] {
@@ -204,16 +204,16 @@ fn manifest_with(p: &ferrite_games::project::Project, modules: &[String]) -> zx_
         }
     }
     m.compile.heap = Some(0);
-    m.compile.org = Some(if modules.iter().all(|n| KIT7.contains(&n.as_str())) { KIT7_ORG } else { 0x6600 });
+    m.compile.org = Some(if modules.iter().all(|n| FLIGHT_KIT.contains(&n.as_str())) { FLIGHT_KIT_ORG } else { 0x6600 });
     if !modules.iter().any(|n| n == "sound") {
         m.sources.clear();
     }
     m
 }
 
-/// Where Kit 7's programs start (lower than the rest: world with the
+/// Where Kit's programs start (lower than the rest: world with the
 /// code of what it uses is the most code of any one module).
-const KIT7_ORG: u16 = 0x6400;
+const FLIGHT_KIT_ORG: u16 = 0x6400;
 
 /// `kit.bas` for every module of the Kit compiles (with demo-bas's
 /// `asm.bas`), in the two halves kit_c.rs uses.
@@ -353,9 +353,9 @@ fn from_basic(modules: Vec<String>) {
     p.generated.insert("main.bas".into(), b"DO\nLOOP\n".to_vec());
     let kit = p.build(&m).unwrap_or_else(|e| panic!("{e}")).kit.unwrap();
     let st = Style::kit();
-    // (Kit 7's programs call their own modules' routines only, as in
+    // (Kit's programs call their own modules' routines only, as in
     // kit_c.rs)
-    let own = modules.iter().all(|n| KIT7.contains(&n.as_str()));
+    let own = modules.iter().all(|n| FLIGHT_KIT.contains(&n.as_str()));
     let contracts: Vec<Contract> = kit
         .modules
         .iter()

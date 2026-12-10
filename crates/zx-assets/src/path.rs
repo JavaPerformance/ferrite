@@ -389,7 +389,7 @@ fn mul(v: i16, k: i8) -> i16 {
 }
 
 /// One actor as `act_update` moves it (actor.asm; the same model as
-/// ferrite-games tests/kit3.rs `World`): x and y in 1/256 pixels,
+/// ferrite-games tests/sprite_actors.rs `World`): x and y in 1/256 pixels,
 /// velocities in 1/256 pixel a frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Engine {

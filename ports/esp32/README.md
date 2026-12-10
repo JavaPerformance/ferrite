@@ -30,7 +30,7 @@ the instruction counts and the estimate.
 | `qemu/run.sh`, `main/qemu_stubs.c` | QEMU test build (display and USB stubbed, scripted input) |
 | `qemu/profile.sh`, `qemu/tbprof.c`, `qemu/symbolize.py` | instruction profile per function / source line in QEMU |
 | `qemu/test128.z80` | 128K snapshot: a 128 BASIC `PLAY` loop (AY), made by `examples/mk128.rs` |
-| `proposals/` | core-crate change proposals (patch) and the toolchain miscompile reproduction |
+| `tests/` | Standalone host toolchain regression check |
 | `flash.sh` | backup ota_1, write the app to ota_1, restore the C app |
 
 ## Toolchain
@@ -54,7 +54,7 @@ target's `libc` bindings do not describe). `println!`, `Vec`/`Box`, `HashMap` an
 miscompiles the core *for x86_64*: `Timing::contention_table()` comes out with about a
 third of the entries uninitialised (random, different on every run), so the host
 emulation is wrong and nondeterministic from the first contended access.
-`proposals/esp-toolchain-miscompile.rs` is a 30-line reproduction (`rustc +esp -O
+`tests/esp-toolchain-miscompile.rs` is a 30-line reproduction (`rustc +esp -O
 --edition 2024 ...`: 8064 wrong entries; system rustc 1.99: 0). The Xtensa build is
 not affected as far as tested: the firmware's self-test (below) matches the hashes of a
 correct x86_64 build bit for bit. **Run the host examples with the system toolchain**
@@ -199,10 +199,6 @@ columns per frame), 13% `run_frame`'s per-instruction checks, 5.5% `exec_xycb<IY
   instructions in QEMU).
 * Timex hi-res (512 px) is shown at 256 px.
 
-## Core-crate proposals
+## Halted CPU timing
 
-See the report / `proposals/`. `proposals/zx-halt-fast-forward.patch` (zx: `Bus::halt_until`,
-`Machine::halt_skippable`): runs a halted CPU's M1 cycles to the end of the frame in one
-go when no interrupt/NMI can come and nothing observes M1. Exact: per-frame hashes of the
-whole machine state and the picture are identical to the unpatched core for 7 workloads x
-3000 frames (48K/128K boot, hello.tap, three games, the 128K AY snapshot); `zx` tests pass.
+When the Z80 is halted, the emulator can advance repeated M1 cycles to the end of the frame if an interrupt, NMI or peripheral cannot observe an intermediate cycle. The implementation is shared with the desktop emulator. [Machine timing](../../crates/zx/src/machine.rs) · [Bus timing](../../crates/zx/src/bus.rs)

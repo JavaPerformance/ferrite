@@ -1,0 +1,18 @@
+wait 4
+menu "Tools > Music > Tracker"
+menu "View > Bottom dock full height (fold the picture)"
+key Escape
+dialog open "project/music/demo.pt3"
+click "Open…"
+wait 5
+expect text "Used in game as demo"
+click "Ferrite demo"
+key Ctrl+A
+type "Silkwing tune"
+key Enter
+click "Save to project"
+wait 4
+click "▶ Build & Run"
+wait 12
+expect action RunTape
+expect text "Running silkwing.tap"

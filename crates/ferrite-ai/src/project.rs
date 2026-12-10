@@ -357,7 +357,7 @@ pub fn minimal(p: &NewProject) -> Template {
 
 /// The kit template: the kit's sources copied into `kit/`, plus a game
 /// that includes them. `None` when the kit directory has no sources.
-pub fn kit(p: &NewProject, kit_dir: &Path) -> Option<Template> {
+fn kit_sources(kit_dir: &Path) -> Option<(Vec<(String, Vec<u8>)>, Vec<String>)> {
     let mut files = Vec::new();
     let mut names = Vec::new();
     let rd = std::fs::read_dir(kit_dir).ok()?;
@@ -382,12 +382,89 @@ pub fn kit(p: &NewProject, kit_dir: &Path) -> Option<Template> {
     if !names.iter().any(|n| n == "core.asm") {
         return None;
     }
+    Some((files, names))
+}
+
+pub fn kit(p: &NewProject, kit_dir: &Path) -> Option<Template> {
+    let (mut files, names) = kit_sources(kit_dir)?;
     let game = kit_game(p, &names);
     files.push(("ferrite-game.toml".into(), manifest(p, "game.asm").into_bytes()));
     files.push(("game.asm".into(), game.into_bytes()));
     files.push(("gfx/font.asm".into(), kit_font_asm().into_bytes()));
     files.push(("DESIGN.md".into(), design_doc(p).into_bytes()));
     Some(Template { kind: "kit", files })
+}
+
+/// Use the Studio's editable ship game and asset generator for compiled Kit
+/// projects. The standalone BASIC starter is the Studio's plain BASIC game.
+pub fn compiled(p: &NewProject, basic: bool, kit: Option<&Path>) -> Result<Template, String> {
+    use ferrite_games::template_assets::Assets;
+    let source = if basic { "main.bas" } else { "main.c" };
+    let mut files = Vec::new();
+    let (manifest_text, code) = if let Some(dir) = kit {
+        files = kit_sources(dir).ok_or("Game Kit sources unavailable")?.0;
+        // Generic Kit unit tests expect the assembly demo's link layout.
+        files.retain(|(path, _)| path.starts_with("kit/"));
+        macro_rules! empty {
+            ($path:literal) => {
+                include_str!(concat!("../../ferrite/templates/empty/", $path))
+            };
+        }
+        let (manifest, code, data, mirror) = if basic {
+            (
+                empty!("basic/ferrite-game.toml"),
+                empty!("basic/main.bas"),
+                empty!("basic/data.asm"),
+                empty!("basic/mirror.asm"),
+            )
+        } else {
+            (empty!("c/ferrite-game.toml"), empty!("c/main.c"), empty!("c/data.asm"), empty!("c/mirror.asm"))
+        };
+        let art = empty!("common/gfx/sprites.art").as_bytes();
+        files.push(("gfx/sprites.art".into(), art.to_vec()));
+        files.push(("data.asm".into(), data.as_bytes().to_vec()));
+        files.push(("mirror.asm".into(), mirror.as_bytes().to_vec()));
+        let meta = toml::from_str::<toml::Table>(empty!("template.toml")).map_err(|e| e.to_string())?;
+        files.extend(
+            Assets::parse(meta.get("assets"))?.generate(&|path| (path == "gfx/sprites.art").then(|| art.to_vec()))?,
+        );
+        (manifest, code)
+    } else if basic {
+        (
+            include_str!("../../ferrite/templates/basic/basic/ferrite-game.toml"),
+            include_str!("../../ferrite/templates/basic/basic/main.bas"),
+        )
+    } else {
+        ("source = \"main.c\"\nformats = [\"tap\", \"tzx\"]\n", include_str!("minimal.c"))
+    };
+    // Keep the template's comments and hexadecimal addresses readable. The
+    // Ferrite manifest reader accepts one assignment per line.
+    let mut settings = format!(
+        "name = \"{}\"\ntitle = \"{}\"\nauthor = \"{}\"\nyear = {}\nmodel = \"{}\"\n",
+        esc(&p.name),
+        esc(&p.title),
+        esc(&p.author),
+        p.year,
+        p.model
+    );
+    let mut section = false;
+    for line in manifest_text.lines() {
+        section |= line.trim_start().starts_with('[');
+        if !section
+            && line
+                .split_once('=')
+                .is_some_and(|(k, _)| matches!(k.trim(), "name" | "title" | "author" | "year" | "model"))
+        {
+            continue;
+        }
+        writeln!(settings, "{line}").unwrap();
+    }
+    let controls = if kit.is_some() { "O/P left/right, Q/A up/down, Space for sound" } else { "O/P left/right" };
+    writeln!(settings, "\n[controls]\nmove = \"{controls}\"").unwrap();
+    files.push(("ferrite-game.toml".into(), settings.into_bytes()));
+    files.push((source.into(), code.as_bytes().to_vec()));
+    files.push(("DESIGN.md".into(), design_doc(p).into_bytes()));
+    Ok(Template { files, kind: if kit.is_some() { "kit" } else { "minimal" } })
 }
 
 /// The ROM font as kit glyph planes: line n of glyph g at

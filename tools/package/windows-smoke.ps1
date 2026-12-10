@@ -18,6 +18,7 @@ function Run-FerriteTool([string]$name, [string[]]$argv, [string]$log) {
     $proc.WaitForExit()
     if ($proc.ExitCode -ne 0) { throw "$name exited $($proc.ExitCode); see $out" }
 }
+Run-FerriteTool 'ferrite.exe' @('--test-llvm') 'llvm-engines'
 Copy-Item -Recurse (Join-Path $package 'games') $out
 foreach ($example in 'demo', 'demo-c', 'demo-bas') {
     Run-FerriteTool 'zxc.exe' @('build', (Join-Path $out "games\kit\$example")) "build-$example"
@@ -28,6 +29,9 @@ $projects = @(Get-ChildItem -LiteralPath $anthology -Filter 'ferrite-game.toml' 
 if ($projects.Count -ne 21) { throw "Expected twenty games and the alternative BASIC edition." }
 $projects += Get-Item -LiteralPath (Join-Path $out 'games\cinder-convoy\ferrite-game.toml')
 $projects += Get-Item -LiteralPath (Join-Path $out 'games\showcase\ferrite-game.toml')
+foreach ($demo in 'lantern-signals', 'pocket-rhythm') {
+    $projects += Get-Item -LiteralPath (Join-Path $out "games\examples\$demo\ferrite-game.toml")
+}
 foreach ($manifest in $projects) {
     $project = $manifest.DirectoryName
     $build = Join-Path $project 'build'

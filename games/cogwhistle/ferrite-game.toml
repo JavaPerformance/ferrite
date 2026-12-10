@@ -1,8 +1,8 @@
-# Cogwhistle: Kit 8's demo, an isometric game in C on the Game Kit's
+# Cogwhistle: Kit's demo, an isometric game in C on the Game Kit's
 # isometric rooms (iso.asm, iso_): the tower clock has stopped, and its
 # little brass porter must find the four lost cogs in the storerooms
 # below. Push the crates, climb them, keep away from the dust mites.
-# Kit 5's front end: title and menu, hi-scores, the attract mode.
+# Kit's front end: title and menu, hi-scores, the attract mode.
 # Design: README.md. The rooms, block types and figures are
 # gfx/cogwhistle.zxa (the graphics studio's isometric editor), exported
 # to gen/iso.asm by ferrite_games::cogwhistle; the copies in gen/ are
@@ -32,3 +32,7 @@ glyphs  = 0xF800
 strip   = true
 hs_bytes = 1                # the hi-scores: cogs found, keys left (2 digits)
 fe_cap  = 8
+
+[controls]
+walk = "O/P and Q/A move along the two room axes"
+jump = "Space"

@@ -3,14 +3,14 @@
 //! games/saltglass/gen (the studio builds from them); it builds; the
 //! autopilot's game runs at its rate (an update every 6 frames: 8.3
 //! fps) with no overruns; machines are shot and the tank is hit; a
-//! staged close encounter; the three kinds of machine; Kit 5's whole
+//! staged close encounter; the three kinds of machine; Kit's whole
 //! front-end loop; the robot playtester (zx-playtest) finds no
 //! crash, hang, stack leak or write into code; golden screenshots of
 //! play (`FERRITE_UPDATE_SNAPSHOTS=1` rewrites them); the screenshots
 //! (`harness::shots_dir()`, and `SALTGLASS_SHOTS` if set).
 
 use ferrite_games::harness::{loop_costs, png, shots_dir, Game};
-use ferrite_games::kit5::{row_text, until_scene, until_update, FE_ATTRACT, FE_NAME, FE_PLAY, FE_SCORES, FE_TITLE};
+use ferrite_games::front_end::{row_text, until_scene, until_update, FE_ATTRACT, FE_NAME, FE_PLAY, FE_SCORES, FE_TITLE};
 use zx::Key;
 use ferrite_games::saltglass;
 use zx::{Machine, Model, Options};
@@ -513,7 +513,7 @@ fn hold(g: &mut Game, bits: u8, held: &mut u8) {
     *held = bits;
 }
 
-/// Kit 5's whole loop in Saltglass on the 48K, as tests/kit5_demos.rs
+/// Kit's whole loop in Saltglass on the 48K, as tests/front_end_demos.rs
 /// does it for the demos: the title (the game's picture, the menu, the
 /// controls, the ticker); REDEFINE KEYS (five new keys, which then
 /// drive the tank); CONTROLS round all seven methods; START GAME, a
@@ -608,7 +608,7 @@ fn saltglass_front_end_full_loop() {
     let table: Vec<u8> = (0..size).map(|i| g.m.peek(tab + i)).collect();
     tap(&mut g, Key::N5);
     assert_eq!(status(&g), "TAPE READY? PRESS A KEY");
-    ferrite_games::kit5::tap(&mut g, Key::Space);
+    ferrite_games::front_end::tap(&mut g, Key::Space);
     let f = while_status(&mut g, "SAVING...", 1500);
     assert_eq!(status(&g), "SAVED", "saved");
     let tape = g.m.take_saved_tape().expect("a tape saved");
@@ -621,7 +621,7 @@ fn saltglass_front_end_full_loop() {
     g.m.load_file("scores.tap", &tape).unwrap();
     tap(&mut g, Key::N6);
     if status(&g) == "TAPE READY? PRESS A KEY" {
-        ferrite_games::kit5::tap(&mut g, Key::Space);
+        ferrite_games::front_end::tap(&mut g, Key::Space);
     }
     let mut f2 = 0;
     while status(&g) != "LOADED" && f2 < 3000 {

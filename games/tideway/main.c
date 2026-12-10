@@ -1,10 +1,10 @@
-/* Tideway: the island post by road, on the Ferrite Game Kit (Kit 10).
+/* Tideway: the island post by road, on the Ferrite Game Kit.
    Drive the post van round the islands of Skerry Post's world, across
    the causeways between them, before the tide closes them: the water
    rises all the time and narrows the low roads from their edges; each
    post box reached (the island's delivery) holds it back a little. The
    game logic is C; the Kit walks and draws the road (road.asm), the
-   scaled objects (scale.asm) and runs the front end (Kit 5). Design:
+   scaled objects (scale.asm) and runs the front end . Design:
    README.md. */
 #include <stdint.h>
 #include "kit.h"

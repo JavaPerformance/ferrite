@@ -20,3 +20,9 @@ path = "../../kit"
 modules = ["core", "screen", "input"]
 glyphs = 0xF800
 strip = true
+
+[controls]
+station = "O/P move across, Q/A move up or down"
+route = "Space adds a stop or submits a full route, U undoes one stop"
+restart = "R"
+sound = "M toggles sound"

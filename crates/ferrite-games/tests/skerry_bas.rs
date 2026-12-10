@@ -7,7 +7,7 @@
 //! compared; screenshots of the two side by side (FERRITE_SHOTS).
 
 use ferrite_games::harness::{shots_dir, Game};
-use ferrite_games::kit5::{until_scene, FE_ATTRACT, FE_TITLE};
+use ferrite_games::front_end::{until_scene, FE_ATTRACT, FE_TITLE};
 use ferrite_games::skerry;
 use zx::{Machine, Model, Options};
 
@@ -284,20 +284,20 @@ fn replay(out: &zx_pack::BuildOutput, file: &str, rec: &[u8]) -> Game {
     }
     g.poke("fe_rec_mode", 1);
     assert!(until_scene(&mut g, FE_ATTRACT, 0, 6000), "{file}: no attract mode");
-    assert_eq!(g.peek("rec_state"), ferrite_games::kit5::REC_PLAY, "{file}: not replaying");
+    assert_eq!(g.peek("rec_state"), ferrite_games::front_end::REC_PLAY, "{file}: not replaying");
     g
 }
 
 /// The Kit's own asm, no game language: fl_init with the Tern, the plane
 /// put where spawn puts it, then for each recorded update fl_controls
 /// and fl_run, a frame at a time (fl_run is the same for any pattern of
-/// elapsed frames: kit7_flight.rs); the plane after every step, and
+/// elapsed frames: flight_kit_flight.rs); the plane after every step, and
 /// after every update.
 fn asm_steps(tern: &[u8], t: &Trace, steps: usize) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
-    use ferrite_games::kit2::{self, Cpu};
+    use ferrite_games::kit_support::{self, Cpu};
     const STATE: u16 = 0xBC00;
     const CRAFT: u16 = 0xBC40;
-    let a = kit2::assemble(
+    let a = kit_support::assemble(
         "
 frames  equ $5B00
 scr_hi  equ $5B0D
@@ -383,7 +383,7 @@ fn skerry_replay_parity_c_basic_asm() {
     let mut g = boot(&c, "skerry.tap");
     assert!(until_scene(&mut g, FE_TITLE, 20, 3000), "no title");
     assert!(until_scene(&mut g, FE_ATTRACT, 0, 6000), "no attract mode");
-    assert_eq!(g.peek("rec_state"), ferrite_games::kit5::REC_RECORD);
+    assert_eq!(g.peek("rec_state"), ferrite_games::front_end::REC_RECORD);
     let buf = g.sym("REC_BUF") - 0xC000;
     let seed = [g.m.ram_bank(0)[buf as usize], g.m.ram_bank(0)[buf as usize + 1]];
     let (orig, _) = trace(&mut g, UPDATES, &[]);

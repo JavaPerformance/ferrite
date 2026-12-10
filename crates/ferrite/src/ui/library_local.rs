@@ -175,7 +175,7 @@ pub(super) struct LocalState {
     matching: bool,
     match_gen: u64,
     /// Full-size screens of titles (None: the title has none).
-    screens: HashMap<String, Option<egui::TextureHandle>>,
+    screens: HashMap<String, Option<(folders::preview::Source, egui::TextureHandle)>>,
     asked_covers: HashSet<String>,
     /// The worker replaces its queue when a new part of the collection is visible.
     visible_screens: Vec<String>,
@@ -442,6 +442,9 @@ impl LibraryWindow {
                     self.local.titles = titles;
                     self.local.folders = folders;
                     self.local.generation += 1;
+                    self.local.visible_screens.clear();
+                    self.local.screens.clear();
+                    self.thumbs.retain(|id, _| !is_local(id));
                     self.local.random = false;
                     if self.local.only_folder.is_some_and(|f| f >= self.local.folders.len()) {
                         self.local.only_folder = None;
@@ -454,11 +457,15 @@ impl LibraryWindow {
                 LocalReply::Failed { root, error } => {
                     self.local.errors.insert(root, error);
                 }
-                LocalReply::Screen { id, image } => {
+                LocalReply::Screen { id, key, image } => {
+                    // A rescan can replace this title's files while the private machine is running.
+                    if self.local.title(&id).and_then(|t| self.screen_job(t)).is_none_or(|job| folders::screen_key(&job) != key) {
+                        continue;
+                    }
                     // One texture for the card and the details: crisp
                     // pixels when enlarged, smooth when shrunk.
-                    let tex = image.map(|img| {
-                        ctx.load_texture(format!("lib-local-{id}"), crate::imageio::to_egui(&img), SCREEN_TEXTURE)
+                    let tex = image.map(|(source, img)| {
+                        (source, ctx.load_texture(format!("lib-local-{id}"), crate::imageio::to_egui(&img), SCREEN_TEXTURE))
                     });
                     if self.local.screens.len() >= 256 {
                         let keep: HashSet<_> = self.local.visible_screens.iter().map(String::as_str)
@@ -469,7 +476,7 @@ impl LibraryWindow {
                     if tex.is_some() {
                         self.local.arrived(&id, now);
                     }
-                    self.thumbs.insert(id.clone(), tex.clone());
+                    self.thumbs.insert(id.clone(), tex.as_ref().map(|(_, tex)| tex.clone()));
                     self.local.screens.insert(id, tex);
                 }
             }
@@ -593,6 +600,11 @@ impl LibraryWindow {
                     visible.push(t.id.clone());
                 }
             }
+        }
+        if let Some(id) = self.selected.as_ref().filter(|id| is_local(id))
+            && !visible.contains(id)
+        {
+            visible.push(id.clone());
         }
         if visible == self.local.visible_screens {
             return;
@@ -842,16 +854,16 @@ impl LibraryWindow {
         // The loading screen.
         let w = ui.available_width().clamp(160.0, 540.0).min(ui.available_width());
         match self.local.screens.get(&t.id) {
-            Some(Some(tex)) => {
+            Some(Some((source, tex))) => {
                 let aspect = super::layout::pixel_aspect(cfg);
-                super::layout::screen_image(ui, tex, w, aspect).on_hover_text("Loading screen");
+                super::layout::screen_image(ui, tex, w, aspect).on_hover_text(source.label());
             }
             Some(None) => {
                 // Disks and unusual tapes: a short note, not a big blank.
                 let (rect, r) = ui.allocate_exact_size(egui::vec2(w, (w * 0.25).max(48.0)), egui::Sense::hover());
                 ui.painter().rect_filled(rect, 3.0, ui.visuals().faint_bg_color);
-                super::layout::paint_note(ui, rect, "No loading screen in these files");
-                r.on_hover_text("Ferrite reads the screen of tapes and snapshots; disks have none it can read quickly");
+                super::layout::paint_note(ui, rect, "No preview captured");
+                r.on_hover_text("The background Spectrum did not reach a displayable screen during the preview");
             }
             None => {
                 let (rect, _) = ui.allocate_exact_size(egui::vec2(w, w * 0.75), egui::Sense::hover());

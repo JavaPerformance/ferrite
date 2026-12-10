@@ -1,11 +1,11 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - scaled sprites for the road (rsp_): an object
+; Ferrite Game Kit - scaled sprites for the road (rsp_): an object
 ; drawn at the size its distance gives, from up to 8 pre-drawn sizes
 ; made by zx_gfx::road::make_scaled (area-averaged from one master
 ; image, the mask dilated by a pixel so every size keeps an outline),
 ; each in 4 pre-shifts (2-pixel steps), masked, clipped at the view's
-; sides and top and at the crest row in front of it. Kit 10,
-; docs/kit2/ROAD.md §4.4. On Kit 3's frame idea, for the road: drawn
+; sides and top and at the crest row in front of it. Kit,
+; docs/kit/ROAD.md §4.4. On Kit's frame idea, for the road: drawn
 ; into road.asm's drawing screen (the hidden screen, or the 48K's
 ; shadow) after road_draw.
 ;
@@ -21,7 +21,7 @@
 ; base's centre), 0; then 4 shifts x rows x bytes x (mask, data): mask
 ; bit 1 keeps the screen.
 ;
-; Tests: crates/ferrite-games/tests/kit10.rs (against
+; Tests: crates/ferrite-games/tests/road_render.rs (against
 ; zx_gfx::road::draw_scaled, byte for byte; the costs).
 ;
 ;@ module scale uses core road

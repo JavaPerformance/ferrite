@@ -14,6 +14,8 @@ import tarfile
 import tempfile
 import zipfile
 
+import llvm_sdk
+
 
 def require(condition, message):
     if not condition:
@@ -49,13 +51,62 @@ def verify_stripped(path, windows):
     require(not re.search(r"\s\.(?:symtab\s|z?debug(?:_|\s))", sections), f"Debug sections still present: {path.name}")
 
 
+def verify_icons(package, repo, windows):
+    assets = repo / "tools/package/assets"
+    if windows:
+        ico = (package / "ferrite.ico").read_bytes()
+        require(ico == (assets / "ferrite.ico").read_bytes(), "Stale Windows icon")
+        with tempfile.TemporaryDirectory() as temp:
+            resource = Path(temp) / "resources.bin"
+            # Specify an output binary so objcopy never modifies the packaged EXE.
+            subprocess.run(["x86_64-w64-mingw32-objcopy", "--dump-section", f".rsrc={resource}",
+                            package / "ferrite.exe", Path(temp) / "copy.exe"], check=True)
+            section = resource.read_bytes()
+        _, kind, count = struct.unpack_from("<HHH", ico)
+        require(kind == 1 and count > 1, "Expected a multi-resolution Windows icon")
+        for i in range(count):
+            length, offset = struct.unpack_from("<II", ico, 6 + 16 * i + 8)
+            require(length > 0 and offset + length <= len(ico) and ico[offset:offset + length] in section,
+                    f"Missing embedded Windows icon frame {i}")
+    else:
+        share = package / "share"
+        require((share / "applications/ferrite.desktop").read_bytes() == (assets / "ferrite.desktop").read_bytes(),
+                "Stale Linux desktop entry")
+        for size in (16, 32, 48, 64, 128, 256, 512):
+            require((share / f"icons/hicolor/{size}x{size}/apps/ferrite.png").read_bytes()
+                    == (assets / f"ferrite-{size}.png").read_bytes(), f"Stale Linux icon at {size}px")
+
+
+def verify_linux_installer(package):
+    files = (package / "share/install-files").read_text().splitlines()
+    require(sorted(files) == sorted(p.name for p in package.iterdir()), "Installer file list differs from archive")
+    with tempfile.TemporaryDirectory(prefix="Ferrite install ") as temp:
+        data = Path(temp)
+        dest = data / "ferrite-studio" / package.name
+        env = {**os.environ, "XDG_DATA_HOME": temp}
+        subprocess.run([package / "install.sh"], env=env, check=True)
+        for name in files:
+            require((dest / name).exists(), f"Missing installed {name}")
+        entry = (data / "applications/ferrite.desktop").read_text()
+        require(f'Exec="{dest}/ferrite" %F' in entry and "Icon=ferrite\n" in entry,
+                "Installed launcher does not point at the installed Studio")
+        for icon in (package / "share/icons").rglob("ferrite.png"):
+            require(icon.read_bytes() == (data / icon.relative_to(package / "share")).read_bytes(),
+                    f"Wrong installed icon: {icon}")
+        example = dest / "games/showcase/README.md"
+        example.write_text("My working copy")
+        subprocess.run([package / "install.sh"], env=env, check=True)
+        require(example.read_text() == "My working copy", "Reinstall replaced an edited example")
+
+
 def verify_windows(package, executables):
     for name in executables:
         binary = package / (name + ".exe")
         header = subprocess.check_output(["x86_64-w64-mingw32-objdump", "-p", binary], text=True)
         imports = sorted({item.lower() for item in re.findall(r"DLL Name: (\S+)", header)})
         require("PE32+" in header and "pei-x86-64" in header, f"Expected Win64: {binary}")
-        runtime = r"libgcc|libwinpthread|libstdc\+\+|^vcruntime|^msvcp\d|^concrt\d|^libllvm"
+        llvm_sdk.verify_imports(imports)
+        runtime = r"libgcc|libwinpthread|libstdc\+\+|^vcruntime|^msvcp\d|^concrt\d"
         require(imports and not any(re.search(runtime, i) for i in imports),
                 f"Unbundled runtime DLL in {name}: {imports}")
         print(f"{binary.name} imports {', '.join(imports)}")
@@ -115,16 +166,21 @@ def main():
     require(package.name.startswith(f"ferrite-{version}-"), f"Unexpected version in {package.name}")
     for name in ("RELEASE-NOTES.md", "README.md", "AGENTS.md", "AI-REFERENCE.md",
                  "Programmers-Guide.html", "Ferrite-Studio-Manual.pdf", "THIRD-PARTY-LICENSES.txt",
-                 "THIRD-PARTY-NOTICES.txt", "ROMS-COPYRIGHT.txt", "web-port/pkg/ferrite_web_bg.wasm"):
+                 llvm_sdk.NOTICE, "THIRD-PARTY-NOTICES.txt", "ROMS-COPYRIGHT.txt", "web-port/pkg/ferrite_web_bg.wasm"):
         require((package / name).stat().st_size > 32, f"Missing package resource {name}")
     for name, source in (("RELEASE-NOTES.md", "RELEASE-NOTES.md"), ("README.md", "tools/package/PACKAGE-README.md"),
                          ("AI-REFERENCE.md", "docs/studio/AI-REFERENCE.md"), ("AGENTS.md", "tools/package/AGENTS.md"),
-                         ("ROMS-COPYRIGHT.txt", "roms/README.copyright")):
+                         ("LICENSE", "LICENSE"), ("ROMS-COPYRIGHT.txt", "roms/README.copyright"),
+                         ("licenses/boriel/README.md", "licenses/boriel/README.md"),
+                         ("licenses/boriel/AGPL-3.0.txt", "licenses/boriel/AGPL-3.0.txt")):
         require((package / name).read_bytes() == (repo / source).read_bytes(), f"Stale package resource {name}")
     for name in ("Ferrite-Studio-Manual.pdf", "Programmers-Guide.html"):
         companion = args.archive.parent / name
         if companion.is_file():
             require((package / name).read_bytes() == companion.read_bytes(), f"Installed and standalone {name} differ")
+    for subject in ("C", "BASIC", "Game-Kit"):
+        book = package / "Programming-Guides" / f"Ferrite-{subject}-Guide.pdf"
+        require(book.is_file() and book.read_bytes().startswith(b"%PDF-"), f"Missing programming guide {book.name}")
     for shot in ("cinder-convoy-studio.png", "game-library.png", "graphics-rooms.png", "music-scopes.png"):
         require((package / "screenshots" / shot).read_bytes() == (repo / "docs/screenshots" / shot).read_bytes(),
                 f"Packaged README screenshot differs: {shot}")
@@ -132,7 +188,7 @@ def main():
     if collection.is_file():
         with zipfile.ZipFile(collection) as archive:
             entries = archive.read("Ferrite-Spectrum-Games/TAP-SHA256.txt").decode().splitlines()
-            require(len(entries) == 22, "Expected twenty anthology games, an alternative BASIC edition and Cinder Convoy")
+            require(len(entries) == 24, "Expected twenty games, an alternative BASIC edition, Cinder Convoy and two demos")
             for entry in entries:
                 digest, relative = entry.split("  ", 1)
                 require(hashlib.sha256((package / relative).read_bytes()).hexdigest() == digest,
@@ -140,12 +196,13 @@ def main():
                 sidecar = Path(relative).with_suffix(".fdbg")
                 require((package / sidecar).read_bytes() == archive.read(f"Ferrite-Spectrum-Games/{sidecar.as_posix()}"),
                         f"Desktop and standalone debug maps differ: {sidecar}")
-        print("All 22 collection tapes and source maps match the standalone games ZIP.")
+        print(f"All {len(entries)} collection tapes and source maps match the standalone games ZIP.")
     games = package / "games"
     projects = sorted((games / "anthology").rglob("ferrite-game.toml"))
     require(len(projects) == 21 and len(list((games / "anthology").glob("*/ferrite-game.toml"))) == 20,
             "Expected twenty anthology projects and the alternative BASIC edition")
     projects.extend(games / name / "ferrite-game.toml" for name in ("cinder-convoy", "showcase"))
+    projects.extend(games / "examples" / name / "ferrite-game.toml" for name in ("lantern-signals", "pocket-rhythm"))
     for manifest in projects:
         require(manifest.is_file(), f"Missing {manifest}")
         build = manifest.parent / "build"
@@ -172,9 +229,10 @@ def main():
     suffix = ".exe" if windows else ""
     if args.native_tools:
         info = json.loads((args.native_tools / "build-info.json").read_text())
+        llvm_sdk.verify_notice(info, package)
         target = "x86_64-pc-windows-msvc" if windows else "x86_64-unknown-linux-gnu"
         require(info["version"] == version and info["target"] == target, "Native build provenance differs")
-        require(info["opt_level"] == 2 and info["lto"] == "fat" and info["codegen_units"] == 1
+        require(info["opt_level"] == 3 and info["lto"] == "fat" and info["codegen_units"] == 1
                 and info["target_cpu"] == "x86-64-v2" and info["panic"] == "unwind" and info["strip"] == "symbols",
                 "Unexpected release compiler settings")
         require(not windows or info["static_msvc_crt"], "The Windows package requires a static CRT")
@@ -193,9 +251,12 @@ def main():
     mcp = (package / ("ferrite-mcp" + suffix)).read_bytes()
     require((repo / "README.md").read_bytes() in studio, "The embedded Studio help predates this checkout")
     for source in ("docs/studio/AI-REFERENCE.md", "crates/zx-music/README.md", "crates/zx-gfx/README.md",
-                   "crates/zx-pack/README.md", "crates/zxc/README.md", "docs/studio/DAP.md"):
+                   "crates/zx-pack/README.md", "crates/zxc/README.md", "docs/studio/DAP.md",
+                   "docs/studio/PROJECT-ASSETS.md", *(f"docs/programming/{topic}-{guide}.md"
+                       for topic in ("c", "basic", "kit") for guide in ("user", "reference"))):
         guide = (repo / source).read_bytes()
         require(guide in studio and guide in mcp, f"Stale embedded Studio or MCP reference: {source}")
+    verify_icons(package, repo, windows)
     if windows:
         verify_windows(package, executables)
         for value in ("FileVersion", "ProductVersion", version, "Ferrite Studio"):
@@ -203,6 +264,9 @@ def main():
         require((package / "windows-smoke.ps1").read_bytes() == (repo / "tools/package/windows-smoke.ps1").read_bytes(),
                 "Stale Windows acceptance script")
     else:
+        verify_linux_installer(package)
+        llvm_sdk.check_studio(package / "ferrite")
+        subprocess.run([package / "ferrite", "--test-llvm"], check=True, timeout=120)
         for name in executables:
             binary = package / name
             value = subprocess.check_output([binary, "--version"], text=True).strip()

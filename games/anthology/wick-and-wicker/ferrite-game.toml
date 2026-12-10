@@ -12,3 +12,9 @@ compress = true
 
 [compile]
 opt = "speed"
+
+[controls]
+start = "Space for keyboard or K for Kempston"
+select = "O/P select a lantern"
+action = "Space turns the lantern / Q rings the bell to release the moths"
+replay = "Space or joystick fire on the result screen"

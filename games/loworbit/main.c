@@ -1,7 +1,7 @@
 /* Low Orbit: a planet-defence side scroller on the Ferrite Game Kit
-   (Kit 6). The world wraps round, 2048 pixels; the planet's band is
+   . The world wraps round, 2048 pixels; the planet's band is
    three scroll layers at three speeds (hills, city, ground); the ship
-   and the raiders fly in the sky above it (Sprites 2), the camera
+   and the raiders fly in the sky above it (Sprites), the camera
    follows the ship (dead zone, look-ahead, shake), the raiders fly paths
    and fire patterns of bullets, scripted in waves. Six seed pods on the
    ground: harvesters come down to drain them. The pods are the radar
@@ -566,7 +566,7 @@ void lo_init(void)
     kit_snd_init();
     kit_srand(0x0B17);
     setup();
-    kit_fr_init(2);             /* 25 fps (docs/kit2/K6.md: the measures) */
+    kit_fr_init(2);             /* 25 fps (docs/kit/SCROLLING.md: the measures) */
     kit_spr_view(0, 32, 24, 168);
     kit_scl_view(0, 32, 168, 192);
     kit_hs_init(lo_best);

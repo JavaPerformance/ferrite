@@ -1,4 +1,4 @@
-//! The 48K beam race (docs/kit2/BEAMRACE-48K.md). On a single screen the
+//! The 48K beam race (docs/kit/BEAMRACE-48K.md). On a single screen the
 //! Kit's sprites are erased and drawn on the screen being shown, so the
 //! beam must never read a sprite's lines between its erase and its draw.
 //!
@@ -13,14 +13,16 @@
 //! `sprite_scan` also finds a sprite shown split, part old and part new,
 //! which `tear_scan` passes (each byte read is old or new).
 //!
-//! The shipping demos have a smaller 48K workload. A full six-sprite
-//! scene remains the positive control for tearing. `cells_on_the_48k` checks
-//! the opt-in `SPR_CELLS` (no split, no tear; it still overruns).
+//! The shipping demos and the positive control both use five balls and a
+//! steerable ship. Only the renderer changes between them.
+
+#[path = "support/classic_renderer.rs"]
+mod classic_renderer;
 
 use std::collections::HashMap;
 
 use ferrite_games::harness::Game;
-use ferrite_games::kit5::{until_scene, FE_ATTRACT};
+use ferrite_games::front_end::{until_scene, FE_ATTRACT};
 use ferrite_games::{demo, rooms, showcase, swarm, Project};
 use zx::{Machine, Model, Options};
 
@@ -154,46 +156,49 @@ fn demos() -> [(&'static str, fn() -> Project, &'static str, &'static str); 3] {
 
 const FRAMES: usize = 1500;
 
-/// Force the original six-sprite playfield on the 48K for the positive
-/// controls and the separate cell-renderer stress test.
-fn full_scene(mut p: Project) -> Project {
-    let file = p.manifest().unwrap().source;
-    let src = String::from_utf8(p.read(&file).unwrap()).unwrap();
-    let (count, floor) = match file.as_str() {
-        "main.asm" => ("NBALLS48    equ 2", "TOP48       equ 40"),
-        "main.c" => ("#define NBALLS48 2", "#define TOP48 40"),
-        "main.bas" => ("CONST NBALLS48 AS UByte = 2", "CONST TOP48 AS UByte = 40"),
-        _ => panic!("unexpected demo source {file}"),
-    };
-    assert!(src.contains(count) && src.contains(floor));
-    let src = src.replace(count, &count.replace(" 2", " 5")).replace(floor, &floor.replace(" 40", " 16"));
-    p.generated.insert(file, src.into_bytes());
-    p
-}
-
 /// Measure the normal, unmodified tape on both supported machines.
 #[test]
 fn shipping_demo_sprite_budget() {
+    qualify_shipping_demos(FRAMES);
+}
+
+#[test]
+#[ignore = "long 48K qualification, 90,000 display frames"]
+fn shipping_demo_sprite_endurance() {
+    qualify_shipping_demos(15_000);
+}
+
+fn qualify_shipping_demos(frames: usize) {
     for (name, project, tape, entry) in demos() {
-        let out = build(project());
-        for (model, expected) in [(Model::Spectrum48k, 3), (Model::Spectrum128k, 6)] {
+        // Build the files a Studio user opens, including the on-disk artwork.
+        let out = build(Project::new(project().dir));
+        for model in [Model::Spectrum48k, Model::Spectrum128k] {
             let mut m = boot(model, &out, tape, entry);
             for _ in 0..100 {
                 m.run_frame();
             }
             let tab = sym(&out, "SPR_TAB");
             let visible = (0..8).filter(|slot| m.peek(tab + 32 * slot) & 1 != 0).count();
-            assert_eq!(visible, expected, "{name} {model:?}: visible sprites");
+            assert_eq!(visible, 6, "{name} {model:?}: visible sprites");
             let ship = tab + 5 * 32 + 1;
+            let ball_positions: Vec<_> = (0..5).map(|s| m.peek(tab + s * 32 + 1)).collect();
             let x = m.peek(ship);
             m.key(zx::Key::P, true);
-            for _ in 0..10 {
+            m.run_frame();
+            for (slot, old_x) in ball_positions.into_iter().enumerate() {
+                assert_ne!(m.peek(tab + slot as u16 * 32 + 1), old_x, "{name} {model:?}: ball {slot} should move");
+            }
+            for _ in 1..10 {
                 m.run_frame();
             }
             assert!(m.peek(ship) > x, "{name} {model:?}: ship should move right");
         }
         for steer in [false, true] {
-            let r = scan_demo(&out, tape, entry, 0, steer);
+            let mut m = boot(Model::Spectrum48k, &out, tape, entry);
+            for _ in 0..50 {
+                m.run_frame();
+            }
+            let r = sprite_scan(&mut m, &out, frames, 1, steer);
             eprintln!("{name}, shipping 48K, steered={steer}: {r}");
             assert!(r.groups > 1000, "{r}");
             assert_eq!((r.split_groups, r.torn_bytes, r.overruns, r.missed), (0, 0, 0, 0), "{name}: {r}");
@@ -201,23 +206,121 @@ fn shipping_demo_sprite_budget() {
     }
 }
 
+/// Timing alone would also pass for a fast renderer that lost pixels. Compose
+/// the same scene on the host from the preshifted graphics in the tape, then
+/// compare every bitmap and attribute byte in both the shadow and the display.
+#[test]
+fn backdrop_matches_reference_pixels_and_colours() {
+    use ferrite_games::harness::word;
+
+    let out = build(demo::project());
+    let mut m = boot(Model::Spectrum48k, &out, "kitdemo.tap", "main");
+    let tab = sym(&out, "SPR_TAB");
+    let order = sym(&out, "spr_order");
+    let attrs = sym(&out, "ATTRBG");
+    let pixel = |col: usize, y: usize| ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | col;
+    let mut background: Vec<u8> = (0..6912).map(|i| m.peek(0x4000 + i)).collect();
+    let mut previous = background.clone();
+    let stop = |m: &mut Machine, at| {
+        m.set_breakpoints(&[at]);
+        for _ in 0..16 {
+            if m.run_frame().breakpoint {
+                assert_eq!(m.cpu().pc, at);
+                return;
+            }
+        }
+        panic!("did not reach {at:04x}, stopped at {} sp {:04x}", ferrite_games::project::symbolize(&out.symbols, m.cpu().pc), m.cpu().sp);
+    };
+    for step in 0..48 {
+        stop(&mut m, sym(&out, "bg_apply"));
+        for slot in 0..6u16 {
+            let base = tab + 32 * slot;
+            let (x, y) = match step {
+                0..=7 => (230 + (slot + step) % 10, 55 + (slot + step) % 10),
+                8..=15 => (239 - slot, 176 - (step + slot) % 8),
+                16..=23 => (slot, 120 + step % 8),
+                24..=35 => (56 + 2 * slot, 56 + step % 8),
+                _ => (80, 80 + if step % 4 < 2 { slot } else { 5 - slot }),
+
+            };
+            m.poke(base + 1, x as u8);
+            m.poke(base + 2, y as u8);
+            let flags = m.peek(base) & !1;
+            m.poke(base, flags | u8::from(step != 17 && (step + slot) % 11 != 5));
+            if step == 39 && slot == 5 {
+                m.poke(base + 5, 255);
+                m.poke(base + 6, 0);
+                m.poke(base, m.peek(base) | 8);
+            }
+            if step == 26 && slot == 1 {
+                m.poke(base + 6, 0x44);
+                m.poke(base, m.peek(base) | 8);
+            }
+        }
+        if step == 24 {
+            // Queue a tile change underneath the overlapping sprites.
+            let (row, col) = (7usize, 8usize);
+            let cell = (32 * row + col) as u16;
+            let q = word(&m, sym(&out, "bgq_cur"));
+            let glyph = 130;
+            m.poke(sym(&out, "TILEMAP") + cell, glyph);
+            m.poke(attrs + cell, 0x15);
+            m.poke(q, cell as u8);
+            m.poke(q + 1, 0x80 | (cell >> 8) as u8);
+            m.poke(sym(&out, "bgq_n"), 1);
+            for line in 0..8 {
+                background[pixel(col, 8 * row + line)] = m.peek(sym(&out, "GLYPHS") + 256 * line as u16 + u16::from(glyph));
+            }
+            background[6144 + cell as usize] = 0x15;
+        }
+        stop(&mut m, sym(&out, "read_input"));
+        let mut expected = background.clone();
+        for pos in 0..8 {
+            let base = tab + u16::from(m.peek(order + pos));
+            if m.peek(base) & 1 == 0 {
+                continue;
+            }
+            let (x, y) = (usize::from(m.peek(base + 1)), usize::from(m.peek(base + 2)));
+            let data = word(&m, word(&m, base + 3) + 2 * (x % 8) as u16);
+            for dy in 0..16 {
+                for dx in 0..3 {
+                    let dest = pixel(x / 8 + dx, y + dy);
+                    let src = data + (6 * dy + 2 * dx) as u16;
+                    expected[dest] = (expected[dest] & m.peek(src)) | m.peek(src + 1);
+                }
+            }
+            let (and, or) = (m.peek(base + 5), m.peek(base + 6));
+            if (and, or) != (255, 0) {
+                for r in y / 8..(y / 8 + 3).min(24) {
+                    for c in x / 8..x / 8 + 3 {
+                        let i = 32 * r + c;
+                        expected[6144 + i] = (m.peek(attrs + i as u16) & and) | or;
+                    }
+                }
+            }
+        }
+        for (addr, picture) in [(0x4000, &previous), (0xC000, &expected)] {
+            for (i, &byte) in picture.iter().enumerate() {
+                assert_eq!(m.peek(addr + i as u16), byte, "step {step} at {:04x}", addr + i as u16);
+            }
+        }
+        previous = expected;
+    }
+}
+
 /// The detector finds what the user saw: the asm demo on the 48K tears
-/// (Kit 1's default single-screen render: erase all, then draw all). The
+/// (the base Kit's default single-screen render: erase all, then draw all). The
 /// same demo with SPR_INTERLEAVE is measured next to it.
 #[test]
 fn the_detector_sees_the_demo_tear() {
-    let out = build(full_scene(demo::project()));
+    let out = build_with(demo::project(), &[], &[]);
     let mut m = boot(Model::Spectrum48k, &out, "kitdemo.tap", "main");
     for _ in 0..50 {
         m.run_frame();
     }
     let r0 = tear_scan(&mut m, FRAMES);
     eprintln!("{}", show("kit demo (asm), six-sprite control", &out, &r0));
-    let mut p = full_scene(demo::project());
-    let mut main = b"SPR_INTERLEAVE equ 1\n".to_vec();
-    main.extend_from_slice(&p.read("main.asm").unwrap());
-    p.generated.insert("main.asm".into(), main);
-    let out = build(p);
+    let out = build_with(demo::project(), &[("SPR_INTERLEAVE", "1")], &[]);
     let mut m = boot(Model::Spectrum48k, &out, "kitdemo.tap", "main");
     for _ in 0..50 {
         m.run_frame();
@@ -229,12 +332,12 @@ fn the_detector_sees_the_demo_tear() {
 }
 
 /// When each sprite of the asm demo is erased and drawn against when the
-/// beam reads its lines (48K, Kit 1's default render): per sprite, the
+/// beam reads its lines (48K, the base Kit's default render): per sprite, the
 /// T-states from its erase to its draw, and whether the beam read its
 /// top line in between (then it shows erased or half drawn).
 #[test]
 fn demo_sprite_timeline_on_the_48k() {
-    let out = build(full_scene(demo::project()));
+    let out = build_with(demo::project(), &[], &[]);
     let mut m = boot(Model::Spectrum48k, &out, "kitdemo.tap", "main");
     for _ in 0..50 {
         m.run_frame();
@@ -297,7 +400,7 @@ fn demo_sprite_timeline_on_the_48k() {
 }
 
 /// The other Kit games on the 48K, in their attract modes: Glimmerwood
-/// (Kit 1 sprites), Swarm and Rooms (Sprites 2). Measures.
+/// (fixed 16×16 sprites), Swarm and Rooms (Sprites). Measures.
 #[test]
 fn other_games_on_the_48k() {
     // Glimmerwood: the title's attract-mode demo.
@@ -416,7 +519,7 @@ impl std::fmt::Display for SpriteScan {
     }
 }
 
-/// Where each Kit 1 slot is drawn on screen 0 (S_X0, S_Y0), or None.
+/// Where each fixed-size slot is drawn on screen 0 (S_X0, S_Y0), or None.
 fn drawn(m: &Machine, tab: u16, slots: usize) -> Vec<Option<(u8, u8)>> {
     (0..slots)
         .map(|s| {
@@ -608,8 +711,7 @@ pub fn sprite_scan(m: &mut Machine, out: &zx_pack::BuildOutput, frames: usize, l
 /// (`../sprites.asm` -> a file's bytes). The demos' own sources are not
 /// changed: the switch is injected here.
 fn build_with(p: Project, defs: &[(&str, &str)], modules: &[(&str, Vec<u8>)]) -> zx_pack::BuildOutput {
-    let mut m = p.manifest().unwrap();
-    let mut p = p;
+    let (mut p, mut m) = classic_renderer::project(p);
     for (name, bytes) in modules {
         p.generated.insert(name.to_string(), bytes.clone());
     }
@@ -642,7 +744,7 @@ fn scan_demo(out: &zx_pack::BuildOutput, tap: &str, entry: &str, lag: usize, ste
 #[test]
 fn six_sprite_positive_control_tears() {
     for (name, p, tap, entry) in demos() {
-        let out = build(full_scene(p()));
+        let out = build_with(p(), &[], &[]);
         for steer in [false, true] {
             let r = scan_demo(&out, tap, entry, 0, steer);
             let s = format!("{name}, six-sprite control, {}: {r}", if steer { "steered" } else { "idle" });
@@ -677,13 +779,12 @@ fn sprite_scan_baseline_compose_v3() {
 
 // ---- SPR_CELLS: compose the changed cells, write them in the border ---
 
-/// The three demos with SPR_CELLS injected (the demos' sources are not
-/// changed): (name, build, tape, entry).
+/// The three demos built with the lower-memory cell renderer: (name, build, tape, entry).
 fn cells_demos() -> Vec<(&'static str, zx_pack::BuildOutput, &'static str, &'static str)> {
     demos()
         .into_iter()
         .map(|(name, p, tap, entry)| {
-            let out = build_with(full_scene(p()), &[("SPR_CELLS", "1")], &[]);
+            let out = build_with(p(), &[("SPR_CELLS", "1")], &[]);
             // its memory: the shadow $C000-$DAFF and SPR_CMEM ($E000) must be free
             let end = out.symbols.iter().find(|(s, _)| s == "mirror_end").map(|x| x.1).unwrap();
             assert!(end <= 0xE000, "{name}: the mirror ends at {end:#06X}");
@@ -694,7 +795,7 @@ fn cells_demos() -> Vec<(&'static str, zx_pack::BuildOutput, &'static str, &'sta
 }
 
 /// Probe: SPR_CELLS on the 48K: the copy's cost (per rectangle, from
-/// breakpoints at spr_cwrite's loop), the cells per frame against the
+/// breakpoints at spr_cwrite's loop), the copied area per frame against the
 /// border, and each rectangle's end against the beam reaching its top
 /// row. CELLS_DEMO=asm|C|BASIC, CELLS_STEER=1.
 #[test]
@@ -702,7 +803,8 @@ fn cells_demos() -> Vec<(&'static str, zx_pack::BuildOutput, &'static str, &'sta
 fn cells_probe() {
     let want = std::env::var("CELLS_DEMO").unwrap_or_default();
     let steer = std::env::var("CELLS_STEER").is_ok();
-    for (name, out, tap, entry) in cells_demos() {
+    for (name, project, tap, entry) in demos() {
+        let out = build(project());
         if !want.is_empty() && !name.contains(&format!("({want})")) {
             continue;
         }
@@ -751,8 +853,11 @@ fn cells_probe() {
                         .map(|a| (m.peek(a), m.peek(a + 1), m.peek(a + 2), m.peek(a + 3)))
                         .collect();
                     for r in &rects {
-                        let n = r.2 as u32 * (r.3 & 63) as u32;
-                        if r.3 & 64 != 0 {
+                        let height = if r.3 & 128 != 0 { r.3 & 31 } else { r.3 & 63 };
+                        let n = u32::from(r.2) * u32::from(height);
+                        if r.3 < 64 {
+                            px += (n + 7) / 8;
+                        } else if r.3 & 64 != 0 {
                             px += n;
                         }
                         if r.3 & 128 != 0 {
@@ -765,11 +870,12 @@ fn cells_probe() {
                 } else if pc == head {
                     if i > 0 && i <= rects.len() {
                         let r = rects[i - 1];
-                        let e = shapes.entry((r.2, r.3 & 63, r.3 >> 6)).or_default();
+                        let e = shapes.entry((r.2, if r.3 & 128 != 0 { r.3 & 31 } else { r.3 & 63 }, r.3 >> 6)).or_default();
                         e.0 += 1;
                         e.1 += (t - last) as u64;
                         // the beam reaches its top row at 14,336 + 1,792 row
-                        if t > 14336 + 1792 * r.1 as u32 {
+                        let top = if r.3 < 64 { r.1 as u32 } else { 8 * r.1 as u32 };
+                        if t > 14336 + 224 * top {
                             late += 1;
                         }
                         rects_n += 1;
@@ -816,13 +922,13 @@ fn cells_probe() {
             works.len()
         );
         for ((c, r, k), (n, t)) in &shapes {
-            let kind = ["", "pixels", "colours", "both"][*k as usize];
+            let kind = ["scanline span", "pixels", "colours", "both"][*k as usize];
             eprintln!("  rectangle {c} x {r} {kind}: {n} copies, mean {} T, {:.0} T a cell", t / n, *t as f64 / *n as f64 / (*c as f64 * *r as f64));
         }
     }
 }
 
-/// SPR_CELLS on the 48K, injected into the three demos (asm, C, BASIC),
+/// SPR_CELLS alone on the 48K, without the optional clean bitmap,
 /// 1,500 frames after 50, the ship idle and steered: split groups, torn
 /// bytes, overruns, missed updates. Sprites show one frame after they are
 /// set (lag 1). CELLS_ONLY=asm|C|BASIC runs one.
@@ -842,7 +948,7 @@ fn cells_on_the_48k() {
         }
     }
     // The pass mark is 0 split groups, 0 torn bytes and 0 overruns. Measured
-    // (docs/kit2/BEAMRACE-48K.md, fourth attempt): no split or torn group
+    // (docs/kit/BEAMRACE-48K.md, fourth attempt): no split or torn group
     // in any run; the ship idle overruns 2-8 frames of 1,500, steered
     // 234-438 (the sixth moving sprite does not fit in the frame).
     for (s, r) in &lines {

@@ -8,6 +8,9 @@
         include "gen/sprites.asm"
 mirror_end:
         assert mirror_end <= GLYPHS
+        IFDEF SPR_BACKDROP
+        assert mirror_end <= SPR_BACKDROP && SPR_BACKDROP+6144 <= GLYPHS
+        ENDIF
 
         org GLYPHS
         include "gen/glyphs.asm"

@@ -929,7 +929,7 @@ impl Host {
                     self.grab.reset();
                 }
             }
-            if ui.toggle_value(&mut self.motion.open, "🎬 Motion").on_hover_text("The animation studio: keyframes and easing on named sequences, motion paths that compile to K3's actor paths and waves, frame by frame with an onion skin, cut-out rigs; each sequence's bytes and T-states").changed() && self.motion.open {
+            if ui.toggle_value(&mut self.motion.open, "🎬 Motion").on_hover_text("The animation studio: keyframes and easing on named sequences, motion paths that compile to Kit actor paths and waves, frame by frame with an onion skin, cut-out rigs; each sequence's bytes and T-states").changed() && self.motion.open {
                 self.clash.open = false;
             }
             if ui.toggle_value(&mut self.clash.open, "🎯 Clash").on_hover_text("The clash studio: the colour plan the game reads, the clash heat map of a recorded session, the optimiser, per-machine previews, the ULAplus palette").changed() && self.clash.open {
@@ -1003,7 +1003,7 @@ impl Host {
                         ui.label("New file gfx/");
                         ui.add(egui::TextEdit::singleline(&mut self.new_name).desired_width(110.0));
                         for ext in ["anim", "zxa"] {
-                            let tip = if ext == "anim" { "Sprites and animations (K3's format, the Kit's build reads it)" } else { "Any graphics: sprites with layers and colours, tiles, fonts, screens" };
+                            let tip = if ext == "anim" { "Sprite frames and animation sequences for the Game Kit" } else { "Any graphics: sprites with layers and colours, tiles, fonts, screens" };
                             if ui.button(format!("New .{ext}")).on_hover_text(tip).clicked() {
                                 let p = dir.join("gfx").join(format!("{}.{ext}", self.new_name.trim()));
                                 if let Err(e) = self.session.new_file(&p) {

@@ -1,5 +1,5 @@
 //! The Animation editor: the common frame's first plug-in, K3's sprite
-//! animation editor (Kit stage K3, PLAN.md §5) moved onto the core. It
+//! animation editor moved onto the core. It
 //! keeps K3's features:
 //!
 //! * images: New, Duplicate, Mirror (made at build time), Delete (refused
@@ -756,7 +756,7 @@ impl Plugin for Animation {
         self.anims_ui(ui, s);
         let is_anim_file = s.path.as_ref().is_some_and(|p| p.extension().is_some_and(|e| e == "anim"));
         if is_anim_file && !s.doc.fits_format1() {
-            ui.label(theme::status_text(Status::Warn, "This .anim now needs format 2 (layers, colours or file settings): Ferrite reads it; K3-era tools that read format 1 do not."));
+            ui.label(theme::status_text(Status::Warn, "Layers, colours or file settings require .anim format 2. Use a format 2 reader to open this file."));
         }
         egui::CollapsingHeader::new("Assembler (what the build makes of this file)").id_salt("gfx-anim-asm").show(ui, |ui| {
             let prefix = s.doc.export.as_ref().map_or("gfx_".to_string(), |e| e.prefix.clone());

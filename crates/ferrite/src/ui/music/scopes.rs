@@ -124,14 +124,20 @@ impl Scopes {
                 waveform(ui, scope_w, &label, CHAN_COLOURS[c % 6], samples);
             }
         });
-        let inspected = ui.columns(2, |cols| {
-            if self.spectrum_frame != Some(self.frame) {
-                self.spectrum_bins = spectrum(&self.mono, start, 4096);
-                self.spectrum_frame = Some(self.frame);
-            }
-            spectrum_plot(&mut cols[0], &self.spectrum_bins, run.sample_rate);
-            self.gram_ui(&mut cols[1], run)
-        });
+        if self.spectrum_frame != Some(self.frame) {
+            self.spectrum_bins = spectrum(&self.mono, start, 4096);
+            self.spectrum_frame = Some(self.frame);
+        }
+        let compact = w < 560.0;
+        let inspected = if compact {
+            spectrum_plot(ui, &self.spectrum_bins, run.sample_rate);
+            self.gram_ui(ui, run)
+        } else {
+            ui.columns(2, |cols| {
+                spectrum_plot(&mut cols[0], &self.spectrum_bins, run.sample_rate);
+                self.gram_ui(&mut cols[1], run)
+            })
+        };
         let mut chips = [[0; 16]; 2];
         let chip_count = if run.target == Target::Beeper48k { 0 } else if run.target == Target::TurboSound { 2 } else { 1 };
         if chip_count > 0 {
@@ -141,10 +147,15 @@ impl Scopes {
             chips[1] = run.regs2[self.frame];
         }
         let chips = &chips[..chip_count];
-        ui.columns(2, |cols| {
-            registers(&mut cols[0], run.target.ay_hz(), chips);
-            envelope(&mut cols[1], run.target.ay_hz(), chips.first());
-        });
+        if compact {
+            registers(ui, run.target.ay_hz(), chips);
+            envelope(ui, run.target.ay_hz(), chips.first());
+        } else {
+            ui.columns(2, |cols| {
+                registers(&mut cols[0], run.target.ay_hz(), chips);
+                envelope(&mut cols[1], run.target.ay_hz(), chips.first());
+            });
+        }
         if let Some(frame) = inspected {
             // Show the same instant in every panel; paint the new frame together on the next pass.
             if playing_frame.is_some() {
@@ -286,7 +297,7 @@ pub(super) fn spectrum_plot(ui: &mut egui::Ui, bins: &[f32], rate: u32) {
 
 impl super::MusicStudio {
     /// The recent audio queued by the audition worker. Editing never triggers an emulator run.
-    pub(super) fn signal_strip(&mut self, ui: &mut egui::Ui) {
+    pub(in crate::ui) fn signal_strip(&mut self, ui: &mut egui::Ui) {
         let scopes = &mut self.scopes;
         if let Some(preview) = &self.preview {
             if let Some((serial, samples)) = preview.monitor_since(scopes.live_serial) {

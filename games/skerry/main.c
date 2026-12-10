@@ -1,10 +1,10 @@
-/* Skerry Post: the island mail by air, on the Ferrite Game Kit (Kit 7).
+/* Skerry Post: the island mail by air, on the Ferrite Game Kit.
    The game logic is C; the Kit flies the plane (flight.asm: a fixed
    25 Hz step whatever the frame rate), draws the view in whole cells
    (solid.asm's sd_cells: the banked horizon, sky and sea as attributes,
    pixels only where the horizon crosses a cell; world.asm: the islands,
    strips and threshold bars as ground polygons of cells) and the panel
-   (panel.asm), and runs the front end (Kit 5). Design: README.md. */
+   (panel.asm), and runs the front end . Design: README.md. */
 #include <stdint.h>
 #include "kit.h"
 #include "asm.h"
@@ -13,7 +13,7 @@
 #define PANEL (KIT_INK_WHITE)
 #define MSG_TIME 50     /* updates a message stays: 4 seconds */
 #define HOP 50          /* a touchdown sooner after the lift-off (frames) is a hop */
-#define RATE 4          /* frames an update: 12.5 fps where it fits (docs/kit2/PROGRESS.md, K7 second pass) */
+#define RATE 4          /* frames an update: 12.5 fps where it fits */
 #define POSTS 9         /* the landmarks (data.asm's posts) */
 #define SEA 0x49        /* the sea's cells (view_colours) */
 #define CREST 0x4F      /* a wave crest's: white on the sea's blue */

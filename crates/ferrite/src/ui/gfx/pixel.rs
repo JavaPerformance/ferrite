@@ -966,7 +966,7 @@ pub fn sprite_panel(ui: &mut egui::Ui, s: &mut Session, img: &ImageItem, tex: &m
                     Mask::Ink => "Opaque only where the ink is",
                     Mask::Filled => "The ink and the paper it encloses",
                     Mask::Outline => "Filled, grown by a pixel: a paper outline keeps the sprite readable; then edit it by hand (transparent or paper paint)",
-                    Mask::AutoOutline => "The outline mask follows the ink as you draw (K3's outline images)",
+                    Mask::AutoOutline => "The outline mask follows the ink as you draw",
                 };
                 if ui.selectable_label(on, m.label()).on_hover_text(tip).clicked() && !on {
                     s.apply(&format!("Mask of {}: {}", img.name, m.label().to_lowercase()), pixel::mask_op(img, m));

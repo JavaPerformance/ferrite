@@ -1,6 +1,6 @@
-//! Sprite animations for the Game Kit's Sprites 2 (games/kit/sprites2.asm):
+//! Sprite animations for the Game Kit's Sprites (games/kit/sprite_frames.asm):
 //! the studio's `.anim` files (the animation editor's format), their
-//! frames as Sprites 2 frames (pre-shifted copies with the 8-byte header:
+//! frames as animation frames (pre-shifted copies with the 8-byte header:
 //! width, height, hotspot, hitbox) and their step lists as assembler.
 //!
 //! A `.anim` file is text, one item a line (`#` starts a comment):
@@ -22,10 +22,10 @@
 //!
 //! `image hornet_l mirror hornet_r` makes an image the left-right mirror
 //! of another (Sprite::flip_h, the hotspot and hitbox mirrored too): the
-//! build-time mirrored copies Sprites 2 draws at full speed.
+//! build-time mirrored copies Sprites draws at full speed.
 //!
 //! Images carry their geometry (the hotspot from the top-left, the
-//! hitbox from the hotspot) because a Sprites 2 frame does: every
+//! hitbox from the hotspot) because an animation frame does: every
 //! animation that shows an image shows it with the same hotspot.
 //!
 //! [`AnimFile`] is the one model of the file (no UI in it): the studio's
@@ -407,7 +407,7 @@ impl AnimFile {
         out
     }
 
-    /// Every image as a Sprites 2 frame (labels `prefix` + name) and every
+    /// Every image as an animation frame (labels `prefix` + name) and every
     /// animation as its step list (labels `prefix` + name), for a game's
     /// generated sources; the bytes they take.
     pub fn to_asm(&self, prefix: &str) -> (String, usize) {
@@ -426,7 +426,7 @@ impl AnimFile {
 }
 
 /// An animation's steps as assembler: `dw frame : db frames`, the
-/// commands as `dw ANIM_* : db arg` (sprites2.asm's constants).
+/// commands as `dw ANIM_* : db arg` (sprite_frames.asm's constants).
 pub fn steps_asm(label: &str, a: &Anim, frame_label: &dyn Fn(&str) -> String) -> String {
     let mut out = format!("{label}:\n");
     for s in &a.steps {
@@ -441,14 +441,14 @@ pub fn steps_asm(label: &str, a: &Anim, frame_label: &dyn Fn(&str) -> String) ->
     out
 }
 
-/// The bytes a Sprites 2 frame takes (table, header and copies).
+/// The bytes an animation frame takes (table, header and copies).
 pub fn frame_bytes(s: &Sprite, shifts: usize) -> usize {
     let wb = s.width.div_ceil(8);
     let n = shifts.clamp(1, 8);
     16 + 8 + s.height * 2 * (wb + (n - 1) * (wb + 1))
 }
 
-/// One Sprites 2 frame: the table of 8 copy pointers, the 8-byte header
+/// One animation frame: the table of 8 copy pointers, the 8-byte header
 /// (W | FH_NARROW, H, hotspot, hitbox) and `shifts` (8, 4 or 2)
 /// pre-shifted copies, line by line (mask, data) pairs, copy 0 one byte
 /// narrower. The image is padded on the right to whole bytes. Up to 48

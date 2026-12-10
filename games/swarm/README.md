@@ -1,7 +1,7 @@
 # Swarm
 
 A formation shooter for the 48K and 128K Spectrum, written in C on the
-Ferrite Game Kit (Kit 3: Sprites 2, collision, actors). It runs at 50
+Ferrite Game Kit. Its enemies use animated sprites, collision detection and actors. It runs at 50
 frames a second on both machines.
 
 ## Design (written before the game was built)
@@ -49,7 +49,7 @@ long-winged hornets, the warden) and the sounds are Swarm's own.
 
 | Kit module | Used for |
 |---|---|
-| sprites2 | the keeper, divers and warden: clipped at every edge, mirrored copies made at build time, animated (anim_play); the shots (spr_xor8 objects) and the bursts (particles) |
+| sprite_frames | the keeper, divers and warden: clipped at every edge, mirrored copies made at build time, animated (anim_play); the shots (spr_xor8 objects) and the bursts (particles) |
 | collide | shots against divers (col_find), divers and bombs against the keeper (col_scan, col_point) |
 | actor | arrival paths and dives as path data, waves as wave data, one C handler for their events |
 | frame | the 50 fps pace (fr_update, fr_begin), the 128K double buffer |
@@ -68,7 +68,7 @@ The design above was written first; the frame budget then set these
 limits (each one measured, see below):
 
 * **Three drones fly at once** (`act_max = 3`: divers, arrivals and the
-  warden together). A moving Sprites 2 sprite costs about 5,000-6,000 T
+  warden together). A moving animated sprite costs about 5,000-6,000 T
   a frame (8,000-11,000 with its actor, its collision box and cell
   colours when it crosses cells): with the keeper, four sprites fit the
   48K's frame with room for the rest. Arrivals that find no free actor

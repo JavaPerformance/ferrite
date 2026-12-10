@@ -1,4 +1,4 @@
-//! Gauges (games/gauges), Kit 2's first demo, on the emulated 48K and
+//! Gauges (games/gauges), Kit's first demo, on the emulated 48K and
 //! 128K: it keeps 50 fps (one main-loop update per frame, no overrun,
 //! no task overrun), the frame times and each task's T-states, the
 //! picture against golden screenshots, and on the 128K both screens

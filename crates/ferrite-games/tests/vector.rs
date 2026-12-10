@@ -1,4 +1,4 @@
-//! Ferrite Vector (games/vector), Kit 2's wireframe demo, on the emulated
+//! Ferrite Vector (games/vector), Kit's wireframe demo, on the emulated
 //! 48K (the shadow-buffer build, 16.7 fps) and 128K (the double-buffered
 //! CLEAR build, 25 fps): the update rate holds (no overrun) with the
 //! T-states each update takes; the flight against golden screenshots;
@@ -144,8 +144,7 @@ fn save_golden(name: &str, shot: &[u8]) {
 /// ships, RATE 4: 12.5 fps at most), the 128K (CLEAR, three ships, RATE
 /// 3: 16.7 fps at most) and the 128K with the mothership and the planet
 /// (EXTRAS_128), each at least the
-/// floor measured at K2.5 less a margin (a regression guard: neither is free of overruns;
-/// see docs/kit2/PROGRESS.md), with the T-states an update takes.
+/// floor measured at K2.5 less a margin (a regression guard: neither is free of overruns), with the T-states an update takes.
 #[test]
 fn frame_rates() {
     let cases = [

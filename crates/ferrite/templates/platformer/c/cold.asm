@@ -1,4 +1,4 @@
-; The front end (Kit 5: kit/front.asm and what it uses), as in Rooms,
+; The front end (Kit: kit/front.asm and what it uses), as in Rooms,
 ; code that runs between games or once an update outside the game's own
 ; frame, placed where the game's main block does not reach:
 ;   * contended RAM after the Kit's blocks (COLD up to the game's code

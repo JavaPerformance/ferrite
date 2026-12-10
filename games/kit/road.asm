@@ -1,12 +1,12 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - the 2.5D road (road_): a course of slots walked
+; Ferrite Game Kit - the 2.5D road (road_): a course of slots walked
 ; by the camera, projected with curves, hills, crests and a water line
 ; that narrows the road from its low edges; the ground rows (verge,
 ; kerbs, road, centre line, in distance stripes) written into the
 ; drawing screen or the 48K's shadow; the sky (a panorama band over
 ; plain sky, the far ground under the horizon); the view's colours; the
 ; roadside objects and cars collected far to near for scale.asm (rsp_).
-; Kit 10, docs/kit2/ROAD.md §4.3. The exact model is zx_gfx::road.
+; Kit, docs/kit/ROAD.md §4.3. The exact model is zx_gfx::road.
 ;
 ;       ld hl,course            ; segments (8 bytes each, len 0 ends)
 ;       call road_init          ; tables, the walker, the ring of slots
@@ -30,7 +30,7 @@
 ; in units. Boundary j (0-24) is j + 2 - frac/256 slots ahead; its
 ; scale (8.8 px a unit) comes from road_scale by the camera's phase.
 ;
-; Tests: crates/ferrite-games/tests/kit10.rs (against zx_gfx::road on
+; Tests: crates/ferrite-games/tests/road_render.rs (against zx_gfx::road on
 ; random courses and positions, byte for byte; the costs).
 ;
 ;@ module road uses core maths
@@ -2199,7 +2199,7 @@ road_attrs:
 ; 650 T a row; 32 LDIs a line, a char row's colours first when
 ; road_attrs changed them), it stays behind it into the next frame and
 ; ends before the beam comes round to the rows it still has to write.
-; So every frame shows one whole picture (tests/kit10.rs and
+; So every frame shows one whole picture (tests/road_render.rs and
 ; tests/tideway.rs check it on the 48K). Call it just after an
 ; interrupt, and set ROAD_WAIT to 28,700 less the time from the
 ; interrupt to the call (Tideway: 28300). After a late update, wait for

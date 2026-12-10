@@ -384,6 +384,13 @@ impl ProjectWindow {
     /// model it is built for. The .tap loads through the ROM (instant with
     /// fast loading); a turbo .tzx needs the real signal.
     /// The last successful build (S6: the memory budget's map).
+    pub fn asset_size(&self, label: &str) -> Option<usize> {
+        let build = &self.built.as_ref()?.project.build.assembly;
+        let start = build.symbol(label)?;
+        let end = build.symbol(&format!("__ferrite_asset_end_{label}"))?;
+        Some(usize::from(end.wrapping_sub(start)))
+    }
+
     pub fn built(&self) -> Option<&Built> {
         self.built.as_ref()
     }
@@ -676,6 +683,18 @@ impl ProjectWindow {
             let (dir, source) = (p.dir.clone(), p.path_of(&p.manifest.source));
             let main = p.manifest.source.clone();
             ui.add_space(6.0);
+            egui::CollapsingHeader::new("Game assets").default_open(true).show(ui, |ui| {
+                    if ui.small_button("Add asset…").on_hover_text("Choose editable graphics, song data, a Spectrum screen or a binary file").clicked() {
+                        actions.push(Action::ChooseGameAsset);
+                    }
+                    for (label,path) in &p.manifest.assets {
+                        ui.horizontal_wrapped(|ui| {
+                            if ui.link(label).on_hover_text(path).clicked() { actions.push(Action::AssetSettings(dir.join(path))); }
+                            if let Some(size) = self.asset_size(label) { ui.small(format!("{size} bytes")); }
+                            ui.small(path);
+                        });
+                    }
+            });
             self.files.ui(ui, &dir, &source, actions);
             self.tests.ui(ui, &dir, &main, &mut cfg.studio.run_tests_after_build, actions);
             self.tests_after_build = cfg.studio.run_tests_after_build;

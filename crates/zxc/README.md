@@ -1,8 +1,6 @@
 # zxc
 
-Ferrite's compiler driver and the `zxc` command-line tool: C and Boriel
-ZX BASIC (with hand-written assembler) for the ZX Spectrum, with `.fdbg`
-debug info.
+`zxc` compiles C, Ferrite BASIC and hand-written assembly for the ZX Spectrum and emits `.fdbg` debug information. Ferrite BASIC independently implements the Boriel ZX BASIC dialect created by José Manuel Rodríguez de la Rosa (“Boriel”). [Boriel attribution and licences](../../licenses/boriel/README.md)
 
 ```
 zxc main.c                          # main.tap + main.fdbg

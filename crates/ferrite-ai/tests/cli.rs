@@ -1,5 +1,5 @@
-//! The CLI backends (Claude Code, Codex) against a mock CLI: a Python
-//! script installed as `claude` / `codex` that checks how it was started,
+//! The CLI backends against a mock Python executable installed as
+//! `claude`, `codex` or `gemini`. It checks how it was started,
 //! prints JSONL in the documented shapes and calls Ferrite's MCP server
 //! over HTTP with the token it was given, so approvals, tool cards, Stop,
 //! resume and the handoff run end to end. No model is called.
@@ -646,6 +646,7 @@ fn studio_window_turn_keeps_the_previous_cli_session_private() {
     for kind in [CliKind::ClaudeCode, CliKind::Codex] {
         let m = Mock::new("studio-window", kind);
         let steps = |id: &str| match kind {
+            CliKind::Gemini => unreachable!(),
             CliKind::ClaudeCode => json!([init(id), result("OK", 0.01), {"wait_stdin_eof": true}]),
             CliKind::Codex => json!([
                 {"emit":{"type":"thread.started","thread_id":id}},
@@ -673,4 +674,42 @@ fn studio_window_turn_keeps_the_previous_cli_session_private() {
         assert!(!argv(&starts[2]).iter().any(|x| x == private_flag));
         assert_eq!(starts[2]["resume_id"], "persistent");
     }
+}
+
+#[test]
+fn gemini_project_tools_approval_and_resume() {
+    if !have_python() { return; }
+    let m = Mock::new("gemini-mcp", CliKind::Gemini);
+    let id = "97b69216-1b4c-4cd2-834e-101cc7194a19";
+    let start = json!({"emit": {"type": "init", "session_id": id, "model": "gemini-test"}});
+    let end = json!({"emit": {"type": "result", "status": "success"}});
+    m.script(
+        json!([
+            start,
+            {"call": "read_manual", "args": {"topic": "studio", "line_count": 2}},
+            {"call": "write_file", "args": {"path": "proposal.asm", "content": "nop"}},
+            {"emit": {"type": "message", "role": "assistant", "content": "Read the guide."}},
+            end
+        ]),
+        json!([start, {"emit": {"type": "message", "role": "assistant", "content": "Resumed."}}, end]),
+    );
+    let mut cfg = m.config(CliKind::Gemini);
+    cfg.model = Some("gemini-test".into());
+    let ws = Workspace::new(&m.project).unwrap().into_shared();
+    let mut session = CliSession::new(cfg.clone(), ws.clone()).unwrap();
+    session.set_approval_policy(policy(Arc::new(Mutex::new(Vec::new()))));
+    let (answer, events) = send(&mut session, "Read the guide and propose a file.");
+    assert_eq!(answer.text, "Read the guide.");
+    assert!(events.iter().any(|ev| matches!(ev, DesignerEvent::ApprovalDenied { .. })));
+    assert!(events.iter().any(|ev| matches!(ev,
+        DesignerEvent::ToolResult { name, text, .. } if name == "read_manual" && text.contains("Ferrite AI operator guide")
+    )));
+    assert!(!m.project.join("proposal.asm").exists());
+    let mut resumed = CliSession::new(cfg, ws).unwrap();
+    assert_eq!(resumed.session_id(), Some(id));
+    assert_eq!(send(&mut resumed, "Continue").0.text, "Resumed.");
+    let starts = m.starts();
+    assert_eq!(starts[1]["resume_id"], id);
+    assert_ne!(starts[0]["cwd"], m.project.to_str().unwrap());
+    assert_eq!(starts[0]["cwd"], starts[1]["cwd"]);
 }

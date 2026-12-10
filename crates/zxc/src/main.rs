@@ -1,4 +1,4 @@
-//! `zxc`: compile C (with hand-written assembler) for the ZX Spectrum.
+//! `zxc` compiles C, Ferrite BASIC and hand-written assembler for the ZX Spectrum.
 //!
 //! ```text
 //! zxc [compile] FILE... [OPTIONS]
@@ -8,7 +8,7 @@
 //!
 //! `zxc --help` lists the options (also in the crate README).
 //!
-//! FILEs are `.c` (translation units), `.asm`/`.s`/`.z80` (assembler) or
+//! FILEs are `.bas` (Ferrite BASIC), `.c` (translation units), `.asm`/`.s`/`.z80` (assembler) or
 //! `.ir` (zxc IR text). KIND is `tap` and `fdbg` (the default), `asm`,
 //! `ir`, `bin` or `lst`; `-o -` writes a single kind to standard output.
 
@@ -28,8 +28,12 @@ usage: zxc [compile] FILE... [OPTIONS]
 const HELP: &str = "\
 Compile C or BASIC (with hand-written assembler) for the ZX Spectrum.
 
-FILEs are .c translation units, .bas BASIC (Boriel's dialect; the first is
-the main program), assembler (.asm, .s, .z80) or one .ir file (zxc IR text).
+Ferrite BASIC independently implements the Boriel ZX BASIC dialect created by
+José Manuel Rodríguez de la Rosa (Boriel). See licenses/boriel/README.md
+in the desktop package for upstream credits and licences.
+
+Inputs are .c translation units, .bas BASIC (the first is the main program),
+assembler (.asm, .s, .z80) or one .ir file (zxc IR text).
 `zxc run` builds the program, runs main on a headless 48K and prints its
 result and T-states. `zxc build DIR` builds the game project in DIR (the
 folder with ferrite-game.toml, as the studio does) and writes its tapes,

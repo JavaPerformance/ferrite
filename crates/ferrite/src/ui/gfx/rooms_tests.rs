@@ -1,5 +1,5 @@
 //! The map editor's tests (U5.4): a document with a tiles item and a
-//! two-room map built here (as ferrite-games' tests/kit4.rs does), edited
+//! two-room map built here (as ferrite-games' tests/tile_maps.rs does), edited
 //! through the session and the plug-in (paint strokes, undo and redo
 //! labels, auto-tiling, merging, rooms, entities), the jump arcs and the
 //! reachability, the cost bar's figures, save (the asm and the bank

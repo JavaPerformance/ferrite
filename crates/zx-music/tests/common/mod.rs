@@ -7,7 +7,7 @@ use zx_music::z80player::{PlayerConfig, player_source};
 use zx_music::*;
 
 pub fn scratch_dir() -> std::path::PathBuf {
-    let p = std::path::PathBuf::from("/tmp/claude-0/-root-thingy/85e16ab9-85cc-4a68-a00d-4fb242db2caf/scratchpad");
+    let p = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("zx-music");
     std::fs::create_dir_all(&p).ok();
     p
 }

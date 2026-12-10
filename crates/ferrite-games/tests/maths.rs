@@ -4,14 +4,14 @@
 //! the error the routine's comment states. The T-states of every call
 //! are collected and must lie within the routine's `;@ cost`.
 //!
-//! Calls run on a flat, uncontended Z80 (ferrite_games::kit2), split
+//! Calls run on a flat, uncontended Z80 (ferrite_games::kit_support), split
 //! over 8 threads.
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 use std::sync::OnceLock;
 
-use ferrite_games::kit2::{self, Cpu, Rng};
+use ferrite_games::kit_support::{self, Cpu, Rng};
 
 const PROGRAM: &str = "
         org $8000
@@ -24,7 +24,7 @@ MX_SIN  equ $C400
 fn cpu() -> Cpu {
     static C: OnceLock<Cpu> = OnceLock::new();
     C.get_or_init(|| {
-        let mut c = Cpu::new(&kit2::assemble(PROGRAM));
+        let mut c = Cpu::new(&kit_support::assemble(PROGRAM));
         let t = c.call_sym("mx_init");
         eprintln!("mx_init: {t} T");
         c
@@ -55,7 +55,7 @@ fn sweep(
 ) -> (u64, u64) {
     let c = cpu();
     let at = c.sym(routine);
-    let parts = kit2::parallel(&c, n, |c, range| {
+    let parts = kit_support::parallel(&c, n, |c, range| {
         let (mut lo, mut hi) = (u64::MAX, 0);
         let mut errs = Vec::new();
         for i in range {
@@ -540,7 +540,7 @@ fn angles_and_lengths() {
 /// MX_TRIG 0 leaves the trig routines and their table out.
 #[test]
 fn without_trig() {
-    let a = kit2::assemble("        org $8000\nMX_QSQ equ $C000\nMX_SIN equ $C400\nMX_TRIG equ 0\n        include \"maths.asm\"\n");
+    let a = kit_support::assemble("        org $8000\nMX_QSQ equ $C000\nMX_SIN equ $C400\nMX_TRIG equ 0\n        include \"maths.asm\"\n");
     assert!(a.symbol("mx_sin").is_none() && a.symbol("mx_mul8s").is_some());
     let mut c = Cpu::new(&a);
     let t = c.call_sym("mx_init");

@@ -1,4 +1,6 @@
 [package]
+authors.workspace = true
+license.workspace = true
 name = "ferrite-ai"
 version = "0.1.0"
 edition = "2024"
@@ -10,6 +12,8 @@ name = "ferrite-mcp"
 path = "src/bin/ferrite-mcp.rs"
 
 [dependencies]
+ferrite-games = { path = "../ferrite-games" }
+toml = "1"
 zx = { path = "../zx" }
 z80-asm = { path = "../z80-asm" }
 zx-pack = { path = "../zx-pack" }

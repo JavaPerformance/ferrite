@@ -1,4 +1,4 @@
-//! M10b: the front-end items (docs/compilers/PROGRESS.md, "M10b"): byte
+//! M10b: the front-end items: byte
 //! multiplies by constants without the multiply helper, `1 << n` on bytes
 //! from a table, records passed to PTR parameters without `@`, the
 //! PRINT-item keywords as names.

@@ -1,7 +1,7 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - b2slice (b2_slice_): beep2's two-voice music in
+; Ferrite Game Kit - b2slice (b2_slice_): beep2's two-voice music in
 ; the time a moving 48K screen leaves free (the 48K sound rule:
-; docs/kit2/BEEPER.md). The screen runs its own loop exactly as on the
+; docs/kit/BEEPER.md). The screen runs its own loop exactly as on the
 ; 128K; frame_sync's idle hook (the HALT's place) reads the song's ticks
 ; due, one a frame, and plays b2_'s voices until the frame's interrupt;
 ; the ISR hook turns the sound loops' jumps to their ends (at most 128 T

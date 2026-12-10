@@ -182,11 +182,19 @@ bg_apply:
         ld (bgq_n),a
         ret
 .single:
+        IFNDEF SPR_EXT
         IFDEF SPR_CELLS
+        IFDEF SPR_BACKDROP
+        ld a,(machine)
+        or a
+        jr nz,.normal
+        ENDIF
         xor a
         ld (bgq_full),a
         ret                     ; spr_render composes the queued cells
         ENDIF
+        ENDIF
+.normal:
         ld a,(bgq_n)
         ld hl,(bgq_cur)
         call bg_draw_list

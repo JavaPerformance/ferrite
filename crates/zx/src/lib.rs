@@ -304,16 +304,19 @@ pub enum Tape128Mode {
     /// (ROM 1, ROM 3 on the +2A/+3) paged, paging not locked, so a 128K
     /// game can still page memory and play the AY.
     Usr0,
+    /// The 128K's 48 BASIC mode: 48 BASIC ROM and bank zero, paging locked until reset.
+    Basic48,
 }
 
 impl Tape128Mode {
-    pub const ALL: [Tape128Mode; 3] = [Tape128Mode::Auto, Tape128Mode::Basic128, Tape128Mode::Usr0];
+    pub const ALL: [Tape128Mode; 4] = [Tape128Mode::Auto, Tape128Mode::Basic128, Tape128Mode::Usr0, Tape128Mode::Basic48];
 
     pub fn name(self) -> &'static str {
         match self {
             Tape128Mode::Auto => "Auto",
             Tape128Mode::Basic128 => "128 BASIC",
             Tape128Mode::Usr0 => "USR 0",
+            Tape128Mode::Basic48 => "48 BASIC",
         }
     }
 
@@ -323,7 +326,13 @@ impl Tape128Mode {
             Tape128Mode::Auto => "auto",
             Tape128Mode::Basic128 => "128-basic",
             Tape128Mode::Usr0 => "usr0",
+            Tape128Mode::Basic48 => "48-basic",
         }
+    }
+
+    /// Use the 48 BASIC ROM and its keyword-entry keyboard.
+    pub fn uses_48_basic(self) -> bool {
+        matches!(self, Self::Basic48 | Self::Usr0)
     }
 
     pub fn from_id(id: &str) -> Option<Tape128Mode> {
@@ -353,6 +362,8 @@ pub enum TapeStartReason {
     /// The file name says it runs on the 48K as well, as in "(48K-128K)",
     /// and nothing on the tape needs 128 BASIC: USR 0.
     Name48k128k,
+    /// A known 48K game whose I/O writes would page its code out on a 128K.
+    NeedsPagingLock,
     /// None of the above: nothing on the tape needs 128 BASIC.
     No128Basic,
 }
@@ -361,7 +372,7 @@ pub enum TapeStartReason {
 /// on a 128K model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TapeStart {
-    /// `Basic128` or `Usr0` (never `Auto`).
+    /// The resolved start mode (never `Auto`).
     pub mode: Tape128Mode,
     pub reason: TapeStartReason,
 }
@@ -378,6 +389,7 @@ impl TapeStart {
             TapeStartReason::Pages128k => "its code pages the 128K's memory".into(),
             TapeStartReason::Name128k => "its file name marks it as a 128K title".into(),
             TapeStartReason::Name48k128k => "its file name says it runs on the 48K too, and nothing on the tape needs 128 BASIC".into(),
+            TapeStartReason::NeedsPagingLock => "the game needs the 128K paging register locked".into(),
             TapeStartReason::No128Basic => "nothing on the tape needs 128 BASIC".into(),
         }
     }

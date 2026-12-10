@@ -66,6 +66,10 @@
 //!                              # sinclair2 | fuller; the first is the one
 //!                              # gamepads should act as
 //!
+//! [assets]                     # compiled from project sources on every build
+//! title_music = "music/title.pt3"
+//! ship = "gfx/ship.zxa"
+//!
 //! [[block]]                    # settings for one assembled chunk
 //! at = "music"                 # a label or address inside it
 //! name = "music"
@@ -284,6 +288,8 @@ pub struct Manifest {
     pub boot: Option<u16>,
     pub output: Option<String>,
     pub blocks: Vec<BlockSpec>,
+    /// (Game label, project-relative editable file), in placement order.
+    pub assets: Vec<(String, String)>,
     /// `[controls]`: what each key does, in the order written
     /// (`left = "O"`, `fire = "SPACE or Kempston fire"`). Not used by the
     /// build; the emulator shows it to the player.
@@ -386,6 +392,21 @@ pub struct Compile {
 }
 
 impl Manifest {
+    /// Source languages named by the manifest, entry file first.
+    pub fn source_languages(&self) -> Vec<&'static str> {
+        let mut result = Vec::new();
+        for source in std::iter::once(&self.source).chain(&self.sources) {
+            let language = match source.rsplit_once('.').map_or("", |(_, ext)| ext).to_ascii_lowercase().as_str() {
+                "c" => "C",
+                "bas" => "BASIC",
+                "h" | "bi" => continue, // headers are read through includes
+                _ => "Z80 assembly",
+            };
+            if !result.contains(&language) { result.push(language); }
+        }
+        result
+    }
+
     /// A manifest with defaults: `.tap` and `.tzx`, compression on, no
     /// turbo, 48K.
     pub fn new(name: &str, source: &str) -> Manifest {
@@ -413,6 +434,7 @@ impl Manifest {
             boot: None,
             output: None,
             blocks: Vec::new(),
+            assets: Vec::new(),
             controls: Vec::new(),
             sources: Vec::new(),
             compile: Compile::default(),
@@ -494,6 +516,7 @@ impl Manifest {
         let mut in_basic = false;
         let mut in_kit = false;
         let mut in_hardware = false;
+        let mut in_assets = false;
         let mut kit_off = None;
         for (i, raw) in text.lines().enumerate() {
             let line_no = i + 1;
@@ -505,11 +528,13 @@ impl Manifest {
             if line.starts_with('[') {
                 (in_block, in_controls, in_compile, in_c, in_kit, in_basic) = (false, false, false, false, false, false);
                 in_hardware = false;
+                in_assets = false;
                 match line {
                     "[[block]]" => {
                         m.blocks.push(BlockSpec { line: line_no, ..Default::default() });
                         in_block = true;
                     }
+                    "[assets]" => in_assets = true,
                     "[controls]" => in_controls = true,
                     "[compile]" => in_compile = true,
                     "[c]" => in_c = true,
@@ -527,7 +552,7 @@ impl Manifest {
                     }
                     _ => {
                         return Err(err(format!(
-                            "unknown section {line} (known: [[block]], [controls], [compile], [c], [basic], [kit], [hardware])"
+                            "unknown section {line} (known: [[block]], [assets], [controls], [compile], [c], [basic], [kit], [hardware])"
                         )));
                     }
                 }
@@ -541,6 +566,15 @@ impl Manifest {
                 return Err(err(format!("bad key '{key}'")));
             }
             let value = parse_value(value.trim()).map_err(err)?;
+            if in_assets {
+                let path = value.string().map_err(err)?;
+                validate_asset(key, &path).map_err(err)?;
+                if m.assets.iter().any(|(label, file)| label.eq_ignore_ascii_case(key) || file == &path) {
+                    return Err(err(format!("duplicate asset label or file: {key} = {path}")));
+                }
+                m.assets.push((key.to_owned(), path));
+                continue;
+            }
             if in_controls {
                 m.controls.push((key.to_string(), value.text().map_err(err)?));
                 continue;
@@ -895,6 +929,57 @@ fn machine(name: &str, key: &str) -> Result<Machine, String> {
         let known: Vec<&str> = Machine::ALL.iter().map(|m| m.id()).collect();
         format!("unknown machine '{name}' in {key} (known: {})", known.join(", "))
     })
+}
+
+fn validate_asset(key: &str, path: &str) -> Result<(), String> {
+    if !key.starts_with(|c: char| c.is_ascii_alphabetic()) || !key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') {
+        return Err(format!("asset label '{key}' must start with a letter and contain letters, digits or underscores"));
+    }
+    if path.contains([':', '\\']) || path.split('/').any(|part| matches!(part, "" | "." | "..")) || path.chars().any(char::is_control) {
+        return Err(format!("asset '{key}' needs a project-relative path using /"));
+    }
+    Ok(())
+}
+
+/// Edit one registration in a valid Ferrite manifest, preserving comments, other
+/// entries, and Ferrite-specific numeric literals. Parse the result before saving.
+pub fn edit_asset(text: &str, existing: Option<&str>, label: Option<&str>, path: &str) -> Result<String, String> {
+    if let Some(key) = label { validate_asset(key, path)?; }
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut in_assets = false;
+    let mut insert_at = None;
+    let mut offset = 0;
+    for row in text.split_inclusive('\n') {
+        let line = strip_comment(row).trim();
+        if line.starts_with('[') {
+            in_assets = line == "[assets]";
+        } else if in_assets && let Some((key, _)) = line.split_once('=')
+            && Some(key.trim()) == existing {
+            let mut out = text.to_owned();
+            if let Some(label) = label {
+                let start = offset + row.len() - row.trim_start().len();
+                out.replace_range(start..start + key.trim().len(), label);
+            } else {
+                out.replace_range(offset..offset + row.len(), "");
+            }
+            return Ok(out);
+        }
+        offset += row.len();
+        if in_assets { insert_at = Some(offset); }
+    }
+    let Some(label) = label else { return Ok(text.to_string()) };
+    let at = insert_at.unwrap_or(text.len());
+    let mut out = text[..at].to_owned();
+    if !out.is_empty() && !out.ends_with('\n') { out.push_str(newline); }
+    if insert_at.is_none() {
+        if !out.is_empty() { out.push_str(newline); }
+        out.push_str("[assets]");
+        out.push_str(newline);
+    }
+    let quoted = path.replace('"', "\\\"");
+    out.push_str(&format!("{label} = \"{quoted}\"{newline}"));
+    out.push_str(&text[at..]);
+    Ok(out)
 }
 
 fn strip_comment(line: &str) -> &str {

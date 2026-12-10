@@ -1,13 +1,13 @@
-//! Low Orbit (games/loworbit), Kit 6's demo, on the emulated 48K and
+//! Low Orbit (games/loworbit), Kit's demo, on the emulated 48K and
 //! 128K: a soak of the attract mode's game (the pilot plays, the same
 //! game every time) at its rate (an update every 2 frames: 25 fps), no
 //! overruns, the world scrolling round (the camera past the wrap),
 //! raiders shot; the work an update takes; and a screenshot per machine (games/loworbit/tests/golden-*.png;
-//! `FERRITE_UPDATE_SNAPSHOTS=1` rewrites them). Kit 5's whole loop is in
-//! tests/kit5_demos.rs.
+//! `FERRITE_UPDATE_SNAPSHOTS=1` rewrites them). Kit's whole loop is in
+//! tests/front_end_demos.rs.
 
 use ferrite_games::harness::{loop_costs, png, shots_dir, Game};
-use ferrite_games::kit5::{until_scene, FE_ATTRACT};
+use ferrite_games::front_end::{until_scene, FE_ATTRACT};
 use ferrite_games::loworbit;
 use zx::{Machine, Model, Options};
 

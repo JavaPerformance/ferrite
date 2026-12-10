@@ -1,4 +1,4 @@
-//! The Library pane's layout (docs/studio/ux/LIBRARY-UX.md): the sources
+//! The Library pane's layout: the sources
 //! on the left (my folders, the catalogue, favourites, recent), search and
 //! filter chips across the top, the results as a grid of cards (or a list)
 //! in the middle, and the details of the chosen title on the right (in
@@ -425,13 +425,17 @@ impl LibraryWindow {
         if pressed {
             self.local.focused = at.zip(self.local.pane).is_some_and(|(p, r)| r.contains(p));
         }
-        let mut focused = ui.memory(|m| m.focused());
+        let (mut focused, had_keys) = ui.memory(|m| (m.focused(), m.had_focus_last_frame(grid) || m.had_focus_last_frame(search)));
         let ours = focused.is_some_and(|f| f == grid || f == search);
-        if !(self.local.focused || ours || (focused.is_none() && ui.ui_contains_pointer())) {
+        if focused.is_none() && !pressed {
+            // Escape can release a Library widget during this frame. A run releases
+            // it before the frame starts: an old click must not take the keys back.
+            self.local.focused = had_keys && ui.input(|i| i.key_pressed(egui::Key::Escape));
+        }
+        let slash = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t == "/")));
+        if !(self.local.focused || ours || (slash && focused.is_none() && ui.ui_contains_pointer())) {
             return;
         }
-        // Nothing (or the grid) has the keys: the grid takes them, and
-        // the arrows stay with it (they do not hop between widgets).
         if focused.is_none() && self.local.focused {
             ui.memory_mut(|m| m.request_focus(grid));
             focused = Some(grid);
@@ -441,7 +445,6 @@ impl LibraryWindow {
             ui.memory_mut(|m| m.set_focus_lock_filter(grid, filter));
         }
         let typing = focused == Some(search) || ui.ctx().egui_wants_keyboard_input() && focused != Some(grid);
-        let slash = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(t) if t == "/")));
         if slash && !typing {
             ui.memory_mut(|m| m.request_focus(search));
             // The "/" itself is not typed into the box.
@@ -1181,7 +1184,7 @@ impl LibraryWindow {
                         ui.label(RichText::new("📁 Add a folder of your games").strong().size(16.0));
                         ui.label(
                             "Ferrite finds the tapes, snapshots and disks in it (zips too), groups the versions \
-                             of each game and shows their loading screens. Your files are only read, never changed.",
+                             of each game and runs visible titles silently to capture a preview.",
                         );
                         ui.add_space(6.0);
                         if ui.button(RichText::new("➕ Add a folder…").strong()).clicked() {

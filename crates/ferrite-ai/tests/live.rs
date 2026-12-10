@@ -63,3 +63,38 @@ fn live_smoke() {
         assert!(cache_reads[1] > 0, "prompt cache not read: {cache_reads:?}");
     }
 }
+
+/// Run explicitly against an installed, tool-capable Ollama model. Only the
+/// disposable project below and the built-in tool descriptions enter the chat.
+#[test]
+#[ignore = "requires a local Ollama server and downloaded tool-calling model"]
+fn local_ollama_reads_project() {
+    use ferrite_ai::designer::{Approval, ChatProtocol};
+    use ferrite_ai::tools::ApprovalRequest;
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("ferrite-ollama-{}", std::process::id()));
+    let workspace = Workspace::new(&dir).unwrap();
+    let expected = format!("ZX-{}", std::process::id());
+    workspace.write("marker.txt", expected.as_bytes()).unwrap();
+    let cfg = DesignerConfig {
+        model: std::env::var("FERRITE_OLLAMA_MODEL").unwrap_or_else(|_| "qwen3:8b".into()),
+        chat: Some(ChatProtocol::Ollama),
+        base_url: "http://127.0.0.1:11434/v1".into(),
+        max_requests_per_send: 4,
+        max_retries: 0,
+        max_tokens: 4096,
+        persist: false,
+        resume: false,
+        ..Default::default()
+    };
+    let mut session = DesignerSession::new(cfg, workspace.into_shared()).unwrap();
+    session.set_approval_policy(std::sync::Arc::new(|_: &ApprovalRequest| Approval::Deny("Read-only test".into())));
+    let mut read_marker = false;
+    let result = session.send("Use read_file to read marker.txt. Reply with the exact marker you found.", |e| {
+        if let DesignerEvent::ToolCallReady { name, input, .. } = e {
+            read_marker |= name == "read_file" && input["path"] == "marker.txt";
+        }
+    });
+    std::fs::remove_dir_all(dir).unwrap();
+    let answer = result.expect("Ollama did not complete the local request");
+    assert!(read_marker && answer.text.contains(&expected), "Expected a tool read and the marker");
+}

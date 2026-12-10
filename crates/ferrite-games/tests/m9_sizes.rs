@@ -147,7 +147,7 @@ fn build_with(p: &ferrite_games::Project, next: &str) -> zxc::project::ProjectBu
 #[test]
 #[ignore]
 fn m9_next_changes_timing_only() {
-    use ferrite_games::kit5::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
+    use ferrite_games::front_end::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
     let sg: Start = |g| {
         assert!(until_scene(g, FE_TITLE, 2, 3000), "no title");
         g.poke("_soak", 1);
@@ -357,7 +357,7 @@ fn m9_dump_builds() {
 #[test]
 #[ignore]
 fn m9_profile_gw2() {
-    use ferrite_games::kit5::{until_scene, FE_ATTRACT};
+    use ferrite_games::front_end::{until_scene, FE_ATTRACT};
     let Some(out) = std::env::var_os("M9_OUT") else { return };
     let p = glimmerwood2::project();
     let b = p.build(&p.manifest().unwrap()).unwrap_or_else(|e| panic!("{e}"));
@@ -413,7 +413,7 @@ fn m9_profile_gw2() {
 #[test]
 #[ignore]
 fn m9r2_update_costs() {
-    use ferrite_games::kit5::{until_scene, FE_ATTRACT};
+    use ferrite_games::front_end::{until_scene, FE_ATTRACT};
     let mut p = glimmerwood2::project();
     if let Ok(bank) = std::env::var("M9R2_BANK") {
         let src = String::from_utf8(p.read("main.c").unwrap()).unwrap();
@@ -500,7 +500,7 @@ fn m9r2_update_costs() {
 #[test]
 #[ignore]
 fn m9r2_where() {
-    use ferrite_games::kit5::{until_scene, FE_ATTRACT};
+    use ferrite_games::front_end::{until_scene, FE_ATTRACT};
     let Some(out) = std::env::var_os("M9_OUT") else { return };
     let mut p = glimmerwood2::project();
     if let Ok(bank) = std::env::var("M9R2_BANK") {
@@ -631,7 +631,7 @@ fn m9r2_where() {
 #[test]
 #[ignore]
 fn m9r2_loop_iy_changes_timing_only() {
-    use ferrite_games::kit5::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
+    use ferrite_games::front_end::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
     assert!(std::env::var_os("ZXC_NEXT_EXTRA").is_none(), "run without ZXC_NEXT_EXTRA");
     let sg: Start = |g| {
         assert!(until_scene(g, FE_TITLE, 2, 3000), "no title");
@@ -676,7 +676,7 @@ fn m9r2_loop_iy_changes_timing_only() {
 #[test]
 #[ignore]
 fn m10a_changes_timing_only() {
-    use ferrite_games::kit5::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
+    use ferrite_games::front_end::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
     assert!(std::env::var_os("ZXC_NEXT_EXTRA").is_none(), "run without ZXC_NEXT_EXTRA");
     let off = std::env::var("M10A_OFF").unwrap_or("no-djnz".into());
     let sg: Start = |g| {
@@ -812,7 +812,7 @@ fn m9r2_tideway_updates() {
 #[test]
 #[ignore]
 fn m11_outline_changes_timing_only() {
-    use ferrite_games::kit5::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
+    use ferrite_games::front_end::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
     assert!(std::env::var_os("ZXC_NEXT_EXTRA").is_none(), "run without ZXC_NEXT_EXTRA");
     let sg: Start = |g| {
         assert!(until_scene(g, FE_TITLE, 2, 3000), "no title");
@@ -853,7 +853,7 @@ fn m11_outline_changes_timing_only() {
 #[test]
 #[ignore]
 fn m12a_changes_timing_only() {
-    use ferrite_games::kit5::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
+    use ferrite_games::front_end::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
     assert!(std::env::var_os("ZXC_OFF").is_none(), "run without ZXC_OFF");
     let sg: Start = |g| {
         assert!(until_scene(g, FE_TITLE, 2, 3000), "no title");
@@ -951,7 +951,7 @@ fn m12a_changes_timing_only() {
 #[test]
 #[ignore]
 fn m12b_changes_timing_only() {
-    use ferrite_games::kit5::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
+    use ferrite_games::front_end::{FE_ATTRACT, FE_PLAY, FE_TITLE, until_scene};
     assert!(std::env::var_os("ZXC_NEXT_EXTRA").is_none(), "run without ZXC_NEXT_EXTRA");
     let before = std::env::var("M12B_BEFORE").unwrap_or("no-call-save,no-stack-args".into());
     let after = std::env::var("M12B_AFTER").unwrap_or_default();
@@ -1000,7 +1000,7 @@ fn m12b_changes_timing_only() {
 #[test]
 #[ignore]
 fn m12b_replay_costs() {
-    use ferrite_games::kit5::{FE_PLAY, FE_TITLE, until_scene};
+    use ferrite_games::front_end::{FE_PLAY, FE_TITLE, until_scene};
     let mut p = glimmerwood2::project();
     // `M9R2_BANK=4`: the play logic in a bank the 128K does not contend,
     // so the code's own T-states are counted, not where the beam was
@@ -1207,7 +1207,7 @@ fn ra2_c_sizes() {
 #[test]
 #[ignore]
 fn ra2_attract_picture() {
-    use ferrite_games::kit5::{FE_ATTRACT, FE_TITLE, until_scene};
+    use ferrite_games::front_end::{FE_ATTRACT, FE_TITLE, until_scene};
     assert!(std::env::var_os("ZXC_NEXT_EXTRA").is_none(), "run without ZXC_NEXT_EXTRA");
     let before = std::env::var("M12B_BEFORE").unwrap_or("no-ra2".into());
     let p = glimmerwood2::project();

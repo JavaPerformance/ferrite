@@ -1,4 +1,4 @@
-; Rooms: the Sprites 2 frames and the world (map, tiles, the 48K's rooms
+; Rooms: the animation frames and the world (map, tiles, the 48K's rooms
 ; and the resource table) in the mirror region, the same bytes in bank 0
 ; and bank 7 so the 128K's double buffer reads them whichever bank is
 ; paged; the font's glyph planes (map_init adds the tiles at 128).

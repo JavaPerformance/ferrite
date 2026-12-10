@@ -1,0 +1,27 @@
+#!/bin/sh
+# Install an extracted Ferrite release for the current user.
+set -eu
+data=${XDG_DATA_HOME:-"$HOME/.local/share"}
+case "$data" in /*) ;; *) echo "XDG_DATA_HOME must be an absolute path." >&2; exit 1 ;; esac
+src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+parent="$data/ferrite-studio"
+mkdir -p -- "$parent"
+parent=$(CDPATH= cd -- "$parent" && pwd -P)
+dest="$parent/@RELEASE@"
+
+if [ ! -e "$dest" ]; then
+    stage=$(mktemp -d -- "$parent/.install-XXXXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    trap 'exit 1' HUP INT TERM
+    # Copy only the entries shipped by this release, even if the user extracted
+    # directly into a directory that already contained other files.
+    while IFS= read -r item; do
+        case "$item" in ''|.|..|*/*) echo "Invalid package entry." >&2; exit 1 ;; esac
+        cp -a -- "$src/$item" "$stage/"
+    done < "$src/share/install-files"
+    # Concurrent installs of this version share one complete copy.
+    mv -nT -- "$stage" "$dest"
+fi
+
+"$dest/ferrite" --install-desktop
+printf 'Ferrite Studio is installed in %s\nOpen Ferrite Studio from your applications menu.\n' "$dest"

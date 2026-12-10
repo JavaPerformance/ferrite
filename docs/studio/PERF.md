@@ -160,7 +160,7 @@ is left is under Remaining.
   updates fr_update gave, a word; 38 T per update), `frames`, `overruns`,
   `fr_rate` and `fr_spare`. It sits after fr_update's `ret`, so it comes
   with fr_update and costs nothing in programs that do not use it
-  (Glimmerwood and the Kit 1 demos are byte-identical). The task table is
+  (Glimmerwood and the base Kit demos are byte-identical). The task table is
   declared `;@ var FR_TASK_TAB:fr_task[FR_TASKS]` (no bytes). The studio
   reads the layouts from the `.fdbg` (`variables` -> struct fields), with
   the Kit's own as the fallback, for asm, C and BASIC projects
@@ -388,7 +388,7 @@ for the scripts, at once in the headless loop.
   line 75 is drawn").
 * **Visual-test hook:** `--open-window perf-b=PROJECT` (headless): Compare
   runs this project's build (built at start, named by its own symbols) as
-  B. The scripts are `docs/studio/ux/s1/scripts/` (`run-s1.sh`).
+  B.
 
 ### Checked
 
@@ -498,12 +498,6 @@ for the scripts, at once in the headless loop.
     race up to the cap, each with the offset written and the line the beam
     is on at its T-state ((t - 14,336) / 224 on the 48K), inside the
     lines expected. `recording_does_not_change_emulation` still passes.
-  * Screenshots `docs/studio/ux/s1/s1-01` to `s1-08` (A/B on the test
-    program; Glimmerwood: the loop and a slow update, the slow update
-    replayed, the session profiled and the matrix, the report written, a
-    routine opened in the Editor from the slow update's rows; the race
-    marks in the timeline of a program that fills the screen by LDIR, and
-    its picked point's LDIR opened in the Editor).
 
 ### Decisions
 

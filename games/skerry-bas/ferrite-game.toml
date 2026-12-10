@@ -1,7 +1,7 @@
 # Skerry Post in BASIC: the same game as ../skerry (C), line for line, on
 # the same assets and Kit modules: ../skerry/mirror.asm (cells, flight,
 # world and data.asm: the Tern, the view, the world's records) and
-# ../skerry/cold.asm (Kit 5's front end; its record names the game's
+# ../skerry/cold.asm (Kit's front end; its record names the game's
 # start, frame, auto_keys, game_over and score, which main.bas defines
 # under the same names). The generated sources are ../skerry/gen
 # (ferrite_games::skerry::write_gen). 128K: double buffered.
@@ -32,3 +32,7 @@ strip   = true
 fe_cap  = 8                  # (an update is 4 frames or more: the steps keep up to 8)
 stack_size = 256             # (C's 512 is twice what either game uses; the BASIC code is 0.3 KB larger,
                              # and this moves the fast blocks up by 256 bytes: skerry_bas.rs checks the depth)
+
+[controls]
+fly = "O/P bank, Q/A pitch nose down/up"
+power = "Space with Q/A changes throttle, Space alone brakes"

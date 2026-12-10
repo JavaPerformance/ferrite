@@ -7,3 +7,8 @@ source = "main.asm"
 entry = "start"
 formats = ["tap", "tzx"]
 compress = false
+
+[controls]
+start = "Space starts or retries"
+move = "Alternate O and P to row, Q/A change lane"
+title = "R returns to the instructions"

@@ -1,4 +1,4 @@
-/* A flick-screen platformer from Kit 4's demo, Rooms (games/rooms/README.md).
+/* A flick-screen platformer from Kit's demo, Rooms (games/rooms/README.md).
  *
  * Pip climbs an old observatory looking for the sparks that went out:
  * 24 rooms on the 128K (12 of them packed in RAM bank 1), the 12 rooms
@@ -15,7 +15,7 @@
  *
  * The game here: leaving the room by an edge, the sparks, the enemies
  * (crawlers walk, bats fly up and down), lives, the HUD, the attract
- * mode's player (auto_input). The front end is Kit 5's (front.asm:
+ * mode's player (auto_input). The front end is Kit's (front.asm:
  * the title, menus, hi-scores, the attract mode replaying the last
  * game; the record is rooms_game below, its code in cold.asm).
  */
@@ -415,7 +415,7 @@ static void setup(void)
 }
 
 /* Everything before the first page (and the start-up of the Kit's unit
-   tests on Rooms: games/kit/tests/kit4.toml). */
+   tests on Rooms: games/kit/tests/tile_maps.toml). */
 void rooms_init(void)
 {
     kit_init();

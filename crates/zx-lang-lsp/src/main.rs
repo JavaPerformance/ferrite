@@ -76,19 +76,19 @@ Environment:
                         go-to-definition (default: $XDG_CACHE_HOME/zx-lang-server)
   ZX_LANG_SERVER_LOG    1: log each message's method and time to stderr";
 
-fn main() {
+fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!("zx-lang-server {}", env!("CARGO_PKG_VERSION"));
-        return;
+        return std::process::ExitCode::SUCCESS;
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{HELP}");
-        return;
+        return std::process::ExitCode::SUCCESS;
     }
     if let Some(a) = args.iter().find(|a| a.as_str() != "--stdio") {
         eprintln!("zx-lang-server: unknown argument {a} (only stdio is spoken; --help)");
-        std::process::exit(2);
+        return std::process::ExitCode::from(2);
     }
     let out = Out::stdout();
     let shared = Arc::new(Shared::default());
@@ -103,7 +103,7 @@ fn main() {
             .expect("the worker thread");
     }
     let code = read_loop(&out, &shared, &tx);
-    std::process::exit(code);
+    std::process::ExitCode::from(code as u8)
 }
 
 fn log_on() -> bool {

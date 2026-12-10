@@ -1,6 +1,6 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - actors (act_): things that fly along paths given
-; as data, in waves given as data, each drawn by a Sprites 2 slot
+; Ferrite Game Kit - actors (act_): things that fly along paths given
+; as data, in waves given as data, each drawn by an animated sprite slot
 ; (actor n by slot ACT_SLOT0 + n), with one game routine told of their
 ; events (spawned, path ended, home reached, path events).
 ;
@@ -37,7 +37,7 @@
 ; handler gets ACT_EV_SPAWN first: set its frames and home there); while
 ; all ACT_MAX actors are in use the step waits, a frame at a time.
 ;
-;@ module actor uses core sprites sprites2
+;@ module actor uses core sprites sprite_frames
 ;@ config ACT_MAX 6
 ;@ config ACT_SLOT0 1
 ;@ reserve ACT_TAB 32*ACT_MAX fast

@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - mouse (ms_): the Kempston mouse as a pointer:
+; Ferrite Game Kit - mouse (ms_): the Kempston mouse as a pointer:
 ; detection, position clamped to the screen, buttons, and an 8x8 XOR
 ; pointer drawn over the picture (for menus, editors, strategy games).
 ; As a joystick for read_input, see input2.asm (CTRL_MOUSE).

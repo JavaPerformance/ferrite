@@ -680,23 +680,26 @@ impl SwitchMachine {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "lowercase")]
 pub enum Tape128 {
-    /// Per tape: 128 BASIC when the tape needs it, else USR 0.
+    /// Choose the ROM and paging mode from the tape.
     #[default]
     Auto,
     /// Always the 128K menu's tape loader.
     Basic128,
     /// Always 48 BASIC entered with USR 0 (paging not locked).
     Usr0,
+    /// 48 BASIC with the hardware paging lock set.
+    Basic48,
 }
 
 impl Tape128 {
-    pub const ALL: [Tape128; 3] = [Tape128::Auto, Tape128::Basic128, Tape128::Usr0];
+    pub const ALL: [Tape128; 4] = [Tape128::Auto, Tape128::Basic128, Tape128::Usr0, Tape128::Basic48];
 
     pub fn label(self) -> &'static str {
         match self {
             Tape128::Auto => "Auto (recommended)",
             Tape128::Basic128 => "128 BASIC",
-            Tape128::Usr0 => "USR 0 (48K-compatible)",
+            Tape128::Usr0 => "USR 0 (paging unlocked)",
+            Tape128::Basic48 => "48 BASIC (paging locked)",
         }
     }
 
@@ -705,6 +708,7 @@ impl Tape128 {
             Tape128::Auto => zx::Tape128Mode::Auto,
             Tape128::Basic128 => zx::Tape128Mode::Basic128,
             Tape128::Usr0 => zx::Tape128Mode::Usr0,
+            Tape128::Basic48 => zx::Tape128Mode::Basic48,
         }
     }
 }
@@ -962,6 +966,23 @@ pub enum TabId {
     Export,
     SpriteImport,
     Music,
+    Tracker,
+    PianoRoll,
+    Piano,
+    Machines,
+    Scopes,
+    Samples,
+    Ornaments,
+    BeeperEffects,
+    MusicExport,
+    Cues,
+    Composer,
+    SignalMonitors,
+    ImageConverter,
+    Sprites,
+    AssetEditor,
+    Tiles,
+    Font,
     Tape,
     Cheats,
     Netplay,
@@ -1148,7 +1169,7 @@ impl LayoutCfg {
     }
 }
 
-/// A dock size that follows the window (UX.md U1-5).
+/// A dock size that follows the window.
 pub const AUTO_SIZE: f32 = 0.0;
 
 /// DivMMC: attached at start when `enabled` and the firmware file exists.
@@ -1336,7 +1357,7 @@ impl LibraryCfg {
 }
 
 /// Which "brain" drives the AI game designer.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AiBackend {
     /// The Claude API with an API key (or the Anthropic CLI's login).
@@ -1346,6 +1367,44 @@ pub enum AiBackend {
     ClaudeCode,
     /// The user's Codex CLI and its ChatGPT login (their plan).
     Codex,
+    GeminiCli,
+    Ollama,
+    LmStudio,
+    LlamaCpp,
+    OpenAi,
+    Mistral,
+    Groq,
+    Xai,
+}
+
+impl AiBackend {
+    pub fn local_port(self) -> Option<u16> {
+        match self {
+            Self::Ollama => Some(11434),
+            Self::LmStudio => Some(1234),
+            Self::LlamaCpp => Some(8080),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn hosted(self) -> Option<crate::ui::music::providers::Hosted> {
+        use crate::ui::music::providers::Hosted;
+        match self {
+            Self::OpenAi => Some(Hosted::OpenAi),
+            Self::Mistral => Some(Hosted::Mistral),
+            Self::Groq => Some(Hosted::Groq),
+            Self::Xai => Some(Hosted::Xai),
+            _ => None,
+        }
+    }
+
+    pub fn chat(self) -> bool {
+        self.local_port().is_some() || self.hosted().is_some()
+    }
+
+    fn initial_model(self) -> &'static str {
+        if self == Self::Ollama { "qwen3:8b" } else { self.hosted().map_or("", |p| p.default_model()) }
+    }
 }
 
 /// The designer's speed modes: the selector next to Send. Each is a model
@@ -1458,6 +1517,11 @@ pub struct AiCfg {
     pub api_modes: ModeSet,
     pub claude_code_modes: ModeSet,
     pub codex_modes: ModeSet,
+    pub gemini_modes: ModeSet,
+    pub chat_modes: std::collections::BTreeMap<AiBackend, ModeSet>,
+    pub local_ports: std::collections::BTreeMap<AiBackend, u16>,
+    pub model_images: std::collections::BTreeMap<AiBackend, bool>,
+    pub chat_notice_ack: std::collections::BTreeMap<AiBackend, bool>,
     /// Stop a message's work at this estimated cost (US dollars).
     pub budget_usd: f64,
     /// The "what is sent and billed" notice was acknowledged.
@@ -1467,6 +1531,7 @@ pub struct AiCfg {
     pub claude_code_notice_ack: bool,
     /// The `codex` executable (empty: found on PATH).
     pub codex_path: String,
+    pub gemini_path: String,
     pub codex_notice_ack: bool,
     /// Ask before the designer creates or changes project files (and the
     /// build's tape files). Off: those calls run without asking (the
@@ -1505,11 +1570,17 @@ impl Default for AiCfg {
             api_modes: ModeSet::api_default(),
             claude_code_modes: ModeSet::claude_code_default(),
             codex_modes: ModeSet::codex_default(),
+            gemini_modes: ModeSet::default(),
+            chat_modes: Default::default(),
+            local_ports: Default::default(),
+            model_images: Default::default(),
+            chat_notice_ack: Default::default(),
             budget_usd: 5.0,
             notice_ack: false,
             claude_code_path: String::new(),
             claude_code_notice_ack: false,
             codex_path: String::new(),
+            gemini_path: String::new(),
             codex_notice_ack: false,
             ask_files: true,
             ask_long_runs: true,
@@ -1530,6 +1601,11 @@ impl AiCfg {
             AiBackend::Api => &self.api_modes,
             AiBackend::ClaudeCode => &self.claude_code_modes,
             AiBackend::Codex => &self.codex_modes,
+            AiBackend::GeminiCli => &self.gemini_modes,
+            _ => {
+                static EMPTY: std::sync::LazyLock<ModeSet> = std::sync::LazyLock::new(ModeSet::default);
+                self.chat_modes.get(&b).unwrap_or(&EMPTY)
+            }
         }
     }
 
@@ -1538,10 +1614,26 @@ impl AiCfg {
             AiBackend::Api => &mut self.api_modes,
             AiBackend::ClaudeCode => &mut self.claude_code_modes,
             AiBackend::Codex => &mut self.codex_modes,
+            AiBackend::GeminiCli => &mut self.gemini_modes,
+            _ => self.chat_modes.entry(b).or_insert_with(|| {
+                let m = ModeChoice::new(b.initial_model(), "");
+                ModeSet { quick: m.clone(), normal: m.clone(), deep: m }
+            }),
         }
     }
 
     /// The selected mode's model and effort for the current backend.
+    pub fn active_model(&self) -> &str {
+        if self.backend.chat() && !self.chat_modes.contains_key(&self.backend) {
+            return self.backend.initial_model();
+        }
+        self.current().model.trim()
+    }
+
+    pub fn server_port(&self) -> Option<u16> {
+        self.backend.local_port().map(|port| self.local_ports.get(&self.backend).copied().filter(|n| *n > 0).unwrap_or(port))
+    }
+
     pub fn current(&self) -> &ModeChoice {
         self.modes(self.backend).get(self.mode)
     }
@@ -1940,6 +2032,7 @@ mod tests {
         assert_eq!((old.tape.on_128k, old.tape.fast_load), (Tape128::Auto, false));
         for (text, want, mode) in [
             ("usr0", Tape128::Usr0, zx::Tape128Mode::Usr0),
+            ("basic48", Tape128::Basic48, zx::Tape128Mode::Basic48),
             ("basic128", Tape128::Basic128, zx::Tape128Mode::Basic128),
             ("auto", Tape128::Auto, zx::Tape128Mode::Auto),
         ] {

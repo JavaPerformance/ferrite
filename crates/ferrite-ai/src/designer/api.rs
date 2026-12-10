@@ -84,7 +84,7 @@ impl CallError {
     }
 }
 
-fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
+pub(super) fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
     let get = |k: &str| headers.get(k).and_then(|v| v.to_str().ok()).and_then(|s| s.trim().parse::<f64>().ok());
     if let Some(ms) = get("retry-after-ms") {
         return Some(Duration::from_secs_f64((ms / 1000.0).max(0.0)));

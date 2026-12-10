@@ -3,7 +3,7 @@
 # 128K banks (bank, bankres); the world is gfx/world.zxa (the graphics
 # studio's map editor), the sprites gfx/sprites.anim.
 title   = "Flick-screen platformer"
-summary = "Rooms you walk, jump and climb through, one screen at a time: the Kit's maps, rooms and platform physics (variable jump, ladders, moving platforms), 24 rooms on the 128K and 12 on the 48K, and Kit 5's front end (title, menu, hi-scores, attract replay, saving), as in Rooms."
+summary = "Rooms you walk, jump and climb through, one screen at a time: the Kit's maps, rooms and platform physics (variable jump, ladders, moving platforms), 24 rooms on the 128K and 12 on the 48K, and Kit's front end (title, menu, hi-scores, attract replay, saving), as in Rooms."
 order   = 25
 kit     = true
 

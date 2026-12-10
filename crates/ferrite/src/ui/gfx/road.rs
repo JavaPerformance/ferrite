@@ -1,5 +1,5 @@
 //! K10: the road course editor, a plugin of the graphics studio for
-//! `road NAME course` items (Kit 10's courses, docs/kit2/ROAD.md). The
+//! `road NAME course` items (Kit's courses, docs/kit/ROAD.md). The
 //! model is `ferrite_games::course` (the records games/kit/road.asm
 //! walks, byte for byte); this is its egui face:
 //!

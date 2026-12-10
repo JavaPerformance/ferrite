@@ -103,9 +103,6 @@ calls `db_end` through `draw`), `draw` and `main`; `pilot` may move.
   (Glimmerwood 2), the studio's `ui::memmap` and `lang_ui` tests (the
   panel at three widths, a click to the source, the gutter totals, the
   Editor's menu), `ferrite-ai`'s `tools::memmap`.
-* `docs/studio/ux/s6/` (scripts and `run-s6.sh`): the map on Saltglass
-  (48K) and Glimmerwood 2 (128K, a bank, live), the move analysis with
-  and without the data, the gutter column and a function's total.
 
 Left: per-bank overlays while running (the map shows the paged bank, not
 each bank's writes); a move "apply" (the analysis only advises:

@@ -1,9 +1,8 @@
 # Rooms
 
 A flick-screen platformer for the 48K and 128K Spectrum, written in C on
-the Ferrite Game Kit (Kit 4: maps and rooms, platform physics, resources
-in banks; docs/kit2/K4.md). Its world was made in the graphics studio's map editor:
-`gfx/world.zxa`.
+the Ferrite Game Kit. It uses tile maps, platform physics and banked resources.
+Its rooms are in `gfx/world.zxa`, which you can open in the Graphics Studio map editor.
 
 ## Design
 

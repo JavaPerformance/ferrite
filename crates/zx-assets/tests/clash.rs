@@ -246,7 +246,7 @@ fn the_probe_reads_the_kits_sprite_table() {
     assert_eq!(probe.at, Some(0x9000));
     // The view: the whole screen but the top character row.
     mem[0x6400..0x6404].copy_from_slice(&[0, 32, 8, 192]);
-    // Slot 1: shown, Sprites 2, frame gfx_ship, bright cyan ink.
+    // Slot 1: shown, Sprites, frame gfx_ship, bright cyan ink.
     let s = 0xBA00 + 32;
     mem[s] = 0x21;
     mem[s + 3..s + 5].copy_from_slice(&0x8000u16.to_le_bytes());

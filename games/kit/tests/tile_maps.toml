@@ -1,0 +1,199 @@
+# Unit tests of Kit's modules (games/kit: bankres, map, plat), one or
+# more per public routine, with the cost each may take. They run on Rooms
+# (games/rooms), which includes all three: tests/unit.rs in ferrite-games
+# serves this file as Rooms' tests/tile_maps.toml. In a project of your own,
+# copy it to tests/ and give [setup] your start-up routine.
+#
+# Each test starts from the game loaded and stopped at its entry point,
+# then [setup]: Rooms' `rooms_init` (kit_init, bg_init, bk_table(BK_RES),
+# map_init(&map_world), pf_init(&map_world_phys), the HUD). No room is
+# loaded: tests that need one load it, or poke TILEMAP. Rooms' world
+# (gfx/world.zxa): glyph0 128, tile 1 stone (solid), 4 ladder, 5 ladder
+# top (ladder + platform); room 12 is the entrance hall, a 48K room in
+# main RAM; room 0, the weathervane, is in bank 1 (128K only). The
+# machine is a 48K. The exhaustive tests of the same routines against
+# Rust models are tile_maps.rs in ferrite-games. Scratch data lives in the
+# screen's bottom third ($5000-$57FF). The map export names each room's
+# resource MAP_WORLD_R_<ROOM>.
+
+model = "48k"
+
+[setup]
+call = "_rooms_init"
+max_tstates = 3000000
+
+# ---- bankres --------------------------------------------------------------
+
+[[test]]
+name = "bk_table: bk_load reads the table given"
+routine = "bk_table"
+registers = { HL = 0x1234 }
+expect_memory = [{ address = "bk_load.tab+1", value = 0x1234, size = 2 }]
+max_cost = 26
+
+[[test]]
+name = "bk_load: the hall (packed, main RAM) unpacked: exits, spawns, metas"
+routine = "bk_load"
+registers = { A = "MAP_WORLD_R_HALL", DE = 0x5000 }
+expect = { DE = 0x50C3, flags = "NC" }
+expect_memory = [{ address = 0x5000, bytes = [255, 13, 6, 18, 255, 13, 6, 18] }, { address = 0x500A, value = 2 }, { address = 0x5013, bytes = [1, 1, 1, 3] }]
+max_cost = 16000
+
+[[test]]
+name = "bk_load: a room in bank 1 on a 48K: carry, nothing written"
+routine = "bk_load"
+registers = { A = "MAP_WORLD_R_VANE", DE = 0x5000 }
+memory = [{ address = 0x5000, bytes = [0xAA, 0xAA] }]
+expect = { flags = "C" }
+expect_memory = [{ address = 0x5000, bytes = [0xAA, 0xAA] }]
+max_cost = 300
+
+# ---- map: items -----------------------------------------------------------
+
+[[test]]
+name = "map_clear: no item taken"
+routine = "map_clear"
+memory = [{ address = "MAP_GOT", bytes = [0xFF, 0xFF, 0xFF, 0xFF] }]
+expect_memory = [{ address = "MAP_GOT", bytes = [0, 0, 0, 0] }]
+max_cost = 900
+
+[[test]]
+name = "map_take: item 10 is bit 2 of the second byte"
+routine = "map_take"
+registers = { A = 10 }
+memory = [{ address = "MAP_GOT", bytes = [0, 0x01] }]
+expect_memory = [{ address = "MAP_GOT", bytes = [0, 0x05] }]
+max_cost = 290
+
+[[test]]
+name = "map_has: item 10 taken"
+routine = "map_has"
+registers = { A = 10 }
+memory = [{ address = "MAP_GOT+1", value = 0x04 }]
+expect = { flags = "NZ" }
+max_cost = 280
+
+[[test]]
+name = "map_has: item 11 not taken"
+routine = "map_has"
+registers = { A = 11 }
+memory = [{ address = "MAP_GOT+1", value = 0x04 }]
+expect = { flags = "Z" }
+max_cost = 280
+
+# ---- map: rooms -----------------------------------------------------------
+
+[[test]]
+name = "room_load: the hall: its 48K exits, two sparks, the cells"
+routine = "room_load"
+registers = { A = 12 }
+expect = { flags = "NC" }
+expect_memory = [{ address = "room_cur", value = 12 }, { address = "room_exits", bytes = [255, 13, 6, 18] }, { address = "room_nspawn", value = 2 }, { address = "TILEMAP+64", bytes = [129, 130, 129, 130, 129, 130, 132, 132] }, { address = "TILEMAP+736", bytes = [130, 129] }]
+max_cost = 90000
+
+[[test]]
+name = "room_load: a spark taken stays taken"
+routine = "room_load"
+registers = { A = 12 }
+memory = [{ address = "MAP_GOT", bytes = [0xFF, 0xFF, 0xFF, 0xFF] }]
+expect = { flags = "NC" }
+expect_memory = [{ address = "room_nspawn", value = 0 }]
+max_cost = 90000
+
+# The contract's cost is uncontended (150 kT measured flat); on the 48K
+# the screen writes wait for the ULA: about 200 kT, under 3 frames.
+[[test]]
+name = "room_show: one screen: the map rows drawn"
+routine = "room_show"
+max_cost = 210000
+
+[[test]]
+name = "room_go: a closed exit: carry, the room unchanged"
+routine = "room_go"
+registers = { A = "MAP_LEFT" }
+memory = [{ address = "room_cur", value = 7 }, { address = "room_exits", bytes = [255, 12, 255, 255] }]
+expect = { flags = "C" }
+expect_memory = [{ address = "room_cur", value = 7 }]
+max_cost = 200
+
+[[test]]
+name = "room_go: right into the hall, loaded and shown"
+routine = "room_go"
+registers = { A = "MAP_RIGHT" }
+memory = [{ address = "room_cur", value = 7 }, { address = "room_exits", bytes = [255, 12, 255, 255] }]
+expect = { flags = "NC" }
+expect_memory = [{ address = "room_cur", value = 12 }, { address = "TILEMAP+64", bytes = [129, 130] }]
+max_cost = 290000
+
+# ---- map: flags and animation ---------------------------------------------
+
+[[test]]
+name = "map_at: a stone cell is solid"
+routine = "map_at"
+registers = { HL = 4, DE = 186 }
+memory = [{ address = "TILEMAP+736", value = 129 }]
+expect = { A = 1 }
+max_cost = 230
+
+[[test]]
+name = "map_at: left of the screen, the edge cell's flags"
+routine = "map_at"
+registers = { HL = 0xFFEC, DE = 186 }
+memory = [{ address = "TILEMAP+736", value = 129 }]
+expect = { A = 1 }
+max_cost = 230
+
+[[test]]
+name = "map_at: below the screen, the bottom row's flags"
+routine = "map_at"
+registers = { HL = 4, DE = 300 }
+memory = [{ address = "TILEMAP+736", value = 132 }]
+expect = { A = 4 }
+max_cost = 230
+
+[[test]]
+name = "map_flags: a ladder top is a ladder and a platform"
+routine = "map_flags"
+registers = { B = 6, C = 10 }
+memory = [{ address = "TILEMAP+326", value = 133 }]
+expect = { A = 6 }
+max_cost = 265
+
+[[test]]
+name = "map_anim: 8 frames: the water's next frame is due"
+routine = "map_anim"
+registers = { A = 8 }
+max_cost = 4000
+
+# ---- plat -----------------------------------------------------------------
+
+[[test]]
+name = "pf_init: the map's physics constants"
+routine = "pf_init"
+registers = { HL = "map_world_phys" }
+memory = [{ address = "PF_VARS", bytes = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }]
+expect_memory = [{ address = "PF_VARS", bytes = [40, 18, 0x34, 3, 0, 4, 0x40, 1, 48, 64, 6, 1] }]
+max_cost = 294
+
+[[test]]
+name = "pf_plats_move: a platform steps right when its time comes"
+routine = "pf_plats_move"
+memory = [{ address = "pf_nplat", value = 1 }, { address = "PF_PLAT", bytes = [100, 120, 24, 1, 0, 90, 150, 2, 1, 0] }]
+expect_memory = [{ address = "PF_PLAT", bytes = [101, 120, 24, 1, 0, 90, 150, 2, 2, 1] }]
+max_cost = 410
+
+[[test]]
+name = "pf_step: in the air, gravity"
+routine = "pf_step"
+registers = { IX = 0x5000, A = 0 }
+memory = [{ address = 0x5000, bytes = [0, 100, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 8, 14, 0] }]
+expect_memory = [{ address = 0x5003, bytes = [40, 100, 0, 0, 0, 40, 0] }]
+max_cost = 9800
+
+[[test]]
+name = "pf_step: standing on stone, walking right"
+routine = "pf_step"
+registers = { IX = 0x5000, A = 1 }
+memory = [{ address = "TILEMAP+736", bytes = [129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129, 129] }, { address = 0x5000, bytes = [0, 100, 0, 0, 170, 0, 0, 0, 0, 0, 1, 6, 0, 8, 14, 0] }]
+expect_memory = [{ address = 0x5004, bytes = [170, 0, 48, 0, 0, 0] }]
+max_cost = 9800

@@ -1,7 +1,0 @@
-# U5.3: frames
-wait 30
-click 243,40
-wait 3
-click "⏫"
-wait 3
-shot u53-frames window

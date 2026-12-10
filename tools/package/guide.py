@@ -6,6 +6,19 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
+SUBJECTS = {
+    "C": ("c", "beacon-watch.png", "The first program lights cell (5, 10) and sets the border blue."),
+    "BASIC": ("basic", "tide-gauge.png", "A reading of six puts the water line 48 pixels above the base."),
+    "Game Kit": ("kit", "harbour-light.png", "The beacon stays green after the ship leaves the dock on a 128K."),
+}
+
+
+def programming_chapters(title):
+    slug = SUBJECTS[title][0]
+    for role, heading in (("user", "user guide"), ("reference", "reference")):
+        yield chapter(f"{title} {heading}", f"docs/programming/{slug}-{role}.md", "")
+
+
 CHAPTERS = [
     ("Build your first game", "docs/PROGRAMMERS-GUIDE.md", ""),
     ("Assembler", "crates/z80-asm/README.md", "## API"),
@@ -91,7 +104,12 @@ def main():
     cli.add_argument("out", type=Path)
     args = cli.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    parts = [chapter(*args) for args in CHAPTERS]
+    # The original chapter list is also used by the fixed-folio Studio manual.
+    # Use the current player-facing language references in the HTML edition.
+    parts = [chapter(*args) for args in CHAPTERS[:3]]
+    for subject in SUBJECTS:
+        parts.extend(programming_chapters(subject))
+    parts.extend(chapter(*args) for args in CHAPTERS[5:])
     for lang, filename in [("Assembler", "demo/main.asm"), ("C", "demo-c/main.c"), ("BASIC", "demo-bas/main.bas")]:
         program = (ROOT / "games/kit" / filename).read_text().rstrip()
         parts.append(f"# Playable example in {lang}\n\nSource file `games/kit/{filename}`.\n\n```\n{program}\n```")
@@ -100,11 +118,18 @@ def main():
     # A printed or single-file manual must stand on its own away from the checkout.
     # Keep code fences verbatim and retain titles of source-file references in prose.
     blocks = re.split(r"(^```[^\n]*\n.*?^```[ \t]*$)", content, flags=re.M | re.S)
+    chapter_links = {
+        f"programming/{slug}-{role}.md": f"#{subject.lower().replace(' ', '-')}-{suffix}"
+        for subject, (slug, _, _) in SUBJECTS.items()
+        for role, suffix in (("user", "user-guide"), ("reference", "reference"))
+    }
     for i in range(0, len(blocks), 2):
+        for path, anchor in chapter_links.items():
+            blocks[i] = blocks[i].replace(f"]({path})", f"]({anchor})")
         blocks[i] = re.sub(r"\[([^\]\n]+)\]\((?!https?://|#)[^()\n]+\)", r"\1", blocks[i])
     command = ["pandoc", "--from=gfm", "--standalone", "--toc", "--toc-depth=2",
                "--metadata", "title=Ferrite Programmer’s Guide", "--metadata", "lang=en",
-               "--metadata", "author=Ferrite", "--wrap=none",
+               "--metadata", "author=Paul Anderson", "--wrap=none",
                "--output", str(args.out / "Programmers-Guide.html")]
     subprocess.run(command, input="".join(blocks), text=True, check=True)
 

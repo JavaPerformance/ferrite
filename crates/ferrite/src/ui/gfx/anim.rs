@@ -895,7 +895,7 @@ impl Studio {
         }
         ui.separator();
         let Some(e) = self.export(s) else { return };
-        ui.label(RichText::new("K3 tables").strong());
+        ui.label(RichText::new("Actor path tables").strong());
         let st = if e.fit.max_err <= 1.0 && e.fit.too_fast == 0 { Status::Ok } else { Status::Warn };
         ui.label(theme::status_text(st, format!("{} steps ({} bytes) for {} updates; the drawn pixel within {:.2} px of the curve (mean {:.2})", e.fit.steps.len(), e.fit.bytes(), e.fit.frames, e.fit.max_err, e.fit.mean_err)));
         if let Some(m) = &e.mirror {

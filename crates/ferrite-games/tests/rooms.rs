@@ -1,9 +1,9 @@
-//! Rooms (games/rooms), Kit 4's demo, on the emulated 48K and 128K:
+//! Rooms (games/rooms), Kit's demo, on the emulated 48K and 128K:
 //!
 //! * the world: 24 rooms on the 128K (12 in RAM bank 1), the 12 rooms of
 //!   the 48K's world in main memory; every room and spark reachable with
 //!   the game's own physics (the studio's check, `map::reach`);
-//! * a soak like Swarm's: the attract mode plays itself (no keys; Kit 5's
+//! * a soak like Swarm's: the attract mode plays itself (no keys; Kit's
 //!   front end: the pilot's game, the title, the hi-scores, the replay of
 //!   the last game, round), then a tour starts an attract mode game in
 //!   every room of the machine's world; no frame over, every room change
@@ -21,7 +21,7 @@
 use std::collections::HashMap;
 
 use ferrite_games::harness::{png, Game};
-use ferrite_games::kit5::{tap, until_scene, until_update, FE_ATTRACT, FE_PLAY, FE_TITLE};
+use ferrite_games::front_end::{tap, until_scene, until_update, FE_ATTRACT, FE_PLAY, FE_TITLE};
 use ferrite_games::rooms;
 use zx::{Machine, Model, Options};
 
@@ -77,7 +77,7 @@ fn new_game(g: &mut Game) {
 }
 
 /// A new attract mode game (the pilot plays, as the attract mode before
-/// Kit 5 did): the one playing ended (over at once), then the title and
+/// Kit did): the one playing ended (over at once), then the title and
 /// the hi-scores wait as they do; no recording to replay.
 fn attract_game(g: &mut Game) {
     if g.peek("scn_now") == FE_ATTRACT {

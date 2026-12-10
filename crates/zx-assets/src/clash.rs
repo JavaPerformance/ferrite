@@ -15,7 +15,7 @@
 //!   own colours, so it clashes only where another sprite coloured. A
 //!   locked cell wants its lock: a sprite colouring it breaks the lock.
 //! * **The objects** come from the Kit's sprite table in RAM ([`Probe`]):
-//!   each shown Sprites 2 slot's frame (its unshifted copy's ink), its
+//!   each shown animated sprite slot's frame (its unshifted copy's ink), its
 //!   hotspot, the view it is clipped to, the cells the engine colours for
 //!   it (`X_CC`) and its colour masks (`S_AND`, `S_OR`); the background's
 //!   colours (`ATTRBG`) and which cells hold background pixels (the tile
@@ -996,11 +996,11 @@ pub struct Probe {
 
 impl Probe {
     /// From a build's symbols; `prefix` is the frames' label prefix
-    /// ("gfx_"). Refused when the program has no Sprites 2.
+    /// ("gfx_"). Refused when the program has no Sprites.
     pub fn new(symbols: &[(String, u16)], prefix: &str) -> Result<Probe, String> {
         let get = |n: &str| symbols.iter().find(|(s, _)| s == n).map(|(_, a)| *a);
         let tab = get("SPR_TAB").ok_or("the program has no Kit sprites (no SPR_TAB symbol)")?;
-        let xtab = get("SPR_XTAB").ok_or("the program does not use Sprites 2 (no SPR_XTAB symbol)")?;
+        let xtab = get("SPR_XTAB").ok_or("the program does not use Sprites (no SPR_XTAB symbol)")?;
         let attrbg = get("ATTRBG").ok_or("the program has no Kit background (no ATTRBG symbol)")?;
         let mut frames: Vec<(u16, String)> = symbols
             .iter()

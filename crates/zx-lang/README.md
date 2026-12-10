@@ -114,7 +114,7 @@ resolves it (`[kit] path`, `modules`, configs), so `kit.h`, `kit.bas`,
 * `ferrite-game.toml`: the keys of the section (`[compile]`, `[basic]`,
   `[kit]`, top level).
 * Ranking: prefix (exact case first), then kind (locals 0, file 1,
-  project 2, Kit 3, keywords 4), then length. Completion uses the last
+  project 2, Kit, keywords 4), then length. Completion uses the last
   analysis of the document (it never re-parses while typing; `check`
   refreshes it), so it stays well under a millisecond.
 

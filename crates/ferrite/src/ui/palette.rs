@@ -134,6 +134,8 @@ pub fn entries(models: &[zx::Model], wav: zx_tape::WavOptions, project_open: boo
         String::new(),
         Run::Act(Action::ExportWav { project: true, options: wav }),
     );
+    #[cfg(target_os = "linux")]
+    add("File > Install desktop launcher", String::new(), Run::Act(Action::InstallDesktopLauncher));
     add("File > Quit", k(Command::Quit), Run::Act(Action::Quit));
     // View.
     add("View > Play mode (just the picture)", k(Command::ToggleMode), Run::Mode(UiMode::Play));
@@ -184,7 +186,7 @@ pub fn entries(models: &[zx::Model], wav: zx_tape::WavOptions, project_open: boo
     add("Help > About Ferrite", String::new(), Run::Help(Page::About));
     add("Help > Play Glimmerwood (built-in demo game)", String::new(), Run::PlayDemo);
     // Every tab.
-    for t in TabId::ALL {
+    for t in TabId::all() {
         if !t.available() || matches!(t, TabId::Export | TabId::SpriteImport | TabId::Instructions) {
             continue;
         }

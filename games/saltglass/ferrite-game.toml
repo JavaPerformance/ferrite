@@ -29,3 +29,8 @@ glyphs  = 0xF800
 w3_erase = 3
 strip   = true
 fe_cap  = 8                  # (an update is 6 frames; a replay keeps up to 8)
+
+[controls]
+drive = "Q forward, A reverse, O/P turn"
+fire = "Space"
+pause = "H"

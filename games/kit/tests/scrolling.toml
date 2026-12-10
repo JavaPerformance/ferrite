@@ -1,0 +1,85 @@
+# Unit tests of Kit's modules (games/kit: scroll, stamp, camera,
+# script), with the cost each may take. They run on Low Orbit
+# (games/loworbit), which includes all four: tests/unit.rs in
+# ferrite-games serves this file as Low Orbit's tests/scrolling.toml. In a
+# project of your own, copy it to tests/ and give [setup] your start-up.
+#
+# Each test starts from the game loaded and stopped at its entry point,
+# then [setup]: Low Orbit's `lo_init` (kit_init, scl_init, the hills'
+# and the city's layers 0 and 1 with their rings filled, the scanner,
+# scr_init with 4 bullets from XOR object 2, the hi-scores). Low Orbit's
+# configuration: SCL_MAX 3, SCR_MAX 4, SCR_XO0 2, SCR_EV 16, ACT_MAX 3.
+# The machine is a 48K: costs are T-states on it. The exhaustive tests
+# against Rust models are scrolling.rs and scrolling_window.rs in ferrite-games.
+# Scratch data lives in the screen's bottom third ($5000-$57FF).
+
+[setup]
+call = "_lo_init"
+max_tstates = 3000000
+
+# ---- scroll ---------------------------------------------------------------
+# A layer is SCL_TAB + 32 x layer (the scl_def +0, its step on screen 0
+# +18 and 1 +20: $FFFF none).
+
+[[test]]
+name = "scl_move: the camera at 300, 0"
+routine = "scl_move"
+registers = { HL = 300, DE = 0 }
+expect_memory = [{ address = "scl_x", bytes = [0x2C, 0x01, 0, 0] }]
+max_cost = 60
+
+[[test]]
+name = "scl_dirty: layer 1 drawn again on both screens"
+routine = "scl_dirty"
+memory = [{ address = "SCL_TAB+50", bytes = [1, 0, 1, 0] }]
+registers = { A = 1 }
+expect_memory = [{ address = "SCL_TAB+50", bytes = [0xFF, 0xFF, 0xFF, 0xFF] }]
+max_cost = 220
+
+[[test]]
+name = "scl_draw: the hills and the city, 8 lines each, at camera 0"
+routine = "scl_draw"
+expect_memory = [{ address = "SCL_TAB+18", bytes = [0, 0] }, { address = "SCL_TAB+50", bytes = [0, 0] }]
+max_cost = 16000
+
+[[test]]
+name = "scl_view: stamps clipped to lines 168-191"
+routine = "scl_view"
+registers = { A = 0, E = 32, C = 168, B = 192 }
+expect_memory = [{ address = "scl_clip", bytes = [0, 32, 168, 192] }]
+max_cost = 120
+
+# ---- camera ---------------------------------------------------------------
+
+[[test]]
+name = "cam_init: a 2048-pixel world, the view 256 x 192, dead zone 96-160"
+routine = "cam_init"
+memory = [{ address = 0x5000, bytes = [0x00, 0x08, 192, 0, 0, 0, 255, 192, 96, 160, 0, 191, 48, 2] }]
+registers = { HL = 0x5000 }
+expect_memory = [{ address = "CAM_VARS", bytes = [0x00, 0x08, 192, 0, 0, 0, 255, 192, 96, 160, 0, 191, 48, 2, 0, 0, 0, 0] }]
+max_cost = 640
+
+[[test]]
+name = "cam_shake: 20 frames of 3 pixels"
+routine = "cam_shake"
+registers = { A = 20, E = 3 }
+expect_memory = [{ address = "cam_shaking", bytes = [20, 3] }]
+max_cost = 80
+
+# ---- script ---------------------------------------------------------------
+# A bullet is SCR_TAB + 16 x n (on +0, life +1, x +2 (16.8), y +5).
+
+[[test]]
+name = "scr_fire: bullet 0 at 1000, 100 heading right"
+routine = "scr_fire"
+registers = { DE = 1000, BC = 100, A = 0, L = 16, H = 30 }
+expect_memory = [{ address = "SCR_TAB", bytes = [1, 30, 0x80, 0xE8, 0x03, 0x80, 100, 0] }]
+max_cost = 2500
+
+[[test]]
+name = "scr_kill: bullet 0 gone"
+routine = "scr_kill"
+memory = [{ address = "SCR_TAB", value = 1 }]
+registers = { A = 0 }
+expect_memory = [{ address = "SCR_TAB", value = 0 }]
+max_cost = 300

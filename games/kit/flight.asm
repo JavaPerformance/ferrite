@@ -1,8 +1,8 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - flight (fl_): a fixed-step flight model for
+; Ferrite Game Kit - flight (fl_): a fixed-step flight model for
 ; fixed-wing aircraft, key-friendly controls, the camera (sd_horizon's
 ; horizon and ground bands, the basis world.asm projects with) and the
-; landing judgement (docs/kit2/FLIGHT.md section 4.5).
+; landing judgement (docs/kit/FLIGHT.md section 4.5).
 ;
 ;       ld ix,plane             ; a fl_state
 ;       ld hl,craft             ; its fl_craft (constants)
@@ -36,7 +36,7 @@
 ; angles 65536 a turn (psi from north clockwise, phi right wing down,
 ; the and gam nose up), n 8.8 g, factors 8.8 (fx88).
 ;
-; f64 reference: crates/ferrite-games/tests/kit7.rs (S3).
+; f64 reference: crates/ferrite-games/tests/flight_kit.rs (S3).
 ;
 ;@ module flight uses core maths
 ;@ reserve FL_VARS 64 fast

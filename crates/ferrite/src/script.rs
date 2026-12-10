@@ -1,4 +1,4 @@
-//! UI scripts for headless runs and tests (UX.md U1-13).
+//! UI scripts for headless runs and tests.
 //!
 //! `ferrite --headless --test-ui --script FILE` runs a script of clicks,
 //! keys, menu picks, waits, screenshots and checks against the real UI and
@@ -818,8 +818,8 @@ impl Runner {
     pub fn apply_dialog(&mut self, action: &crate::ui::Action, ui: &mut Ui, cfg: &mut crate::config::Config) -> bool {
         use crate::ui::Action;
         let saving = match action {
-            Action::SaveBytes { .. } => true,
-            Action::MusicOpen | Action::StudioOpen(_) => false,
+            Action::SaveBytes { .. } | Action::SaveMusicAs { .. } => true,
+            Action::MusicOpen | Action::ChooseGameAsset | Action::StudioOpen(_) => false,
             _ => return false,
         };
         let Some((line, requested_save, path)) = self.dialog.take() else { return false };
@@ -829,8 +829,10 @@ impl Runner {
         }
         let result = match action {
             Action::SaveBytes { data, .. } => std::fs::write(&path, data),
-            Action::MusicOpen => std::fs::read(&path).map(|bytes| ui.music.file_opened(path.clone(), bytes)),
-            Action::StudioOpen(t) => std::fs::read(&path).map(|bytes| ui.studio.file_opened(*t, path.clone(), bytes, cfg)),
+            Action::SaveMusicAs { data,.. } => std::fs::write(&path,data).map(|()| ui.music_saved(path.clone(),data.clone())),
+            Action::ChooseGameAsset => ui.choose_game_asset(&path).map_err(std::io::Error::other),
+            Action::MusicOpen => std::fs::read(&path).map(|bytes| ui.music_file_opened(path.clone(), bytes)),
+            Action::StudioOpen(t) => std::fs::read(&path).map(|bytes| ui.graphics_file_opened(*t, path.clone(), bytes, cfg)),
             _ => unreachable!(),
         };
         if let Err(e) = result { self.fail(line, format!("{}: {e}", path.display())); }

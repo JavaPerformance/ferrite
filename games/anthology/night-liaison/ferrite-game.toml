@@ -14,3 +14,9 @@ ink = 7
 opt = "speed"
 org = 32768
 heap = 0
+
+[controls]
+select = "Q/A choose a socket, O/P choose a train"
+connect = "Space patches the call"
+restart = "R"
+sound = "M toggles sound"

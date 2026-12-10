@@ -1,4 +1,4 @@
-# Rooms (games/rooms): the world. Kit 4's demo, a flick-screen platformer:
+# Rooms (games/rooms): world data for the flick-screen platformer:
 # 24 rooms on the 128K (12 of them, the `48k` ones, are the 48K's world),
 # their tiles, meta-tiles and entities. The graphics studio's map editor
 # edits this file; saving it writes gen/world.asm and the 128K's bank

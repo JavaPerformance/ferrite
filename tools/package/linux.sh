@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Linux release: dist/ferrite-VERSION-linux-ARCH.tar.gz (+ an AppImage if
-# appimagetool is installed). Usage: tools/package/linux.sh [--features llvm]
+# appimagetool is installed). Usage: tools/package/linux.sh
 source "$(dirname "$0")/common.sh"
 ARCH="$(uname -m)"
 build_package "" "$@"
@@ -16,6 +16,9 @@ for s in 16 32 48 64 128 256 512; do
 done
 cp "$ROOT/tools/package/assets/ferrite.desktop" "$PKG/share/applications/"
 notices "$PKG"
+sed "s/@RELEASE@/ferrite-$VERSION-linux-$ARCH/g" "$ROOT/tools/package/assets/linux-install.sh.in" > "$PKG/install.sh"
+chmod 755 "$PKG/install.sh"
+find "$PKG" -mindepth 1 -maxdepth 1 -printf '%f\n' | LC_ALL=C sort > "$PKG/share/install-files"
 tar -C "$STAGE" -czf "$STAGE/ferrite-$VERSION-linux-$ARCH.tar.gz" "ferrite-$VERSION-linux-$ARCH"
 ln "$STAGE/ferrite-$VERSION-linux-$ARCH.tar.gz" "$DIST/ferrite-$VERSION-linux-$ARCH.tar.gz"
 echo "wrote $DIST/ferrite-$VERSION-linux-$ARCH.tar.gz"
@@ -25,7 +28,7 @@ if command -v appimagetool >/dev/null; then
     mkdir -p "$APPDIR/usr/bin"
     cp "$PKG"/{ferrite,zxc,zx-lang-server,ferrite-mcp} "$APPDIR/usr/bin/"
     mkdir -p "$APPDIR/usr/share/ferrite"
-    cp -R "$PKG"/{games,web-port,screenshots,AGENTS.md,AI-REFERENCE.md,Programmers-Guide.html,Ferrite-Studio-Manual.pdf,README.md,RELEASE-NOTES.md,ROMS-COPYRIGHT.txt,THIRD-PARTY-LICENSES.txt,THIRD-PARTY-NOTICES.txt} "$APPDIR/usr/share/ferrite/"
+    cp -R "$PKG"/{games,web-port,screenshots,licenses,AGENTS.md,AI-REFERENCE.md,Programming-Guides,Programmers-Guide.html,Ferrite-Studio-Manual.pdf,README.md,RELEASE-NOTES.md,LICENSE,ROMS-COPYRIGHT.txt,LLVM-NOTICES.txt,THIRD-PARTY-LICENSES.txt,THIRD-PARTY-NOTICES.txt} "$APPDIR/usr/share/ferrite/"
     cp -r "$PKG/share" "$APPDIR/usr/"
     cp "$ROOT/tools/package/assets/ferrite.desktop" "$APPDIR/"
     cp "$ROOT/tools/package/assets/ferrite-256.png" "$APPDIR/ferrite.png"

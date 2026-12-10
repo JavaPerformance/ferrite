@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - pixel graphics (gx_): plot, lines (clipped or
+; Ferrite Game Kit - pixel graphics (gx_): plot, lines (clipped or
 ; not), circles, horizontal spans with fill patterns, in OR, XOR or
 ; clear mode, into any buffer in the screen's layout: screen 0 ($40),
 ; the 128K's second screen paged at $C000 ($C0), or an off-screen

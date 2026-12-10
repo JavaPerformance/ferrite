@@ -1,4 +1,4 @@
-; Glimmerwood 2: the sprites Pip and the common creatures use (Sprites 2
+; Glimmerwood 2: the sprites Pip and the common creatures use (Sprites
 ; frames), the logo's text and the glyph planes (font, tiles, logo: the
 ; original's) in the mirror region $DB00-$FFFF, which kit_mirror copies to
 ; bank 7 for the 128K's second screen (so they are there whichever screen

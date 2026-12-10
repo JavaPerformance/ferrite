@@ -1,4 +1,0 @@
-# U4.1 D12: the bezel in play mode (the config file names the style), over
-# Glimmerwood's title (the web port's copy of the demo tape, on the 128K).
-wait 2700
-shot u41-bezel window

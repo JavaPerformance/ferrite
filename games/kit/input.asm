@@ -26,7 +26,7 @@ CTRL_KEMP   equ 1       ; Kempston, port $1F (active high)
 CTRL_SIN1   equ 2       ; Sinclair 1 = Interface 2 left/player 1 = 6 7 8 9 0
 CTRL_SIN2   equ 3       ; Sinclair 2 = Interface 2 right/player 2 = 1 2 3 4 5
 CTRL_CURS   equ 4       ; cursor / Protek / AGF = 5 8 6 7 0
-; (Kit 5's input2.asm adds CTRL_FULL, the Fuller joystick, and
+; (Kit's input2.asm adds CTRL_FULL, the Fuller joystick, and
 ; CTRL_MOUSE, the Kempston mouse: with it in the build (IN_EXT),
 ; read_input passes those modes to in2_read. Without it these lines
 ; assemble to the same bytes as before.)
@@ -97,7 +97,7 @@ read_input:
         cp CTRL_KEMP
         jr z,.kemp
         IFDEF IN_EXT
-        cp CTRL_FULL            ; Kit 5 (input2.asm): Fuller, mouse
+        cp CTRL_FULL            ; Kit (input2.asm): Fuller, mouse
         jp nc,in2_read
         ENDIF
         ld hl,in_keys

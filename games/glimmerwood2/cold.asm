@@ -1,4 +1,4 @@
-; Glimmerwood 2: the front end (Kit 5: games/kit/front.asm and what it
+; Glimmerwood 2: the front end (Kit: games/kit/front.asm and what it
 ; uses), placed where the game's main block does not reach:
 ;   * contended RAM after the Kit's blocks (COLD up to the game's code):
 ;     the title, menus, hi-scores, scenes, replay, the extra controls;

@@ -2,9 +2,9 @@
 //! model: the slot projection with curves, hills, crests and the water
 //! line that narrows the road, the ground rows (verge, kerbs, road,
 //! centre line) written into a screen-layout buffer, the sky (a
-//! panorama band over plain sky) and the view's attributes. Kit 10,
-//! docs/kit2/ROAD.md §4.3. The Z80 routines are checked against it byte
-//! for byte (crates/ferrite-games/tests/kit10.rs).
+//! panorama band over plain sky) and the view's attributes. Kit,
+//! docs/kit/ROAD.md §4.3. The Z80 routines are checked against it byte
+//! for byte (crates/ferrite-games/tests/road_render.rs).
 //!
 //! Units: the course is cut into slots (4 m); lateral positions and
 //! widths are in 1/8 m ("units"), heights too. A slot boundary j

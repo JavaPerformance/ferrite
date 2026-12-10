@@ -1,4 +1,4 @@
-//! Cogwhistle (games/cogwhistle): Kit 8's demo, an isometric game in C
+//! Cogwhistle (games/cogwhistle): Kit's demo, an isometric game in C
 //! on the Kit's isometric rooms (iso.asm), 48K and 128K. Its generated
 //! sources are current in games/cogwhistle/gen (the studio builds from
 //! them); it builds from the disk; its rooms pass the studio's checks;
@@ -11,7 +11,7 @@
 
 use ferrite_games::cogwhistle;
 use ferrite_games::harness::{loop_costs, png, shots_dir, Game};
-use ferrite_games::kit5::{until_scene, FE_ATTRACT, FE_PLAY, FE_TITLE};
+use ferrite_games::front_end::{until_scene, FE_ATTRACT, FE_PLAY, FE_TITLE};
 use zx::{Key, Machine, Model, Options};
 
 fn build_full() -> zxc::project::ProjectBuild {

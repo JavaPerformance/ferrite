@@ -1,4 +1,4 @@
-# Ferrite Vector: Kit 2's wireframe demo. Fly among rotating ships over
+# Ferrite Vector: Kit's wireframe demo. Fly among rotating ships over
 # a starfield, with a scanner below the view. This build draws into a
 # 4 KB shadow buffer and copies it (config.asm: W3_ERASE 3, any
 # Spectrum); ferrite_games::vector::project_128() builds the 128K's
@@ -17,3 +17,7 @@ border   = 0
 paper    = 0
 ink      = 7
 entry    = "start"
+
+[controls]
+fly = "O/P roll, Q/A pitch nose down/up"
+speed = "Space thrusts, release to cruise"

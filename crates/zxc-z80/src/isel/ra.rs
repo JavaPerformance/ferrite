@@ -665,7 +665,7 @@ impl<'a> Gen<'a> {
                     continue;
                 }
             }
-            // Save the blocking value elsewhere.
+            // Keep another readable copy of the value that this destination would overwrite.
             let blocker = mv.iter().find(|x| {
                 x.v != m.v
                     && self.rm(x.v).is_none()
@@ -678,7 +678,8 @@ impl<'a> Gen<'a> {
             };
             match d {
                 Place::Mem(..) => {
-                    // Copy it to a temporary home.
+                    // Its ordinary spill slot may overlap the pending memory
+                    // destination. A fresh slot survives the move that breaks the cycle.
                     let w = self.w(u);
                     let t = self.alloc(w);
                     self.put_mem(t, w, u, &mv, &extra);

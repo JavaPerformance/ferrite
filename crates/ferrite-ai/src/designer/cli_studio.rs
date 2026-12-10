@@ -21,10 +21,10 @@ const MAX_IMAGE: usize = 5 * 1024 * 1024;
 const MAX_OUTPUT: u64 = 4 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(180);
 
-struct PrivateDir(PathBuf);
+pub(super) struct PrivateDir(pub(super) PathBuf);
 
 impl PrivateDir {
-    fn new() -> io::Result<Self> {
+    pub(super) fn new() -> io::Result<Self> {
         let path = std::env::temp_dir().join(format!("ferrite-compose-{:016x}", random_u64()));
         let mut dir = fs::DirBuilder::new();
         #[cfg(unix)]
@@ -81,6 +81,12 @@ pub fn studio_prompt(
     cmd.env_remove(TOKEN_ENV);
     let input = dir.0.join("request");
     match kind {
+        CliKind::Gemini => {
+            if screenshot_png.is_some() { return Err("Gemini CLI music requests accept text briefs.".into()); }
+            super::gemini::check_cli(&program)?;
+            super::gemini::configure(&mut cmd,&cfg,&dir.0,None,None,INSTRUCTIONS).map_err(|e| e.to_string())?;
+            fs::write(&input, super::gemini::input(prompt)).map_err(|e| e.to_string())?;
+        }
         CliKind::ClaudeCode => {
             cmd.args(claude_turn_args(&cfg, None, None)).envs(claude_env(&cfg));
             for key in CLAUDE_ENV_REMOVE {
@@ -134,6 +140,7 @@ pub fn studio_prompt(
     let mut parser = match kind {
         CliKind::ClaudeCode => Parser::Claude(ClaudeStream::default()),
         CliKind::Codex => Parser::Codex(CodexStream::default()),
+        CliKind::Gemini => Parser::Gemini(Default::default()),
     };
     let mut result = None;
     for line in output.lines() {

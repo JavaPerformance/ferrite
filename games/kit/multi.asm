@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - multi (mc_): an 8x2 multicolour band. Inside the
+; Ferrite Game Kit - multi (mc_): an 8x2 multicolour band. Inside the
 ; band every cell has four attributes, one per two pixel lines, so a
 ; 16-column title or HUD band shows colour bars, gradients and lettering
 ; with no 8x8 clash. It races the beam on the 48K, the 128K/+2, the
@@ -31,8 +31,8 @@
 ; and the band aims at its middle (MC_AIM), so the interrupt's own
 ; jitter (0-3 T from a HALT, up to 23 T from a long instruction) and a
 ; late ULA (+1 T) do not matter. MC_ENTRY is the T-state at which the
-; ISR reaches mc_isr: 220 for the Kit's IM 2 routine without Sprites 2
-; (tests/kit9.rs measures it).
+; ISR reaches mc_isr: 220 for the Kit's IM 2 routine without Sprites
+; (tests/peripherals.rs measures it).
 ;
 ; Cost: interrupts stay off from the interrupt to the band's last line,
 ; MC_ENTRY + about P + (8 (MC_ROW + MC_ROWS) - 1) L T (P the first pixel
@@ -68,7 +68,7 @@ MC_ATTR     equ $5800+32*MC_ROW+MC_COL+16
 ; beam has started the band's line above: W0 = P + (8 MC_ROW - 1) L +
 ; 4 MC_COL + MC_AIM; from mc_isr to it: 98 + (26 n - 5) + 12 + 4 (MC_S0 -
 ; k0) + (13 MC_N + 14 + 4 MC_S - 4 k) + 108 T, so 26 n - 4 k0 = MC_W..
-; Measured (tests/kit9.rs): every MC_AIM from 28 to 96 works on the
+; Measured (tests/peripherals.rs): every MC_AIM from 28 to 96 works on the
 ; 48K, 128K and +3, early and late; the Pentagon's ULA reads 26 T later,
 ; so its aim is 26 more.
 MC_W48      equ 14336+(8*MC_ROW-1)*224+4*MC_COL+MC_AIM-MC_ENTRY-(98-5+12+4*MC_S0+13*MC_N+14+4*MC_S-4*5+108)

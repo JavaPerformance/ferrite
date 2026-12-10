@@ -77,6 +77,8 @@ SUB tickGame
     END IF
     IF fresh bAND RIGHT_KEY THEN joint=(joint+1) MOD 4
     IF fresh bAND LEFT_KEY THEN joint=(joint+3) MOD 4
+    ' Each cord turns two joints in opposite directions. Adding three
+    ' modulo four turns a joint back one position even when it starts at zero.
     IF fresh bAND UP_KEY THEN limbs(joint)=(limbs(joint)+1) MOD 4: limbs(mirrorJoint(joint))=(limbs(mirrorJoint(joint))+3) MOD 4
     IF fresh bAND DOWN_KEY THEN limbs(joint)=(limbs(joint)+3) MOD 4: limbs(mirrorJoint(joint))=(limbs(mirrorJoint(joint))+1) MOD 4
     IF fresh bAND FIRE_KEY THEN

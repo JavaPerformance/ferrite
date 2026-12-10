@@ -36,6 +36,8 @@ SUB irrigate
         path=colour
         FOR x=0 TO 11
             sap(x,path)=colour+1
+            ' Lanes 0 to 2 can index sap. Lane 3 means a broken graft, so
+            ' stop before the next column tries to use it.
             path=nextTrellis(path,graft(x,path))
             IF path=3 THEN EXIT FOR
         NEXT x

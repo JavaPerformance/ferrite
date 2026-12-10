@@ -17,6 +17,7 @@ def collect(root, inventory, target, cargo):
     for manifest in (root / "Cargo.toml", root / "crates/ferrite/Cargo.toml"):
         metadata = subprocess.check_output([
             *cargo, "metadata", "--locked", "--format-version", "1",
+            *(["--features", "llvm-static"] if manifest.parent != root else []),
             "--filter-platform", target, "--manifest-path", manifest,
         ])
         for package in json.loads(metadata)["packages"]:

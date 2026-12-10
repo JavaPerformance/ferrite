@@ -1,4 +1,4 @@
-//! The Release button (U2, `docs/studio/UPLAN.md`): one press builds a game
+//! The Release button: one press builds a game
 //! project for every way people load Spectrum games, checks each file in
 //! the emulator, and puts them in a dated folder with a README:
 //!

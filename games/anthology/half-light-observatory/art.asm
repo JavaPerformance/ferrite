@@ -13,7 +13,7 @@ brief:
         db "finish.",0
         db 255
 controls:
-        db "O/P mirror A    Q/A mirror B",0
+        db "O/P turn both   Q/A trim B",0
         db "SPACE expose on lit shutters.",0
         db 255
 

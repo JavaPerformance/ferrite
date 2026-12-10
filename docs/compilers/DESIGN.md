@@ -25,7 +25,7 @@ can be debugged at source level.
 | Optimiser | Ranked by payoff: 8-bit narrowing, static frames, contract-aware calls, cost-driven register allocation (staged: simple first, bytewise optimal later), SSA cleanups, loop idioms (DJNZ, pointer induction), alignment, inlining, Float demotion for BASIC, peephole. Each optimisation can be switched off and its payoff is measured in exact T-states by a benchmark suite run on every change. |
 | Debugging | **First-class, designed in from M1.** Every IR instruction carries a source location; a `debug` build profile with exact stepping and variables, optimised builds with honest best-effort info. Our own format `build/<name>.fdbg` (line table incl. inlining, scopes, typed variables with location lists, types, unwind table, call sites), also for hand-written asm. Source view, line and conditional breakpoints, line stepping, call stack with arguments, typed locals/watches/hover, and a **source-level profiler** with exact T-states per line, function and frame. The same info serves the AI tools and the zx-unit test runner. |
 | Targets | CPU and machine are target options: plain Z80 on 48K/128K now; Z80N and the Next's 8K MMU pages can be added later without redesign (section 1). |
-| Testing | Unit + IR interpreter + emulator end-to-end; C differential vs gcc/clang and a generated-program fuzzer; BASIC differential vs a pinned zxbc in `target/` (dev only); own conformance tests per documented feature (Boriel's docs are AGPL, not copied). |
+| Testing | Unit + IR interpreter + emulator end-to-end; C differential vs gcc/clang and a generated-program fuzzer; BASIC differential vs a pinned zxbc in `target/` (dev only); own conformance tests per documented feature (original tests derived from public behaviour and documentation). |
 
 ## 1. Goals, non-goals, Boriel compatibility
 
@@ -134,8 +134,7 @@ reports only "unsupported" errors (never on user errors), and zx-pack
 packages the binary as a block. The build report says so and why. A fallback
 build cannot mix in our C code or our Kit bindings (zxbc has its own
 runtime and ABI); Ferrite's debugger can still read zxbc's `.dbg` file
-(section 7). zxbc is AGPL-3.0: it runs as a separate program, is never
-bundled, never a runtime dependency of Ferrite.
+(section 7). Upstream zxbc 1.19.0 declares AGPL-3.0-or-later. Ferrite invokes a separate installation. [Upstream attribution and library terms](../../licenses/boriel/README.md)
 
 **Clean room.** The BASIC frontend and runtime are designed from Boriel's
 public documentation and from zxbc's observable behaviour (its output
@@ -1061,110 +1060,13 @@ contention included, with no sampling and no instrumentation in the game.
 | C differential | Programs using fixed-width types only, run on the host (gcc/clang with `-fwrapv -funsigned-char`), on the IR interpreter (before and after optimisation) and in the emulator; a checksum of all globals must match. Four results localise a bug to frontend, optimiser or backend. |
 | C random programs | Our own csmith-style generator (16-bit `int`, our C subset, safe-arithmetic wrappers so host and target semantics agree) plus a delta-debugging reducer for failures. Nightly-sized runs (10 000+ programs) before each milestone, a few hundred in the normal test run. |
 | BASIC differential | zxbc pinned (proposed 1.18.7) installed by `tools/zxbc-oracle.sh` into `target/zxbc-venv` (dev only, never a runtime dependency; tests skip with a message when absent). Same `.bas` through both compilers, both binaries run in the emulator; compare screen, border and named variables (addresses from zxbc's `-M` map and `.dbg`, and ours). A random generator of typed BASIC programs (integers and strings first, Float later). |
-| Conformance | One test per documented feature, written by us from the docs page and citing its URL. Boriel's docs are AGPL-3.0 (the repository README puts everything outside `library/` and `library-asm/` under AGPL), so doc examples are not copied into the repo; a dev-only script may fetch them into `target/` to run against both compilers. |
+| Conformance | One test per documented feature, written by us from the docs page and citing its URL. Ferrite uses original examples in the repository. A dev-only script may fetch upstream examples into `target/` to run against both compilers. [Upstream licensing statement](https://github.com/boriel-basic/zxbasic/blob/v1.19.0/README.md) |
 | Kit bindings | Every Kit routine with a contract called from C and from BASIC, compared with the asm demo; contract checker clean on all of `games/kit`; C and BASIC ports of the Kit demo at 50 fps with no overrun on 48K and 128K (like `kit_demo_runs_at_50fps`). |
 | Robustness | Random token soup and mutated programs never panic either frontend (as zx-basic's fuzz test does). |
 | Debug info | Debugify after every pass; headless stepping tests against the IR interpreter's statement trace (section 7); asm-only projects get a line table from M1; zx-unit failures point at source lines; debug-quality numbers in the suite. |
 | Benchmarks | Section 6; regressions fail the run. |
 
-## 9. Milestones
-
-Sizes are relative units (the smallest milestones are 2).
-
-| M | Contents | Acceptance | Size |
-|---|---|---|---|
-| M0 | This design, reviewed | open questions answered | - |
-| M1 | `zxc-ir` (SSA, verifier, text, interpreter, basic passes, source locations and `dbg.*` tracking), `zxc-z80` (isel, stage 1 regalloc, static and stack frames, default ABI and contract calls, cost table, line/variable/unwind/call-site recording), C subset (integer types, pointers, arrays, structs/unions, enums, typedef, all operators, all statements incl. switch/goto, recursion, initialisers, string literals, preprocessor), runtime core (start-up, mul/div, mem*), driver (`source = "main.c"`, mixed asm, one build path for studio/AI/ferrite-games/zx-unit), `zxc-debug` with the `.fdbg` writer/reader (also for asm-only projects) and the `debug` profile, zx-pack split, `zx-romfp` | 50+ end-to-end C programs; 10 000 generated programs with no mismatch against gcc and the interpreter; a C project builds, runs and live-reloads in the studio and through the AI's `run_build`; `.fdbg` for C and asm projects; headless stepping tests at `debug` pass; debugify clean; zx-unit calls a C function by name and reports a failure at its source line; cost table test; benchmark baseline recorded | 9 |
-| M2 | BASIC frontend B1 (with debug info like C), string heap, PRINT/CLS/BORDER/BEEP/INKEY runtime (`rom` profile), inline-asm adapter, FASTCALL/STDCALL, unsupported-feature errors, zxbc oracle harness and fallback | conformance tests for every B1 feature; BASIC stepping tests at `debug`; differential corpus identical to zxbc 1.18.7 (screens, variables); `check --compat` lists all unsupported features; a small BASIC game builds and runs | 6 |
-| M3 | Optimiser I: narrowing, SCCP/GVN/LICM, loop idioms (DJNZ, induction, LDIR), static-frame overlay, inlining, tail calls, peephole, stage 2 regalloc, alignment, location lists and inline sites in the debug info; `--ablate`; leaving out unreferenced asm routines (`[kit] strip`); pasting `;@ inline` asm routines into compiled callers, with inline sites | suite at least 2x faster than the M1 baseline (geometric mean); sieve/crc16/fill within 1.5x of hand-written asm; typed BASIC faster than zxbc -O2 on most benchmarks; zero differential mismatches; optimised builds never show a wrong variable value in the stepping tests, debug-quality numbers recorded | 4 |
-| M4 | Contracts: `;@` format, parser shared with `routines` and zx-unit, checker, `--measure`; Kit headers converted; `kit.h`/`kit.bas` and project bindings; `kit` profile and layout sections; AI `call_routine args`, `compile` tool | checker clean on the Kit; C and BASIC Kit demo ports at 50 fps on 48K and 128K; every Kit routine called from both languages in tests | 2 |
-| M5 | Debugger and profiler UI on the M1 debug info: source view in the editor, line/conditional/data breakpoints, step into/over/out/back by line, run to cursor, call stack with arguments, typed locals/watches/hover, mixed view; source-level profiler (execution counts, call/return hook, per-line/function/frame heat map); AI tools by `file:line` and variable name; zxbc `.dbg` import | UI tests in the headless studio; conditions lowered to emulator conditions run at full speed; profiler totals equal the machine's T-state count per frame; the AI stops on a BASIC line and reads a record field | 4 |
-| M6 | BASIC B2 (Float via ROM, Fixed, graphics, DATA, TYPE, dynamic arrays, INPUT, LOAD/SAVE, library includes, `--sinclair`), own Float (`float = "own"`), C additions (varargs and printf, designated initialisers, bitfields, C float if wanted); **Kit bindings for BASIC as clean as C** (user, 2026-12-07): `;@ struct` records generated as BASIC `TYPE`s so a routine returning `ptr<sprite>` gives a typed record (`s.x = s.x + 2`, no PEEK/POKE with field offsets), and `String` arguments accepted by text parameters, the binding passing the characters' address itself (no `PEEK(UInteger, @s) + 2`); anything zxbc has no equivalent for is a marked zxc extension that `zxc check --compat` reports | B2 conformance and zxbc differential incl. Float; own Float bit-exact with romfp over 10^6 random operations; `games/kit/demo-bas` rewritten without field PEEK/POKE or the string trick, at the same frame cost as before (within 1%) | 6 |
-| M6.5 | Ergonomics pass (added 2026-12-07, the user adopted ERGONOMICS.md's top 10): the items not done in M6: #1 optional and split extra outputs (rest), #2 the C side of the address rule, #4 `;@ internal`, #5 named constants, #6 `;@ doc` and hover, #7 diagnostics that name the fix, #10 `kit_setup`/`kit_start`/`kit_frame_begin`/`kit_frame_end`, and the cheap F12-F21 items; check that BASIC `LPRINT`, `LLIST` and `COPY` work under the `rom` profile (`docs/HARDWARE.md`) | the ERGONOMICS.md "after" demos build and match the "before" demos' speed; every diagnostic in its §3 table has a test | 2 |
-| M7 | Optimiser II: bytewise optimal regalloc, IPRA custom contracts, PGO from the profiler, Float demotion, superoptimised peepholes | further measured gains on the suite, no compile-time regression beyond the live-reload budget (300 ms for a 5000-line program), zero mismatches | 5 |
-| M8 | 128K: banked code/data, far calls, z80-asm per-bank output, zx-pack bank loading; Boriel B3 (MODULE/USE, split modules) once zxbc 2.0 is released | a 128K program with more than 40 KB of code runs; B3 conformance | 4 |
-| | *Status 2026-12-07:* banking built and accepted ("M8 decisions"; 55.7 KB of generated C and 50.7 KB of generated BASIC run from .tap and .tzx on the 128K, +2A and +3); B3 waits for a zxbc 2.0 release (B0107 stays) | | |
-| M9 | C code quality on game code (added 2026-12-07): where C loses to the asm on Glimmerwood 2 and Saltglass, measured per function and instruction class; fixes behind `--next` in payoff order; `--next` on by default | Glimmerwood 2 play logic -25 % bytes, median update -15 % (measured either way) | 2 |
-| | *Status 2026-12-07:* `phi8`, `flags`, `hl-reuse`, `search-args` built, `--next` on by default ("M9 decisions"); play logic -4.6 % bytes, median update -2.8 %: the targets need register allocation work (pointer homes in IY/IX), PROGRESS.md "M9" | | |
-
-The user's order is kept (C core, BASIC, optimiser, Kit bindings, debugger
-UI). Two things move into M1 because later work depends on them: the
-contract *format* and contract *calls* (the ABI rests on them; only the Kit
-conversion and generators wait for M4), and all debug-info *production*
-(locations through every pass, the `.fdbg`, the `debug` profile), so it is
-never retrofitted; M5 is the UI and the profiler on top of it.
-
-### Risks
-
-| Risk | Mitigation |
-|---|---|
-| Z80 register allocation is hard; quality decides whether the compilers are worth using | staged allocator; the benchmark scoreboard against hand-written asm and zxbc shows where we stand at every change |
-| Boriel semantics the docs leave open (type promotion, overflow, division by zero, FOR edge cases) | oracle experiments recorded as named tests; clean-room log |
-| Inline ASM written for zxbasm and zxbc internals | adapter for documented constructs; explicit errors for the rest; fallback |
-| Float's ROM requirements vs Kit memory maps | profiles; build error naming the conflict; own Float in M6 |
-| z80-asm and zx-pack are flat 64K | banking is the last milestone, with their extensions planned there (done in M8: `BANK n` sections, bank blocks from the assembly) |
-| Scope: two compilers, an optimiser, a debugger | each milestone is usable alone (M1 already lets an asm Kit game write logic in C) |
-| Live reload of compiled code moves addresses | data before code, stable order, rebuild-and-restart when data moved |
-| Debug info under optimisation (wrong values are worse than none) | `debug` profile exact; location lists elsewhere with "optimised away"; debugify and stepping tests; debug-quality numbers tracked like speed |
-| Contract format churn while the AI learns prose headers now | decide the `;@` syntax now (question 1); the parser tolerates prose-only headers (default ABI + warning) |
-| Concurrent work in ferrite-ai / designer | tool changes land after that work, behind the same schemas |
-| Compile time of the optimal allocator | bounded search per node, time budget per function, fall back to stage 2 |
-| Licences | zxbc only as a separate dev/fallback program; no AGPL source read; Boriel docs not copied; SDCC/z88dk documentation only |
-
-## 10. Open questions for the user
-
-1. **Contract syntax.** Approve the `;@` lines (section 4) now, so the AI
-   designer is taught this format instead of prose, and so the Kit's headers
-   can be converted (comments only, no code change)?
-2. **Boriel version.** Pin zxbc 1.18.7 (latest release, 2026-02-10) as the
-   oracle and compatibility target, and treat features the docs describe for
-   2.0 (MODULE/USE, split modules, ANDALSO/ORELSE) as M8, after a 2.0
-   release exists?
-3. **SDCC as a second C oracle and scoreboard.** The SDCC installed here
-   (4.5.0) has only the mcs51 port. Install a build with the Z80 port (and/or
-   z88dk) for dev-time comparison (its `int` is 16-bit like ours, a better
-   oracle than the host), or skip it?
-4. **Floating point in C**: none (C99 subset without `float`), the ROM's
-   40-bit format (fast to add, shares the BASIC runtime, not IEEE), or IEEE
-   single soft-float?
-5. **Boriel's MIT library** (`library/`, `library-asm/`): write every
-   compatibility include ourselves (proposed: their code depends on zxbc's
-   runtime ABI anyway), or vendor pure-BASIC files with attribution where
-   that works?
-6. **Names**: the `zxc` crate family and the `zxc` binary; the `kit_`
-   prefix on generated bindings.
-7. **Order after M1**: BASIC first as listed, or Kit bindings (M4) straight
-   after M1 so a Kit game can use C sooner?
-8. **Fallback scope**: is "the whole program through zxbc, without our C or
-   Kit bindings" acceptable for the fallback?
-
-### Decisions (user, 2026-12-06)
-
-1. **Contracts:** the `;@` syntax is approved. The AI designer is taught it,
-   and the Kit's headers are converted (comments only).
-2. **Boriel version:** the newest release that installs cleanly as the
-   oracle and target. That is GitHub v1.19.0 if it installs, else 1.18.7
-   (the newest on PyPI). Install it under `target/`, for development only.
-3. **SDCC:** a Z80-enabled SDCC is installed for development-time
-   comparison and as a benchmark scoreboard.
-4. **Floats in C:** the ROM 40-bit format first, shared with BASIC. IEEE
-   only if needed later.
-5. **Boriel library:** we write our own compatibility includes.
-6. **Names:** the `zxc` crates and binary; the `kit_` prefix on bindings.
-7. **Order:** M1, then M4 (Kit bindings), then M2 (BASIC), then the rest
-   as listed.
-8. **No "cannot compile" end state.** The goal is that our compiler
-   handles every program the target Boriel version accepts (and every
-   C99-subset program in scope), so that no fallback is needed. The zxbc
-   whole-program fallback exists only as a temporary safety net while
-   coverage grows:
-   * Every fallback use is reported to the user and logged as a
-     compatibility gap, naming the feature and the source location.
-   * A conformance corpus of our own, written from the documentation, is
-     tracked as "compiled by zxc / total" on every change. The target is
-     100%.
-   * When the corpus and the gap log are clean, the fallback is switched
-     off by default. It then stays only as an optional comparison tool.
+## Implementation decisions
 
 ### M1 decisions (implementation, 2026-12-06)
 
@@ -1473,7 +1375,7 @@ Choices the design left open, made while building M1 (each is marked
   tools call routines by name that the program never references (the
   AI's `call_routine`, zx-unit; on by default the ferrite-ai test calling
   a project routine `is_even` failed), and asm-only projects (Glimmerwood,
-  the Kit 1 asm demo, Gauges, Vector) stay byte-identical.
+  the base Kit asm demo, Gauges, Vector) stay byte-identical.
 * **Pasting asm routines in** (`;@ inline` or `;@ inline N`, N the byte
   limit, 16 by default): a compiled call to such a routine becomes its
   body (saving CALL and RET, 27 T) when the body, from the label to its
@@ -1487,7 +1389,7 @@ Choices the design left open, made while building M1 (each is marked
   `DebugInfo::unwind` shows the routine as a frame of its own at the same
   PC. Release builds only (debug builds always call);
   `--fno-asm-inline` and `[kit] inline = false` switch it off; a routine
-  every caller pasted in is then left out by `strip`. Kit 1 routines
+  every caller pasted in is then left out by `strip`. The base Kit routines
   marked: `idle_halt`, `rand`, `mul8`, `cell_pix`, `cell_attr`,
   `bg_index`, `spr_old`, `spr_slot` (comment lines only; assembled bytes
   unchanged).
@@ -1586,8 +1488,7 @@ pass has a `--fno-` switch and is in `ZXC_ABLATE`.
 
 ### M5 decisions (implementation, 2026-12-07)
 
-The source-level debugger and profiler of section 7. Progress and the
-remaining items are in PROGRESS.md, "M5".
+The source-level debugger and profiler of section 7.
 
 * **One engine, no UI.** `crates/zxdb` holds every source-level rule:
   breakpoints by file:line, conditions, data breakpoints, steps by line,
@@ -1708,7 +1609,7 @@ remaining items are in PROGRESS.md, "M5".
 ### M6 decisions (implementation, 2026-12-07)
 
 BASIC B2, own Float, C additions, Kit records in BASIC and the debugger
-for all of it. Progress and the remaining items are in PROGRESS.md, "M6".
+for all of it.
 
 * **Float is a memory object.** A Float is 5 bytes in the ROM's format;
   its IR value is the address of the 5 bytes (a variable, a constant in
@@ -2003,7 +1904,7 @@ The ergonomics pass (ERGONOMICS.md's top 10 and the cheap F-items):
   unknown pragmas). `absent` lists the routines and names of the Kit
   modules the game did not select, so a use of one says which module to
   add, once per module.
-* **Internals** (`;@ internal`; 36 of Kit 1's routines) are declared after the
+* **Internals** (`;@ internal`; 36 of the base Kit’s routines) are declared after the
   public ones under `#ifdef KIT_INTERNAL` (C) and the same in kit.bas; a
   call without it is an error naming the routine as internal.
 * **kit_setup / kit_start / kit_frame_begin / kit_frame_end** (F10) are
@@ -2029,7 +1930,7 @@ The ergonomics pass (ERGONOMICS.md's top 10 and the cheap F-items):
 * **Read-only state** (F13): `readonly by R` on a Kit variable or field
   is `const` in C and an error in BASIC, both worded "X is set by R;
   games read it" ("the Kit" without `by`). `by R` names the writer for the
-  message only: `[kit] strip` does not count it as a use of R. Kit 2's
+  message only: `[kit] strip` does not count it as a use of R. Kit's
   actor `path`, `time`, `cmd`, `event` and the sprite extension's
   animation fields are read-only.
 * **Names** (F12, F14): Kit variables bind lower case (`;@ var
@@ -2314,8 +2215,7 @@ off), each when it was added and again by ablation of the final build
 ### M8 decisions (implementation, 2026-12-07)
 
 128K banking (`crates/zxc/src/banking.rs`; tests in
-`crates/zxc/tests/banking.rs`). Results and what is left are in
-PROGRESS.md, "M8".
+`crates/zxc/tests/banking.rs`).
 
 * **Placement, C: `__bank(n)`** after the declarator, where `__at` and
   `__contract` go: `unsigned f(unsigned x) __bank(3) { ... }`, `const
@@ -2506,12 +2406,12 @@ PROGRESS.md, "M8".
   over M1 goes from 2.293x to 2.331x. In the games, code is up to 1.1%
   smaller and frame time moves within ±0.3%. Three goldens move by one
   or two frames: Low Orbit 48K and 128K, and Saltglass play-48k
-  (PROGRESS.md M7.1).
+ .
 
 ### M9 decisions (implementation, 2026-12-07)
 
 * **What to fix**: the per-instruction-class table of Glimmerwood 2's
-  play logic (PROGRESS.md "M9") puts a third of the bytes in frame-home
+  play logic puts a third of the bytes in frame-home
   traffic and register moves. The asm's advantage is a struct pointer
   kept in IY (`(iy+d)`) and DJNZ; that is register allocation, too big
   for M9, so M9 took the smaller gaps in payoff order and measured the
@@ -2702,7 +2602,7 @@ PROGRESS.md, "M8".
   flags). After relaxation every `jr` is in reach, and removing the
   `dec` only shortens other jumps. Not where the debugger shows a variable
   in B. Proved in superopt.rs `m10a_djnz_is_exact`.
-* **`djnz` in `--next`**: every gate held (PROGRESS.md "M10a").
+* **`djnz` in `--next`**: every gate held.
 * **Contention in the estimate, opt-in** (`ZXC_NEXT_EXTRA=contention`):
   the driver lists the functions in contended memory (a `__bank(n)` or
   `auto` placement in a contended bank of a machine in the project's
@@ -2728,8 +2628,7 @@ PROGRESS.md, "M8".
 
 * **Measure both, build the one that pays.** Procedural abstraction
   (outlining) and a compact code form (bytecode run by an interpreter)
-  were estimated on Glimmerwood 2 and Saltglass before building either
-  (PROGRESS.md "M11"). Outlining: 4.3 % / 7.2 % of all C, 1.6 % of the
+  were estimated on Glimmerwood 2 and Saltglass before building either. Outlining: 4.3 % / 7.2 % of all C, 1.6 % of the
   cold code. Bytecode over the optimised IR: 0.82x on GW2's cold
   functions before the interpreter, so a net -0.1 to +0.3 KB. zxc's
   native code is already dense on what games do most (global bytes,
@@ -2776,8 +2675,6 @@ PROGRESS.md, "M8".
   the 48K build is 8.7-8.9 KB too big: no code compaction closes that.
 
 ### M10b decisions (front-end and banking leftovers, 2026-12-07)
-
-Results and checks in PROGRESS.md "M10b".
 
 * **Byte multiplies and `1 << n` are rewritten in the IR, in `zxc`
   (`crates/zxc/src/bitlower.rs`), after the optimiser.** Both front ends
@@ -2853,8 +2750,6 @@ Results and checks in PROGRESS.md "M10b".
 
 ### M12a decisions (the runtime by routine, unreferenced functions left out, 2026-12-08)
 
-Results and checks in PROGRESS.md "M12a".
-
 * **The runtime is linked by routine, with the Kit's strip planner.**
   Which modules a program needs is still `zxc_rt::closure_for`; of those
   modules the driver keeps only the routines the program reaches
@@ -2911,7 +2806,7 @@ Results and checks in PROGRESS.md "M12a".
   never called). **Tools that call functions by name keep them too**:
   zx-unit builds with `zxc::project::build_project_for_calls` (`dead-fns`
   off, the rest as the project's own build), so `function = "wide"` and
-  Kit 8's `call = "_cw_init"` (Cogwhistle) work in release projects; so
+  Kit's `call = "_cw_init"` (Cogwhistle) work in release projects; so
   do the AI's inspection tools (`compile`, `routines`, `call_routine`,
   `assemble`). The studio's build, the games, the AI's `build` and
   `run_build`, and so every tape, do drop them.
@@ -2929,7 +2824,7 @@ Results and checks in PROGRESS.md "M12a".
 
 ### M12b step 1 decisions (cheaper calls, 2026-12-08)
 
-Results and checks in PROGRESS.md "M12b step 1". Both are in `--next`
+Both are in `--next`
 (on by default in release builds), each with its switch: `call-save`
 and `stack-args` (`--fno-NAME`; `ZXC_NEXT_EXTRA=no-call-save` or
 `no-stack-args` takes one out of a build for measurements).
@@ -3005,12 +2900,11 @@ and `stack-args` (`--fno-NAME`; `ZXC_NEXT_EXTRA=no-call-save` or
   `call_routine`, hand-written asm. Keeping both entries costs the
   callers a byte per stack word (`ld (nn),hl` against `push`/`pop`) for
   T-states only. Doing it for `static` functions no tool can name, with
-  a second entry, is left for later (PROGRESS.md "M12b step 1", left).
+  a second entry, is left for later.
 
 ### Register allocation round 1 decisions (2026-12-08)
 
-The diagnosis and numbers are in PROGRESS.md "Register allocation,
-round 1". Decisions:
+See [compiler measurements](MEASUREMENTS.md). Decisions:
 
 * **The cheap in-block fixes first, the search later.** The blit twin's
   row lost half its time inside the row (a pair wasted on `s + 1`, the
@@ -3050,8 +2944,7 @@ round 1". Decisions:
 
 ### Register allocation round 2 decisions (2026-12-08)
 
-The measurements and checks are in PROGRESS.md "Register allocation,
-round 2". Round 1's "next rounds" items 1, 7 and 3 were built (item 2,
+See [compiler measurements](MEASUREMENTS.md). Round 1's "next rounds" items 1, 7 and 3 were built (item 2,
 hoisting, was not reached). Four switches, grouped as `ra2`, all four
 `--next` defaults (`--fno-NAME`; `ZXC_NEXT_EXTRA=no-NAME` or `no-ra2`
 takes them out, `NAME` or `ra2` puts them in a release build without
@@ -3077,8 +2970,7 @@ faster, Saltglass and the benchmark not worse, and every gate passed:
   Kit's demo-c that moves a counter from H (`dec h`) to memory (+7 B, run
   once). Not noting it fixed demo-c but made Glimmerwood 2 8 B bigger
   (`flare_ring`) and moved a write in its attract mode across the beam,
-  changing a golden picture (the screen memory the same, see PROGRESS.md
-  "Gates"), so it was left as it is.
+  changing a golden picture (the screen memory was identical), so it was left as it is.
 * **Rare calls inside loops weigh less: `cold-calls`.** The diagnosis
   found Glimmerwood 2's counters in homes because blocks that call (a
   collision, a lantern lit) weigh as much as the loop's hot path in

@@ -4,6 +4,11 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 target=x86_64-unknown-linux-gnu
 export CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
+llvm_feature=llvm-static
+if [[ ${1:-} == --system-llvm ]]; then
+    llvm_feature=llvm
+    shift
+fi
 if [[ $# == 2 && $1 == --train ]]; then
     profdata=${LLVM_PROFDATA:-llvm-profdata}
     rust_llvm=$(rustc -vV | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
@@ -25,9 +30,10 @@ if [[ $# == 2 && $1 == --train ]]; then
     CARGO_TARGET_DIR=$(cd "$CARGO_TARGET_DIR" && pwd)
     cd "$root/crates/ferrite"
     CARGO_ENCODED_RUSTFLAGS=$'-Ctarget-cpu=x86-64-v2\x1f'"-Cprofile-generate=$run/raw" \
-        nice -n 10 cargo build --locked --release --target "$target" -j "${CARGO_BUILD_JOBS:-4}"
+        nice -n 10 cargo build --locked --release --features "$llvm_feature" --target "$target" -j "${CARGO_BUILD_JOBS:-4}"
     binary="$CARGO_TARGET_DIR/$target/release/ferrite"
     export LLVM_PROFILE_FILE="$run/raw/%m-%p.profraw"
+    "$binary" --test-llvm
     cd "$run"
     for game in tideway saltglass showcase; do
         nice -n 10 "$binary" --no-audio --playtest "games/$game" --runs 2 --minutes 1 \
@@ -45,7 +51,7 @@ if [[ $# == 2 && $1 == --train ]]; then
     exit 0
 fi
 if [[ $# != 1 || ! -s "$1" ]]; then
-    echo "Usage: tools/package/linux-pgo.sh --train NEW_DIRECTORY | FILE.profdata" >&2
+    echo "Usage: tools/package/linux-pgo.sh [--system-llvm] {--train NEW_DIRECTORY | FILE.profdata}" >&2
     exit 2
 fi
 profile=$(realpath "$1")
@@ -65,5 +71,6 @@ for crate in "${small[@]}"; do
     config+=(--config "profile.release.package.\"$crate\".opt-level=\"s\"")
 done
 cd "$root/crates/ferrite"
-nice -n 10 cargo build --release --locked --target "$target" -j "${CARGO_BUILD_JOBS:-4}" "${config[@]}"
+nice -n 10 cargo build --release --locked --features "$llvm_feature" --target "$target" -j "${CARGO_BUILD_JOBS:-4}" "${config[@]}"
+"$CARGO_TARGET_DIR/$target/release/ferrite" --test-llvm
 echo "Built $CARGO_TARGET_DIR/$target/release/ferrite"

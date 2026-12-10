@@ -351,11 +351,19 @@ impl ExportDialog {
                 assembler.insert_text(&out.text);
                 self.status = "Appended to the assembler's source".into();
             }
+            if ui.button("Use in game…").on_hover_text("Save the exported bytes in the project and give them a game label").clicked() {
+                actions.push(Action::UseExportAsset { name: format!("{name}.bin"), data: out.bytes.clone() });
+            }
             if ui.button("💾 Save .asm…").clicked() {
                 actions.push(Action::SaveBytes { name: format!("{name}.asm"), data: out.text.clone().into_bytes() });
             }
             if ui.button("💾 Save binary…").on_hover_text(format!("{} bytes", out.bytes.len())).clicked() {
                 actions.push(Action::SaveBytes { name: format!("{name}.bin"), data: out.bytes.clone() });
+            }
+            if let Some(map) = &out.extra
+                && ui.button("Use tile map in game…").clicked()
+            {
+                actions.push(Action::UseExportAsset { name: format!("{name}_map.bin"), data: map.clone() });
             }
             if let Some(m) = &out.extra
                 && ui.button("💾 Save map binary…").on_hover_text(format!("{} bytes", m.len())).clicked()

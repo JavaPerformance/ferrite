@@ -1,11 +1,17 @@
 [package]
+authors.workspace = true
+license.workspace = true
 name = "zx-music"
 version = "0.1.0"
 edition = "2024"
 publish = false
 description = "AY music tracker (PT3-compatible) with a Z80 player, and beeper sound effects, for Spectrum games"
 
+[features]
+cue-bank = ["serde", "dep:serde_json"]
+
 [dependencies]
+serde_json = { version = "1", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 zx-sound = { path = "../zx-sound" }
 # The export helpers assemble the Z80 player, the beeper engine and the

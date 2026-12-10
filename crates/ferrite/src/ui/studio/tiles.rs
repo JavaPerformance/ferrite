@@ -109,6 +109,11 @@ impl TileCutter {
 
     pub fn ui(&mut self, ui: &mut egui::Ui, requests: &mut Vec<Request>) {
         self.cut();
+        if ui.available_width() < 500.0 {
+            ui.menu_button("Tile settings", |ui| self.options(ui, requests));
+            self.view(ui);
+            return;
+        }
         egui::Panel::left("tiles-opts").resizable(false).exact_size(250.0).show(ui, |ui| self.options(ui, requests));
         egui::CentralPanel::default_margins().show(ui, |ui| self.view(ui));
     }

@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 5 - input2 (in_): the Fuller joystick and the
+; Ferrite Game Kit - input2 (in_): the Fuller joystick and the
 ; Kempston mouse as control methods for read_input, the key codes by
 ; name, and the names of the control methods (for menus).
 ;
@@ -7,7 +7,7 @@
 ;       ld (in_mode),a          ; (ui_controls offers every method)
 ;       call read_input         ; A = bits as the Kempston port
 ;
-; With this module in the build, IN_EXT is defined and Kit 1's
+; With this module in the build, IN_EXT is defined and the base Kit's
 ; read_input (input.asm) passes in_mode CTRL_FULL and CTRL_MOUSE here;
 ; without it, input.asm assembles to the same bytes as before K5.
 ;

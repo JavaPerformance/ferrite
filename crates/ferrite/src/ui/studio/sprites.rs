@@ -343,6 +343,14 @@ impl SpriteEditor {
                 self.redo();
             }
         }
+        if ui.available_width() < 680.0 {
+            ui.horizontal_wrapped(|ui| {
+                ui.menu_button("Sprite list", |ui| self.list(ui, requests));
+                ui.menu_button("Drawing tools", |ui| self.tools(ui, requests));
+            });
+            self.canvas(ui);
+            return;
+        }
         egui::Panel::left("spr-list").resizable(false).exact_size(200.0).show(ui, |ui| self.list(ui, requests));
         egui::Panel::right("spr-tools").resizable(false).exact_size(270.0).show(ui, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.tools(ui, requests));

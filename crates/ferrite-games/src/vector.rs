@@ -1,4 +1,4 @@
-//! Ferrite Vector (games/vector): Kit 2's wireframe demo. Its ships are
+//! Ferrite Vector (games/vector): Kit's wireframe demo. Its ships are
 //! text models (games/vector/models/*.toml) turned into the Kit's object
 //! format by zx_gfx::model::make_model as part of the build:
 //! `gen/models.asm` holds `m_<name>:` for each, with make_model's report

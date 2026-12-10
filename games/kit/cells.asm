@@ -1,7 +1,7 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - the solid view in cells (sd_cells, sd_cpoly):
+; Ferrite Game Kit - the solid view in cells (sd_cells, sd_cpoly):
 ; the horizon and ground polygons as attributes, one byte a cell, with
-; pixels only in the cells the horizon crosses (Kit 7; FLIGHT.md 4.3).
+; pixels only in the cells the horizon crosses (Kit; FLIGHT.md 4.3).
 ; Instead of sd_horizon and sd_poly where speed and colour matter more
 ; than one colour pair a cell: the edges are exact pixels (ink the
 ; polygon's, paper what is behind), clashing only where three colours
@@ -18,8 +18,8 @@
 ;       ld a,$64                ; bright green
 ;       call sd_cpoly
 ;
-; Tests: kit7.rs (sd_cells against its exact model, cells_model; sd_cpoly
-; against its exact model, kit7::solid::cpoly).
+; Tests: flight_kit.rs (sd_cells against its exact model, cells_model; sd_cpoly
+; against its exact model, flight_kit::solid::cpoly).
 ;
 ;@ module cells uses core maths solid
 
@@ -561,7 +561,7 @@ sdc_tan:
 ; the two of the three that cover most of it are kept (if the polygon's
 ; is the least, the cell is left as it was). BRIGHT is the polygon's in
 ; every cell it changes. The shape is left as it is. NZ: some of it was
-; in the view's rows. Exact model: ferrite_games::kit7::solid::cpoly.
+; in the view's rows. Exact model: ferrite_games::flight_kit::solid::cpoly.
 ;@ sd_cpoly(HL=poly:ptr<sd_shape>, A=colour:u8) -> NZ=drawn:bool
 ;@   clobbers AF BC DE HL BC' DE' HL' IX IY
 ;@   cost 1500..3000 + 300..3000 per edge + 200..240 per row + 250..330 per line + 11 per cell + 450..1000 per border

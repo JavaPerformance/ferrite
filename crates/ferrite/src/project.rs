@@ -6,6 +6,8 @@
 //! two of them, and new projects from templates (the Game Kit when the
 //! repository has it).
 
+pub mod assets;
+
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};

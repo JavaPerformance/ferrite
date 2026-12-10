@@ -175,11 +175,11 @@ fn a_proposal_is_shown_before_it_is_written() {
 
 /// U5.1: the pixel editor's operations through gfx_pixel_info and
 /// gfx_edit (approval card, then one write), on the U5.1 demo file
-/// (original art, docs/studio/ux/u51/demo).
+/// (original art, crates/zx-assets/tests/fixtures/pixel).
 #[test]
 fn pixel_editor_operations() {
     let r = Registry::new();
-    let demo = format!("{}/../../docs/studio/ux/u51/demo", env!("CARGO_MANIFEST_DIR"));
+    let demo = format!("{}/../zx-assets/tests/fixtures/pixel", env!("CARGO_MANIFEST_DIR"));
     let dir = tmp("pixel");
     std::fs::create_dir_all(dir.join("gfx")).unwrap();
     std::fs::copy(format!("{demo}/u51.zxa"), dir.join("gfx/u51.zxa")).unwrap();

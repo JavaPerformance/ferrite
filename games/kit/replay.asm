@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 5 - replay (rec_): record what the controls did,
+; Ferrite Game Kit - replay (rec_): record what the controls did,
 ; update by update, and play it back: for attract modes (the last game
 ; played, shown again) and for deterministic tests.
 ;

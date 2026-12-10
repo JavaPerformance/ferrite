@@ -4,6 +4,8 @@
 //! 1. The TZX hardware block (0x33): "does not run" on this model, or only
 //!    16K/48K machines listed, gives USR 0; "uses its special features"
 //!    gives 128 BASIC.
+//!    Known game code that accidentally writes the 128K paging register
+//!    starts with paging locked.
 //! 2. A BASIC program on the tape with a 128 BASIC command (PLAY, SPECTRUM,
 //!    the RAM disk's `LOAD !`, `SAVE !`, `CAT !` ...) gives 128 BASIC; in 48
 //!    BASIC it would stop with "Nonsense in BASIC".
@@ -46,6 +48,8 @@ pub(crate) fn decide(tape: &Tape, model: Model, name: &str) -> TapeStart {
     let basic128 = |reason| TapeStart { mode: Tape128Mode::Basic128, reason };
     if let Some(s) = from_hardware(tape.hardware(), model) {
         s
+    } else if needs_paging_lock(tape) {
+        TapeStart { mode: Tape128Mode::Basic48, reason: TapeStartReason::NeedsPagingLock }
     } else if let Some(k) = programs(tape).iter().find_map(|p| basic_128_command(p)) {
         basic128(TapeStartReason::Basic128Keyword(k))
     } else if pages_128k(tape) {
@@ -57,6 +61,16 @@ pub(crate) fn decide(tape: &Tape, model: Model, name: &str) -> TapeStart {
     } else {
         TapeStart { mode: Tape128Mode::Usr0, reason: TapeStartReason::No128Basic }
     }
+}
+
+/// The original Knight Lore code and its standard-speed reissue both write to
+/// $7EFD on Start. Identify the final game block independently of its filename,
+/// loader, tape timing and archive comments. FNV-1a covers flag through checksum.
+fn needs_paging_lock(tape: &Tape) -> bool {
+    let last = (0..tape.blocks().len()).rev().find_map(|i| tape.block_data(i));
+    let Some(block) = last.filter(|bytes| bytes.len() == 30_722) else { return false };
+    let hash = block.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &v| (h ^ u64::from(v)).wrapping_mul(0x100_0000_01b3));
+    matches!(hash, 0xf369_a11e_d88e_67d9 | 0x2764_9cda_afb3_fbb9)
 }
 
 /// Step 1: the TZX hardware block, if it settles the question.

@@ -13,7 +13,7 @@
    directions, which turns with the tank.
 
    Controls: O / P turn, Q forward, A back, SPACE fires (Kit input:
-   keyboard, Kempston and Sinclair joysticks, redefinable). Kit 5's
+   keyboard, Kempston and Sinclair joysticks, redefinable). Kit's
    front end runs it all (sg_game in data.asm: start, frame, pilot,
    title). Design: README.md. */
 #include <stdint.h>
@@ -254,7 +254,7 @@ static void draw_hud(void)
     uint8_t g = reload ? 8 - (reload >> 3) : 9;
     if (g != gun_shown) {
         /* (a row of cells as one string: print_glyph in a loop here
-           stops zxc, "parallel copy deadlock": PROGRESS.md M7.1) */
+           stops zxc, "parallel copy deadlock") */
         for (uint8_t i = 0; i < 8; i++)
             cells[i] = i < g ? 128 : 130;
         cells[8] = 0;
@@ -845,7 +845,7 @@ uint8_t pilot(void)
    the attract pilot's). */
 /* (called through pointers: zxc compiles each on its own then; inlined
    into frame, which the front end calls, its register allocation fails,
-   "parallel copy deadlock": PROGRESS.md M7.1) */
+   "parallel copy deadlock") */
 static void (*const tank_fn)(uint8_t, uint8_t) = move_tank;
 static void (*const shot_fn)(uint8_t) = move_shot;
 static void (*const bombs_fn)(uint8_t) = move_bombs;

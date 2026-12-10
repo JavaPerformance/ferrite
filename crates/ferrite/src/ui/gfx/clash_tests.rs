@@ -12,8 +12,8 @@ use zx_assets::clash::{By, Obj};
 
 use super::*;
 
-const EDITS: &str = include_str!("../../../../../docs/studio/ux/u52/demo/swarm-plan.edits");
-const PLAN: &str = include_str!("../../../../../docs/studio/ux/u52/demo/swarm-colours.asm");
+const EDITS: &str = include_str!("../../../../zx-assets/tests/fixtures/clash/swarm-plan.edits");
+const PLAN: &str = include_str!("../../../../zx-assets/tests/fixtures/clash/swarm-colours.asm");
 
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();

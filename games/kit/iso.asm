@@ -1,8 +1,8 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - isometric rooms (iso_): Filmation-style rooms of
+; Ferrite Game Kit - isometric rooms (iso_): Filmation-style rooms of
 ; blocks seen from above at 2:1, objects as boxes with masked graphics,
 ; depth sorted, drawn by dirty rectangles; movers and pushable crates
-; with collision in x, y and height (K8, docs/kit2/PLAN.md 4.13).
+; with collision in x, y and height.
 ;
 ;       call iso_init           ; once: tables, no objects
 ;       ld hl,room_hall

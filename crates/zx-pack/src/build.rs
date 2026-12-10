@@ -150,6 +150,9 @@ fn resolve(asm: &z80_asm::Assembly, what: &str) -> Option<u16> {
 /// names (source, INCBIN files, loading screen, binary blocks), relative
 /// to wherever the caller keeps the project.
 pub fn build(manifest: &Manifest, read: &dyn Fn(&str) -> io::Result<Vec<u8>>) -> Result<BuildOutput, BuildError> {
+    if !manifest.assets.is_empty() {
+        return Err(BuildError::Layout("Build this asset project through Studio or zxc build".into()));
+    }
     let src_bytes = read(&manifest.source).map_err(|e| io_err(&manifest.source, e))?;
     let source = String::from_utf8(src_bytes)
         .map_err(|_| BuildError::Io { file: manifest.source.clone(), message: "not UTF-8 text".into() })?;

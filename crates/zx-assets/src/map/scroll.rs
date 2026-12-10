@@ -1,7 +1,7 @@
 //! Scroll maps (K6: U5.4's extension point [`MapKind::Scroll`]): one
 //! wide world, the map's rooms side by side (room `at x 0` is the world's
 //! columns `x * size.0` meta-tiles on), shown as parallax strip layers by
-//! the Kit's scroll module (games/kit/scroll.asm, docs/kit2/K6.md).
+//! the Kit's scroll module (games/kit/scroll.asm, docs/kit/SCROLLING.md).
 //!
 //! The grammar adds to a map's:
 //!

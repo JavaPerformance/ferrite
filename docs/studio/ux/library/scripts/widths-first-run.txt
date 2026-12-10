@@ -1,6 +1,0 @@
-# First run: no folders, no catalogue (widths.sh fills in @W@).
-wait 30
-tab library
-wait 60
-expect text "Add a folder of your games"
-shot library-w@W@-01-first-run dock:bottom

@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - the panel (pn_): instruments from records, each
+; Ferrite Game Kit - the panel (pn_): instruments from records, each
 ; drawn only when its value changed on the screen being drawn (both
 ; 128K screens tracked): digits through the glyph planes, bars and
 ; lights in attributes, a heading tape of glyphs (FLIGHT.md section

@@ -9,7 +9,7 @@ use ferrite_ai::tools::{Effect, Registry};
 use serde_json::{Value, json};
 use zx_assets::model::{Item, Kind};
 
-const DEMO: &str = include_str!("../../../docs/studio/ux/u53/demo/u53.zxa");
+const DEMO: &str = include_str!("../../zx-assets/tests/fixtures/animation/u53.zxa");
 const FILE: &str = "gfx/u53.zxa";
 
 fn tmp(name: &str) -> PathBuf {

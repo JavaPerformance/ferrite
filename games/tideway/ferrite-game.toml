@@ -1,10 +1,10 @@
-# Tideway: Kit 10's demo, a 2.5D road race in C on the Game Kit: drive
+# Tideway: Kit's demo, a 2.5D road race in C on the Game Kit: drive
 # the island post van across the causeways of Skerry Post's islands
 # (NESS, HOLM, SULE, VARDE) before the tide closes them. The road
 # (road.asm: the course walked slot by slot, projected with curves,
 # hills and crests, the water line narrowing the road from its low
 # edges), the scaled objects (scale.asm: the marker poles, post boxes,
-# the rival couriers and the slow carts) and Kit 5's front end. 128K:
+# the rival couriers and the slow carts) and Kit's front end. 128K:
 # double buffered, 10 updates a second; 48K: drawn into a shadow and
 # copied behind the beam (road_copy), 8.1 a second. Design: README.md;
 # the assets are made by ferrite_games::tideway.
@@ -16,7 +16,7 @@ model    = "48k"
 models   = ["48k", "128k"]
 best     = "128k"
 source   = "main.c"
-sources  = ["mirror.asm", "cold.asm"]   # mirror.asm: the course, the patterns, the objects, the glyphs; cold.asm: the front end (Kit 5)
+sources  = ["mirror.asm", "cold.asm"]   # mirror.asm: the course, the patterns, the objects, the glyphs; cold.asm: the Kit front end
 formats  = ["tap"]
 border   = 0
 paper    = 0
@@ -36,3 +36,7 @@ road_wait = 28300           # 48K: road_copy is called 500-2,450 T after
                             # the interrupt: it starts copying at 28,800-
                             # 30,800 T, behind the beam (row 64: 28,672)
 strip   = true
+
+[controls]
+steer = "O/P steer left/right"
+speed = "Q or Space accelerates, A brakes"

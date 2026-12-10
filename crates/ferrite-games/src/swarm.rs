@@ -1,7 +1,7 @@
-//! Swarm (games/swarm): Kit 3's demo, a formation shooter in C. Its
+//! Swarm (games/swarm): Kit's demo, a formation shooter in C. Its
 //! sprites and animations are games/swarm/gfx/swarm.anim (the studio's
 //! animation editor edits that file); this module makes the generated
-//! sources from it: the Sprites 2 frames and step lists, the hive's
+//! sources from it: the animation frames and step lists, the hive's
 //! tiles (the same drawings as character-cell glyphs), the XOR graphics
 //! and the sound tables.
 

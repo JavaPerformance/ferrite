@@ -2106,6 +2106,18 @@ impl Assembler {
         if self.any_dirty() { "Editor ●".into() } else { "Editor".into() }
     }
 
+    /// A project action changed this file on disk. Keep its open source tab in sync.
+    pub(super) fn refresh_clean_file(&mut self, path: &Path) {
+        if let Some(i) = self.find_doc(path)
+            && !self.docs[i].dirty()
+            && let Ok(text) = std::fs::read_to_string(path)
+            && self.docs[i].text() != text
+        {
+            self.docs[i].set_text(&text);
+            self.docs[i].set_saved(text);
+        }
+    }
+
     /// Open files: path -> unsaved changes (for the Files tree).
     pub fn file_marks(&self) -> std::collections::HashMap<PathBuf, bool> {
         let mut m = std::collections::HashMap::new();

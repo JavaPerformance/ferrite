@@ -1,9 +1,0 @@
-# U5.0: the Animation editor with no file: the project's graphics files
-# and New .anim / New .zxa. Run with --open-window anim.
-wait 40
-# Fold the Project dock (opened with the project) for room.
-click 243,40
-wait 3
-expect text "No graphics file open"
-expect text "New .anim"
-shot u5-empty window

@@ -1,7 +1,7 @@
 # zxc-basic
 
-Ferrite's BASIC frontend: Boriel ZX BASIC, level B1 (DESIGN.md section 1),
-compiled by zxc into the same IR, backend, runtime and debug info as C.
+Ferrite BASIC is Ferrite’s independent Rust implementation of the Boriel ZX BASIC dialect created by José Manuel Rodríguez de la Rosa (“Boriel”). The `zxc` driver compiles BASIC through the same IR, backend, runtime and debug information as C. [Boriel BASIC documentation](https://zxbasic.readthedocs.io/en/latest/) · [Attribution and licences](../../licenses/boriel/README.md)
+
 A BASIC program can be the main program of a project or a source beside
 C and asm (each calls the other's functions); the Game Kit's routines
 come through the generated `kit.bas`.
@@ -51,19 +51,9 @@ inline `ASM` (also after `END`: data and routines are kept);
 worked out at compile time, bit-exact with the ROM), `INKEY$`, `CHR$`,
 `CODE`, `LEN`, `STR$`, slicing, `RANDOMIZE` / `RND * n`, `END` / `STOP`.
 
-Anything of a later milestone (Float and Fixed, the maths functions,
-graphics, `DATA`, `ON GOTO`, `TYPE`, dynamic arrays, `LBOUND`, `INPUT`,
-tape, library includes, `MODULE`, ...) is an error naming it, its code
-(`B0101`...) and its milestone; `zxc check --compat` lists all of them
-at once:
+Later releases also implement Float, Fixed, graphics, DATA/READ/RESTORE, records, dynamic arrays, INPUT and library includes. The [BASIC user guide](../../docs/programming/basic-user.md) teaches the language through a tide gauge. The [BASIC reference](../../docs/programming/basic-reference.md) covers the current dialect, build options and Spectrum services.
 
-```
-main.bas:4:5: error[B0105]: DATA/READ/RESTORE is not supported yet (planned: M6, BASIC B2)
-```
-
-In a project, a BASIC-only program whose only errors are these is built
-by zxbc instead (`[basic] fallback`, DESIGN.md decision 8), with each
-feature logged as a gap.
+Use `zxc check --compat game.bas` to see diagnostics for the actual source, including Ferrite extensions. In an eligible BASIC-only project a separately installed zxbc can build the program when its only errors are unsupported features. See the reference for the fallback settings and gap log.
 
 Options (`zxc_basic::Options`, the manifest's `[basic]`): `array_base`,
 `string_base`, `ignore_case`, `explicit`, `strict` (zxbc's options), and

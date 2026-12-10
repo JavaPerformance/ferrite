@@ -24,7 +24,7 @@ SUB drawBoard
             IF obstructed(x,y) THEN
                 ink_tile(8,3+x*3,4+y*2,69)
             ELSE
-                ink_tile(1,3+x*3,4+y*2,1)
+                ink_tile(1,3+x*3,4+y*2,7)
             END IF
         NEXT x
     NEXT y
@@ -59,6 +59,8 @@ SUB tickGame
             IF obstructed(newX,newY) THEN newX=courierX(i): newY=(newY+1) MOD 6
             IF obstructed(newX,newY) THEN newY=courierY(i)
         END IF
+        ' Moves are simultaneous. Test both arriving together and swapping
+        ' squares before overwriting this courier's old position.
         IF x=newX AND y=newY THEN hit=1
         IF x=courierX(i) AND y=courierY(i) AND newX=oldX AND newY=oldY THEN hit=1
         courierX(i)=newX: courierY(i)=newY

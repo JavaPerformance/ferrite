@@ -1,4 +1,6 @@
 [package]
+authors.workspace = true
+license.workspace = true
 name = "ferrite-games"
 version = "0.1.0"
 edition = "2024"
@@ -6,6 +8,7 @@ publish = false
 description = "Builds and play-tests the Ferrite Game Kit and the showcase game (sources in games/)"
 
 [dependencies]
+toml = "1"
 z80-asm = { path = "../z80-asm" }
 zx-pack = { path = "../zx-pack" }
 # The project build (asm and C): the compilers' driver.

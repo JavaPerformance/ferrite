@@ -3,7 +3,7 @@
 //!
 //! `S6_OUT=DIR cargo test -p ferrite-games --test s6_memmap -- --ignored`
 //! writes a copy of the game with its generated assets (gen/) and of the
-//! Kit into DIR, for the studio's screenshots (docs/studio/ux/s6).
+//! Kit into DIR, for the studio's screenshots.
 
 use std::sync::OnceLock;
 

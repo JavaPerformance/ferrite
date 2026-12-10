@@ -1048,6 +1048,11 @@ impl Machine {
         self.engine.name()
     }
 
+    /// Entries into native code by the active CPU engine.
+    pub fn compiled_calls(&self) -> u64 {
+        self.engine.compiled_calls()
+    }
+
     fn start_frame(&mut self) {
         while let Some(a) = self.autotype.front() {
             if a.frame > self.frames {
@@ -1120,6 +1125,8 @@ impl Machine {
             seg.frames.push(rzx::Frame { fetches: b.m1.min(0xFFFF) as u16, inputs });
         }
         b.m1 = 0;
+        // A Z80 instruction can finish past the video frame boundary. Carry
+        // its extra cycles into the next frame so the CPU and beam stay in phase.
         b.frame_base += cpu_len as u64;
         b.t -= cpu_len;
         b.tape_t = b.tape_t.saturating_sub(cpu_len);
@@ -1674,10 +1681,10 @@ impl Machine {
     /// ("Bytes:" header, as many early games do) gets LOAD "" CODE instead,
     /// which LOAD "" would skip: in 48K BASIC, or typed in 128 BASIC / +3
     /// BASIC (the menu's tape loader can only LOAD "").
-    fn auto_load(&mut self, usr0: bool) {
+    fn auto_load(&mut self, basic48: bool) {
         let code = self.bus.tape.as_ref().and_then(|p| p.standard_block()).is_some_and(|b| b.len() >= 2 && b[0] == 0 && b[1] == 3);
         // 48 BASIC is ready for keys at frame 86, also after USR 0.
-        let small = self.bus.is_48k_class() || usr0;
+        let small = self.bus.is_48k_class() || basic48;
         match (small, code) {
             (true, false) => self.type_keys(
                 110,
@@ -1712,26 +1719,26 @@ impl Machine {
             (false, Tape128Mode::Auto, Some(p)) => Some(tape_start::decide(p.tape(), self.bus.model, &self.tape_name)),
             (false, mode, Some(_)) => Some(TapeStart { mode, reason: TapeStartReason::Chosen }),
         };
-        let usr0 = start.is_some_and(|s| s.mode == Tape128Mode::Usr0);
-        if usr0 {
-            self.enter_usr0();
+        let basic48 = start.is_some_and(|s| s.mode.uses_48_basic());
+        if basic48 {
+            self.enter_48_basic(start.is_some_and(|s| s.mode == Tape128Mode::Basic48));
         }
-        self.auto_load(usr0);
+        self.auto_load(basic48);
         self.tape_start = start;
         start
     }
 
-    /// What `USR 0` typed in 128 BASIC does: a jump to 0 with the 48 BASIC
-    /// ROM paged (ROM 1; ROM 3 on the +2A/+3) and paging left unlocked. 48
+    /// Jump to 0 with the 48 BASIC ROM paged (ROM 1, ROM 3 on the +2A/+3).
+    /// The 48 BASIC menu option locks paging. USR 0 leaves it unlocked. 48
     /// BASIC then starts up (clearing 0x4000-0xFFFF) and leaves
     /// 0x5B00-0x5BFF to the program: it is the printer buffer there. Called
     /// just after a reset (the CPU is at 0). The other banks are left clear,
     /// as the 128K's own start-up leaves them.
-    fn enter_usr0(&mut self) {
+    fn enter_48_basic(&mut self, lock_paging: bool) {
         for bank in [1, 3, 4, 6, 7] {
             self.bus.bank_mut(bank).fill(0);
         }
-        self.bus.p7ffd = 0x10;
+        self.bus.p7ffd = if lock_paging { 0x30 } else { 0x10 };
         if matches!(self.bus.model, Model::SpectrumPlus2A | Model::SpectrumPlus3) {
             self.bus.p1ffd = 0x04;
         }

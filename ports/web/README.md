@@ -170,7 +170,7 @@ WebAssembly and game config, its tape on its model to the game's entry
 point, nothing from other sites; the studio's test
 `release::web::tests::playable_page_reaches_its_entry_in_node` makes a
 release and runs it), and `tests/release-browser.mjs` (headless Chrome,
-offline inside `unshare -n`; see `docs/studio/ux/u41/scripts/run-u41.sh`).
+offline inside `unshare -n`).
 
 ## How it works
 

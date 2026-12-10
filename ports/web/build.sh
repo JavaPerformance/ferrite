@@ -56,6 +56,7 @@ cp web/icons/*.png "$out/icons/"
 for s in 32 48 64 128 256 512; do
     cp "../../tools/package/assets/ferrite-$s.png" "$out/icons/"
 done
+cp ../../LICENSE "$out/LICENSE"
 cp ../../roms/README.copyright "$out/README.copyright"
 
 # The built-in demo game (Menu > Play Glimmerwood; web/js/demo.js): served

@@ -115,11 +115,11 @@ fn contents(ui: &mut egui::Ui, cfg: &Config, actions: &mut Vec<Action>, out: &mu
             out.focus = Some(TabId::Designer);
         }
         ui.horizontal(|ui| {
-            if ui.button("🎨 Graphics studio").clicked() {
-                out.focus = Some(TabId::Studio);
+            if ui.button("🎨 Asset editor").clicked() {
+                out.focus = Some(TabId::AssetEditor);
             }
-            if ui.button("🎵 Music studio").clicked() {
-                out.focus = Some(TabId::Music);
+            if ui.button("🎵 Tracker").clicked() {
+                out.focus = Some(TabId::Tracker);
             }
         });
         recent(ui, "Recent projects", &cfg.ui.recent_projects, |p| Action::ProjectOpenPath(p.clone()), actions, true);

@@ -4,7 +4,7 @@
 //! tab; open files are marked, ● while they have unsaved changes);
 //! pictures open in the graphics studio; tapes, snapshots, screens and
 //! disks load into the machine. For Kit games the section links to the
-//! sprite editor and says how Kit sprites are made (UX.md §11 U1-8). Hidden
+//! sprite editor and says how Kit sprites are made. Hidden
 //! entries (`.ferrite/`, dot files) are left out and symbolic links are
 //! not followed.
 
@@ -45,6 +45,7 @@ enum Kind {
     /// Sprites and animations (.anim, .zxa): the graphics studio's
     /// Animation editor (U5.0).
     Asset,
+    Music,
     Other,
 }
 
@@ -59,6 +60,7 @@ fn kind(name: &str) -> Kind {
         "obj" => Kind::Model,
         "png" | "gif" | "bmp" | "jpg" | "jpeg" => Kind::Picture,
         "anim" | "zxa" => Kind::Asset,
+        "pt3" | "fcues" | "mid" | "midi" => Kind::Music,
         _ => Kind::Other,
     }
 }
@@ -79,7 +81,7 @@ fn icon(name: &str) -> &'static str {
         "scr" | "png" | "gif" | "bmp" | "jpg" | "jpeg" => "🖼",
         "obj" => "📐",
         "dsk" | "trd" | "scl" | "fdi" | "udi" | "mdr" => "💽",
-        "pt3" | "ay" => "🎵",
+        "pt3" | "fcues" | "mid" | "midi" | "ay" => "🎵",
         _ => "·",
     }
 }
@@ -234,6 +236,7 @@ impl FileTree {
             Kind::Model => "Preview the 3D model",
             Kind::Picture => "Open in the graphics studio (convert to Spectrum colours)",
             Kind::Asset => "Open in the graphics studio's Animation editor",
+            Kind::Music => "Open in the music editor",
             Kind::Other => "Ferrite does not open this kind of file here",
         };
         let state = match mark {
@@ -280,6 +283,10 @@ impl FileTree {
                     }
                 }
             }
+            if zxc::project::assets::supported(&n.name) && ui.button("Use in game…").clicked() {
+                actions.push(Action::AssetSettings(n.path.clone()));
+                ui.close();
+            }
             if ui.button("Copy path").clicked() {
                 ui.ctx().copy_text(n.path.display().to_string());
                 ui.close();
@@ -295,6 +302,7 @@ fn open(k: Kind, path: &Path, actions: &mut Vec<Action>) {
         Kind::Model => actions.push(Action::ModelPreview(path.to_path_buf())),
         Kind::Picture => actions.push(Action::StudioOpenFile(OpenTarget::Converter, path.to_path_buf())),
         Kind::Asset => actions.push(Action::StudioOpenFile(OpenTarget::Asset, path.to_path_buf())),
+        Kind::Music => actions.push(Action::EditMusicFile(path.to_owned())),
         Kind::Other => {}
     }
 }

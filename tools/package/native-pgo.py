@@ -15,11 +15,13 @@ import time
 from threading import Timer
 import tomllib
 
+import llvm_sdk
+
 ROOT = Path(__file__).resolve().parents[2]
 DESKTOP = ROOT / "crates/ferrite/Cargo.toml"
 TOOLS = {"zxc": "zxc", "zx-lang-lsp": "zx-lang-server", "ferrite-ai": "ferrite-mcp"}
 NAMES = ("ferrite", *TOOLS.values())
-OPT_LEVEL = 2
+OPT_LEVEL = 3
 TARGET_CPU = {
     "x86_64-pc-windows-msvc": "x86-64-v2",
     "x86_64-unknown-linux-gnu": "x86-64-v2",
@@ -92,7 +94,7 @@ def build(host, suffix, target, profile_flag, resource):
            "CARGO_ENCODED_RUSTFLAGS": "\x1f".join(flags)}
     common = ["--locked", "--release", "--target", host]
     # An explicit target keeps host proc macros and build scripts uninstrumented.
-    subprocess.run(["cargo", "rustc", *common, "--manifest-path", DESKTOP, "--bin", "ferrite",
+    subprocess.run(["cargo", "rustc", *common, "--manifest-path", DESKTOP, "--bin", "ferrite", "--features", "llvm-static",
                     *(["--", "-C", f"link-arg={resource}"] if resource else [])],
                    env=env, cwd=ROOT, check=True)
     selectors = [item for package, name in TOOLS.items() for item in ("-p", package, "--bin", name)]
@@ -165,6 +167,7 @@ def train(binaries, work, ui):
     for project in ("kit/demo", "kit/demo-c", "kit/demo-bas", "cinder-convoy"):
         subprocess.run([binaries["zxc"], "build", games / project], env=env("zxc"), check=True)
     studio = [binaries["ferrite"], "--no-audio", "--config", work / "studio.toml"]
+    subprocess.run([*studio, "--test-llvm"], env=env("ferrite"), check=True, timeout=120)
     subprocess.run([*studio, "--test-project", games / "showcase"], env=env("ferrite"), check=True)
     subprocess.run([*studio, "--playtest", games / "showcase", "--runs", "2", "--minutes", "1",
                     "--seed", "42", "--machines", "48k,128k", "--threads", "2", "--out", work / "replay"],
@@ -182,7 +185,14 @@ def train(binaries, work, ui):
     return raw
 
 
-def release(work, output, ui):
+def release(work, output, ui, provision_llvm):
+    if provision_llvm:
+        prefix = work / "llvm"
+        llvm_sdk.build(prefix, os.environ.get("FERRITE_LLVM_ARCHIVE"))
+        os.environ["LLVM_SYS_221_PREFIX"] = str(prefix)
+    if not os.environ.get("LLVM_SYS_221_PREFIX"):
+        raise ValueError("Use --build-llvm or set LLVM_SYS_221_PREFIX to the static release SDK")
+    notices = llvm_sdk.inspect_sdk(Path(os.environ["LLVM_SYS_221_PREFIX"]))
     host, suffix, rust, profdata, llvm_version = toolchain()
     resource = windows_resource(work) if suffix else None
     target = work / "generate"
@@ -207,10 +217,12 @@ def release(work, output, ui):
     using_at = time.monotonic()
     final = build(host, suffix, work / "use", f"-Cprofile-use={merged}", resource)
 
+    subprocess.run([final["ferrite"], "--test-llvm"], check=True, timeout=120)
     seconds = {"instrumented_build": round(trained_at - started, 2),
                "train_and_merge": round(using_at - trained_at, 2),
                "profile_use_build": round(time.monotonic() - using_at, 2)}
     info = {"version": studio_version(), "target": host, "rustc": rust, "cargo": command_text("cargo", "--version"),
+            "studio_llvm": {"version": llvm_sdk.VERSION, "link": "static", "notice_sha256": digest(notices)},
             "llvm_profdata": llvm_version, "target_cpu": TARGET_CPU[host], "opt_level": OPT_LEVEL, "lto": "fat",
             "codegen_units": 1, "panic": "unwind", "strip": "symbols", "static_msvc_crt": bool(suffix),
             "lock_sha256": {str(p.relative_to(ROOT).as_posix()): digest(p)
@@ -222,6 +234,7 @@ def release(work, output, ui):
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         stage = Path(tmp) / "bin"
         stage.mkdir()
+        shutil.copyfile(notices, stage / llvm_sdk.NOTICE)
         for binary in final.values():
             shutil.copy2(binary, stage / binary.name)
         (stage / "build-info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
@@ -233,6 +246,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--output", required=True, type=Path, help="new directory for executables and build-info.json")
     cli.add_argument("--work-dir", type=Path, help="use a new directory and keep the profile, logs and final target")
+    cli.add_argument("--build-llvm", action="store_true", help="build the pinned static LLVM SDK for this host")
     cli.add_argument("--train-ui", action="store_true", help="also train the rendering path; requires working Vulkan")
     args = cli.parse_args()
     output = args.output.resolve()
@@ -247,7 +261,7 @@ def main():
     else:
         context = tempfile.TemporaryDirectory(prefix="ferrite-pgo-")
     with context as work:
-        release(Path(work).resolve(), output, args.train_ui)
+        release(Path(work).resolve(), output, args.train_ui, args.build_llvm)
 
 
 if __name__ == "__main__":

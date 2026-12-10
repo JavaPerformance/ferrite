@@ -75,7 +75,7 @@ static void move_shadows(void) {
         }
         ++light[position[i]];
     }
-    for(i=0;i<8;i++) letter(5+i*3,17,'0'+light[i],light[i]?CYAN:1);
+    for(i=0;i<8;i++) letter(5+i*3,17,'0'+light[i],light[i]?CYAN:7);
 }
 int main(void) {
     restart();

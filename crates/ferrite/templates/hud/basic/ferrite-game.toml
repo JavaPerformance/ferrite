@@ -1,4 +1,4 @@
-# Gauges and a status display on the Ferrite Game Kit (Kit 2: maths,
+# Gauges and a status display on the Ferrite Game Kit (Kit: maths,
 # pixel graphics, the frame scheduler). Build & Run in the Project tab
 # builds and loads it; save a file and live reload puts the change into
 # the running game.

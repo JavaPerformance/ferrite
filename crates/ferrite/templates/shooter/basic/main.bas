@@ -1,6 +1,6 @@
-' An arcade shooter on the Ferrite Game Kit (Kit 3) in compiled BASIC:
+' An arcade shooter on the Ferrite Game Kit (Kit) in compiled BASIC:
 ' the same game as the C version of this template, built the way Swarm
-' is (games/swarm). The game's rules are BASIC; the Kit draws (Sprites 2:
+' is (games/swarm). The game's rules are BASIC; the Kit draws (Sprites:
 ' clipped, animated sprites, XOR shots, particles), flies the bugs along
 ' their paths (actor), finds the hits (collide) and keeps the 50 fps pace
 ' (frame). Keys: O P move, SPACE fires (or a joystick).

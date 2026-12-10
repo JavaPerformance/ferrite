@@ -1,4 +1,4 @@
-//! Tideway (games/tideway): Kit 10's demo, a 2.5D road race in C on the
+//! Tideway (games/tideway): Kit's demo, a 2.5D road race in C on the
 //! Kit's road (road.asm) and scaled sprites (scale.asm), 128K double
 //! buffered. Its generated sources are current in games/tideway/gen; it
 //! builds; the pilot's games run at the rate with no overruns; the
@@ -9,7 +9,7 @@
 //! kit folder with road.asm and scale.asm).
 
 use ferrite_games::harness::{loop_costs, png, shots_dir, Game};
-use ferrite_games::kit5::{until_scene, FE_PLAY, FE_TITLE};
+use ferrite_games::front_end::{until_scene, FE_PLAY, FE_TITLE};
 use ferrite_games::tideway;
 use zx::Key;
 use zx::{Machine, Model, Options};

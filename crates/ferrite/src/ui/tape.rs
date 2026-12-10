@@ -49,10 +49,10 @@ const SWITCH_HELP: &str = "Before a tape loads on a 16K or 48K, Ferrite works ou
 const TAPE_128_HELP: &str = "How a tape is loaded on the 128K, +2, +2A, +3 and Pentagon.\n\
     128 BASIC keeps its ROM-switching code at 23296 (0x5B00); many 48K games load over it and crash, \
     on a real 128K too. USR 0 starts 48 BASIC as typing USR 0 in 128 BASIC does: that memory is free, \
-    and paging and the AY still work.\n\
+    and paging and the AY still work. 48 BASIC locks paging so a stray port write cannot switch memory banks.\n\
     Auto uses 128 BASIC when the tape is made for the 128K: its TZX hardware info says so, its BASIC \
     uses PLAY, SPECTRUM or the RAM disk, its code pages the 128K's memory, or its file name says \
-    (128K), (+2A-+3) or (Pentagon 128K). Otherwise USR 0, also for a (48K-128K) name: it runs on the \
+    (128K), (+2A-+3) or (Pentagon 128K). Known Knight Lore game blocks select 48 BASIC. Other tapes use USR 0, also for a (48K-128K) name: it runs on the \
     48K too. A tape that switched the machine to a 128K starts the same way. Machine > Reload in … \
     switches for the tape in the deck.";
 

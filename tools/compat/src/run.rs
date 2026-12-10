@@ -150,7 +150,7 @@ impl Outcome {
     }
 }
 
-/// `COMPAT_TAPE_MODE` (auto, 128-basic, usr0): how tapes start on the 128K
+/// `COMPAT_TAPE_MODE` (auto, 128-basic, usr0, 48-basic): how tapes start on the 128K
 /// models, for every title (a ZXDB "USR 0" need is then ignored). Unset:
 /// the machine's default, or USR 0 for titles ZXDB says need it.
 pub fn tape_mode_override() -> Option<zx::Tape128Mode> {

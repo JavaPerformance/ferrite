@@ -1,4 +1,4 @@
-# The arcade shooter's sprites and animations (Sprites 2). The graphics
+# The arcade shooter's sprites and animations. The graphics
 # studio's animation editor opens this file. Rows: # ink, . paper
 # (opaque), space transparent; `outline` makes the mask from the ink with
 # a one-pixel border. New projects make gen/sprites.asm from it.

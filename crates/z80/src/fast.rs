@@ -80,6 +80,11 @@ pub trait Engine {
 
     /// Short name for the UI, e.g. "interpreter", "LLVM".
     fn name(&self) -> &'static str;
+
+    /// Number of entries into compiled guest code, zero for the interpreter.
+    fn compiled_calls(&self) -> u64 {
+        0
+    }
 }
 
 /// The reference engine: the cycle-exact interpreter on an uncontended bus.

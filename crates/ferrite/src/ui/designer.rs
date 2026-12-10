@@ -15,6 +15,8 @@
 //! what is sent, to whom, and whether it is billed to a key or counts
 //! against the user's plan.
 
+mod connections;
+
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender};
 
@@ -39,10 +41,18 @@ const NOTICE_CODEX: &str = "Messages, the project files the AI reads, and screen
                       no API key is used or billed. Codex's shell is switched off and its sandbox is read-only; it \
                       works through Ferrite's tools.";
 
-const BACKENDS: [(AiBackend, &str); 3] = [
+const BACKENDS: [(AiBackend, &str); 11] = [
     (AiBackend::Api, "Claude API (API key)"),
     (AiBackend::ClaudeCode, "Claude Code (your Claude login)"),
     (AiBackend::Codex, "Codex (your ChatGPT login)"),
+    (AiBackend::GeminiCli, "Gemini CLI (your Google login)"),
+    (AiBackend::Ollama, "Ollama (local)"),
+    (AiBackend::LmStudio, "LM Studio (local)"),
+    (AiBackend::LlamaCpp, "llama.cpp (local)"),
+    (AiBackend::OpenAi, "OpenAI API"),
+    (AiBackend::Mistral, "Mistral API"),
+    (AiBackend::Groq, "Groq API"),
+    (AiBackend::Xai, "xAI API"),
 ];
 
 fn backend_label(b: AiBackend) -> &'static str {
@@ -51,9 +61,10 @@ fn backend_label(b: AiBackend) -> &'static str {
 
 fn cli_kind(b: AiBackend) -> Option<CliKind> {
     match b {
-        AiBackend::Api => None,
         AiBackend::ClaudeCode => Some(CliKind::ClaudeCode),
         AiBackend::Codex => Some(CliKind::Codex),
+        AiBackend::GeminiCli => Some(CliKind::Gemini),
+        _ => None,
     }
 }
 
@@ -82,7 +93,7 @@ fn model_presets(b: AiBackend) -> &'static [(&'static str, &'static str)] {
             ("claude-fable-5-2", "claude-fable-5-2"),
         ],
         AiBackend::ClaudeCode => &[("sonnet", "Sonnet"), ("opus", "Opus"), ("fable", "Fable"), ("", "Claude Code's default")],
-        AiBackend::Codex => &[],
+        _ => &[],
     }
 }
 
@@ -93,6 +104,7 @@ fn model_label(b: AiBackend, model: &str) -> String {
         return l.to_string();
     }
     match (b, m.is_empty()) {
+        (AiBackend::GeminiCli, true) => "Gemini CLI default model".into(),
         (AiBackend::Codex, true) => "Codex's default model".into(),
         _ => m.to_string(),
     }
@@ -175,6 +187,7 @@ struct Totals {
 struct Detected {
     claude: Option<Result<CliInfo, String>>,
     codex: Option<Result<CliInfo, String>>,
+    gemini: Option<Result<CliInfo, String>>,
     rx: Option<Receiver<(CliKind, Result<CliInfo, String>)>>,
 }
 
@@ -183,6 +196,7 @@ impl Detected {
         match k {
             CliKind::ClaudeCode => self.claude.as_ref(),
             CliKind::Codex => self.codex.as_ref(),
+            CliKind::Gemini => self.gemini.as_ref(),
         }
     }
 
@@ -192,6 +206,7 @@ impl Detected {
         let paths = [
             (CliKind::ClaudeCode, cfg.ai.claude_code_path.trim().to_string()),
             (CliKind::Codex, cfg.ai.codex_path.trim().to_string()),
+            (CliKind::Gemini, cfg.ai.gemini_path.trim().to_string()),
         ];
         let r = std::thread::Builder::new().name("ai-cli-detect".into()).spawn(move || {
             for (k, p) in paths {
@@ -210,6 +225,7 @@ impl Detected {
             match k {
                 CliKind::ClaudeCode => self.claude = Some(r),
                 CliKind::Codex => self.codex = Some(r),
+                CliKind::Gemini => self.gemini = Some(r),
             }
         }
     }
@@ -234,8 +250,8 @@ impl PendingSend {
             "There is no Studio window attachment for this message."
         };
         format!(
-            "Ferrite Studio reference:\n{}\n\nCurrent Studio state (data):\n{}\n\n{}\n\nUser message:\n{}",
-            crate::ui::ai_turn_reference(), self.context, attachment, self.text,
+            "Current Studio state (data):\n{}\n\n{}\n\nUser message:\n{}",
+            self.context, attachment, self.text,
         )
     }
 }
@@ -295,6 +311,8 @@ pub struct DesignerPanel {
     pending: Vec<DesignerEvent>,
     /// The backend the totals belong to.
     shown_backend: Option<AiBackend>,
+    shown_port: Option<u16>,
+    connections: connections::Connections,
     /// Steps of the current (or last) message and its limit.
     steps: Option<(u32, u32)>,
     /// Speed-mode rows that show the custom model name field.
@@ -343,6 +361,8 @@ impl Default for DesignerPanel {
             force_backend: None,
             pending: Vec::new(),
             shown_backend: None,
+            shown_port: None,
+            connections: Default::default(),
             steps: None,
             custom_model: Vec::new(),
             sent_mode: None,
@@ -386,8 +406,11 @@ impl DesignerPanel {
         self.demo_project_change = false;
     }
 
-    pub fn session_key(&self) -> Option<&str> {
-        self.key.as_deref()
+    pub fn session_key(&self, backend: AiBackend) -> Option<(super::music::providers::Hosted, &str)> {
+        if let Some(p) = backend.hosted() {
+            return self.connections.key(backend).map(|k| (p, k));
+        }
+        self.key.as_deref().map(|k| (super::music::providers::Hosted::Anthropic, k))
     }
 
     pub fn set_studio_context(&mut self, context: String) {
@@ -415,9 +438,10 @@ impl DesignerPanel {
 
     fn settings(&self, cfg: &Config) -> Settings {
         let path = match cfg.ai.backend {
-            AiBackend::Api => "",
             AiBackend::ClaudeCode => cfg.ai.claude_code_path.as_str(),
             AiBackend::Codex => cfg.ai.codex_path.as_str(),
+            AiBackend::GeminiCli => cfg.ai.gemini_path.as_str(),
+            _ => "",
         };
         // The configured path, else where the check found it (a desktop
         // launcher's PATH may be shorter than the shell's).
@@ -428,8 +452,9 @@ impl DesignerPanel {
         Settings {
             backend: cfg.ai.backend,
             budget_usd: cfg.ai.budget_usd,
-            api_key: if cfg.ai.backend == AiBackend::Api { self.key.clone() } else { None },
-            base_url: self.base_url.clone(),
+            api_key: if cfg.ai.backend == AiBackend::Api { self.key.clone() } else { self.connections.key(cfg.ai.backend).map(str::to_owned) },
+            base_url: cfg.ai.server_port().map(|port| format!("http://127.0.0.1:{port}/v1")).or_else(|| self.base_url.clone()),
+            model_images: cfg.ai.model_images.get(&cfg.ai.backend) == Some(&true),
             cli_program: if path.trim().is_empty() { found } else { Some(PathBuf::from(path.trim())) },
             max_steps: cfg.ai.max_steps,
             compact_at_tokens: cfg.ai.compact_at_tokens,
@@ -781,6 +806,10 @@ impl DesignerPanel {
         if cfg.ai.backend == AiBackend::Api {
             self.check_key();
         }
+        if cfg.ai.backend.chat() && cfg.ai.active_model().is_empty() {
+            self.status = "Enter a tool-calling model ID or choose one from Find models.".into();
+            return;
+        }
         let Some(project) = project else {
             self.status = "Open or create a game project first (Tools > Game project)".into();
             return;
@@ -790,7 +819,7 @@ impl DesignerPanel {
         let w = self.worker.get_or_insert_with(|| Designer::new(emu, waker));
         w.set_auto_approve(!cfg.ai.ask_files, !cfg.ai.ask_long_runs);
         let turn = PendingSend {
-            text, context: self.studio_context.clone(), settings, choice: cfg.ai.current().clone(),
+            text, context: self.studio_context.clone(), settings, choice: ModeChoice { model: cfg.ai.active_model().into(), ..cfg.ai.current().clone() },
             speed: cfg.ai.mode, project,
         };
         if std::mem::take(&mut self.attach_window) {
@@ -828,7 +857,7 @@ impl DesignerPanel {
                     if messages > 0 {
                         self.items.insert(
                             self.items.len().saturating_sub(1),
-                            Item::Notice(format!("Continuing the project's saved conversation ({messages} messages, ${cost_usd:.2} so far)")),
+                            Item::Notice(if self.shown_backend.is_some_and(AiBackend::chat) { format!("Continuing the saved conversation ({messages} messages)") } else { format!("Continuing the project's saved conversation ({messages} messages, ${cost_usd:.2} so far)") }),
                         );
                     }
                 }
@@ -1004,7 +1033,7 @@ impl DesignerPanel {
             && let Some(t) = self.autosend.take()
         {
             // Tests: only ever against a local mock.
-            if self.base_url.as_deref().is_some_and(|u| u.starts_with("http://127.0.0.1")) {
+            if cfg.ai.backend == AiBackend::Api && self.base_url.as_deref().is_some_and(|u| u.starts_with("http://127.0.0.1")) {
                 self.input = t;
                 self.send(cfg, project);
             }
@@ -1040,21 +1069,37 @@ impl DesignerPanel {
             self.detect_started = true;
             self.detected.start(cfg);
         }
-        if self.shown_backend != Some(cfg.ai.backend) {
+        if self.shown_backend != Some(cfg.ai.backend) || self.shown_port != cfg.ai.server_port() {
             // Another brain: its own totals.
             if self.shown_backend.is_some() {
                 self.totals = Totals::default();
                 self.steps = None;
                 self.status.clear();
+                self.items.clear();
+                self.chat_allows_files = false;
+                self.attach_window = false;
+                self.undo.clear();
+                self.full = None;
             }
+            self.shown_port = cfg.ai.server_port();
             self.shown_backend = Some(cfg.ai.backend);
         }
         let backend = cfg.ai.backend;
         // The notice: prominent until acknowledged, then one quiet line.
+        let connection_notice;
         let (notice, ack) = match backend {
             AiBackend::Api => (NOTICE, &mut cfg.ai.notice_ack),
             AiBackend::ClaudeCode => (NOTICE_CLAUDE_CODE, &mut cfg.ai.claude_code_notice_ack),
             AiBackend::Codex => (NOTICE_CODEX, &mut cfg.ai.codex_notice_ack),
+            AiBackend::GeminiCli => ("Gemini CLI sends your request and the project or Spectrum data its tools read to Google under your CLI login. Gemini keeps its own session history.", cfg.ai.chat_notice_ack.entry(backend).or_default()),
+            _ => {
+                connection_notice = if let Some(port) = cfg.ai.server_port() {
+                    format!("{} receives this chat and the project data its tools read at 127.0.0.1:{port}. Choose a locally served model with tool calling.", backend_label(backend))
+                } else {
+                    format!("{} receives this chat and the project data its tools read. Usage is billed to your provider account.", backend_label(backend))
+                };
+                (connection_notice.as_str(), cfg.ai.chat_notice_ack.entry(backend).or_default())
+            }
         };
         if !*ack {
             egui::Frame::new()
@@ -1090,6 +1135,10 @@ impl DesignerPanel {
                 }
             }
         });
+        if cfg.ai.backend.chat() {
+            ui.add_enabled_ui(!self.running && !self.capture_pending(), |ui| self.connections.show(ui, &mut cfg.ai));
+            if cfg.ai.model_images.get(&cfg.ai.backend) != Some(&true) { self.attach_window = false; }
+        }
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.toggle_value(&mut self.show_settings, "⚙ Settings");
@@ -1177,6 +1226,8 @@ impl DesignerPanel {
                 }
                 ui.label(RichText::new(line).small().weak())
                     .on_hover_text("The model that answered, the speed mode of the message; totals for this conversation.");
+            } else if backend.chat() {
+                ui.small(format!("{} tokens in · {} out", tokens(t.input), tokens(t.output)));
             } else {
                 let mut line = format!(
                     "{} turn{} · {} in, {} cached, {} out · on your plan, not billed per token",
@@ -1257,8 +1308,8 @@ impl DesignerPanel {
                             }
                             ui.spinner();
                         } else {
-                            ui.add_enabled(!capturing, egui::Checkbox::new(&mut self.attach_window, "Attach Studio window"))
-                                .on_hover_text("Share this Studio window for one message. An attached window starts a fresh, private turn when using Claude Code or Codex.");
+                            ui.add_enabled(!capturing && cfg.ai.backend != AiBackend::GeminiCli && (!cfg.ai.backend.chat() || cfg.ai.model_images.get(&cfg.ai.backend) == Some(&true)), egui::Checkbox::new(&mut self.attach_window, "Attach Studio window"))
+                                .on_disabled_hover_text(if cfg.ai.backend == AiBackend::GeminiCli { "Gemini CLI keeps a native session record. Use the Spectrum screenshot tool or describe the Studio view in text." } else { "Enable image input for a vision model to attach the Studio window." }).on_hover_text("Share this Studio window for one message. An attached window starts a fresh, private turn when using Claude Code or Codex.");
                             let can = !capturing && project.is_some() && !self.input.trim().is_empty();
                             let label = if capturing { "Capturing…" } else { "Send" };
                             let send = egui::Button::new(RichText::new(label).strong()).min_size(egui::vec2(160.0, 26.0));
@@ -1284,7 +1335,7 @@ impl DesignerPanel {
     /// The brain chooser; a CLI that is not installed is greyed out.
     fn backend_combo(&mut self, ui: &mut egui::Ui, cfg: &mut Config) {
         let mut chosen = cfg.ai.backend;
-        egui::ComboBox::from_id_salt("ai-backend").selected_text(backend_label(chosen)).width(230.0).show_ui(
+        egui::ComboBox::from_id_salt("ai-backend").selected_text(backend_label(chosen)).width(230.0).height(330.0).show_ui(
             ui,
             |ui| {
                 for (b, label) in BACKENDS {
@@ -1294,7 +1345,7 @@ impl DesignerPanel {
                         Some(Some(Ok(_))) => true,
                         Some(_) => false,
                     };
-                    let r = ui.add_enabled(ok, egui::Button::selectable(chosen == b, label));
+                    let r = ui.add_enabled(ok || b == AiBackend::GeminiCli, egui::Button::selectable(chosen == b, label));
                     if r.clicked() {
                         chosen = b;
                     }
@@ -1310,6 +1361,9 @@ impl DesignerPanel {
                             "{e}. Install Claude Code (npm install -g @anthropic-ai/claude-code), run `claude` once in \
                              a terminal to log in, then press Re-check in ⚙ Settings (or set its path there)."
                         ));
+                        }
+                        (AiBackend::GeminiCli, Some(Some(Err(e)))) => {
+                            r.on_hover_text(format!("{e}. Install Google Gemini CLI (@google/gemini-cli), run gemini to sign in, then choose Re-check in Settings."));
                         }
                         (_, Some(Some(Err(e)))) => {
                             r.on_disabled_hover_text(format!(
@@ -1333,6 +1387,7 @@ impl DesignerPanel {
                     let path = match kind {
                         CliKind::ClaudeCode => &mut cfg.ai.claude_code_path,
                         CliKind::Codex => &mut cfg.ai.codex_path,
+                        CliKind::Gemini => &mut cfg.ai.gemini_path,
                     };
                     ui.label(kind.name());
                     let mut recheck = false;
@@ -1357,19 +1412,21 @@ impl DesignerPanel {
                     }
                     ui.end_row();
                 }
-                ui.label("Speed modes").on_hover_text(MODE_SWITCH_TIP);
-                self.modes_grid(ui, cfg);
-                ui.end_row();
+                if !backend.chat() {
+                    ui.label("Speed modes").on_hover_text(MODE_SWITCH_TIP);
+                    self.modes_grid(ui, cfg);
+                    ui.end_row();
+                }
                 ui.label("Steps per message").on_hover_text(STEPS_TIP);
                 ui.add(
                     egui::DragValue::new(&mut cfg.ai.max_steps)
                         .range(crate::config::AI_STEPS_RANGE)
                         .speed(0.5)
-                        .suffix(if backend == AiBackend::Api { " requests" } else { " tool calls" }),
+                        .suffix(if cli_kind(backend).is_some() { " tool calls" } else { " requests" }),
                 )
                 .on_hover_text(STEPS_TIP);
                 ui.end_row();
-                if backend != AiBackend::Api {
+                if matches!(backend, AiBackend::Codex | AiBackend::ClaudeCode) {
                     ui.label("Summarise at").on_hover_text(COMPACT_TIP);
                     let min = ferrite_ai::designer::cli::CLAUDE_MIN_COMPACT_WINDOW as f64;
                     let r = ui
@@ -1459,6 +1516,7 @@ impl DesignerPanel {
             });
             if let Some(kind) = cli_kind(backend) {
                 let how = match kind {
+                    CliKind::Gemini => "Run gemini once in a terminal and choose Login with Google. Ferrite starts a headless session with its own tools and resumes it for this project.",
                     CliKind::ClaudeCode => {
                         "Runs `claude -p` in the project folder with only Ferrite's tools (its own tools off) and resumes \
                          its session on the next message. Your ~/.claude settings, plugins and MCP servers are not used \
@@ -1484,12 +1542,12 @@ impl DesignerPanel {
             ui.spacing_mut().item_spacing.x = 2.0;
             for m in AiMode::ALL {
                 let c = cfg.ai.modes(backend).get(m);
-                let tip = format!(
+                let tip = if backend.chat() || backend == AiBackend::GeminiCli { format!("Choose the {} model for the next message.", m.label()) } else { format!(
                     "{}\n{}, {}.\n\n{MODE_SWITCH_TIP}",
                     mode_purpose(m),
                     model_label(backend, &c.model),
                     effort_label(&c.effort)
-                );
+                ) };
                 let r = ui.add(egui::Button::selectable(cfg.ai.mode == m, RichText::new(m.label()).small()));
                 if r.on_hover_text(tip).clicked() {
                     cfg.ai.mode = m;
@@ -1501,15 +1559,29 @@ impl DesignerPanel {
     /// Settings: each mode's model and effort for the current backend.
     fn modes_grid(&mut self, ui: &mut egui::Ui, cfg: &mut Config) {
         let backend = cfg.ai.backend;
+        if backend == AiBackend::GeminiCli {
+            ui.vertical(|ui| {
+                for mode in AiMode::ALL {
+                    ui.horizontal(|ui| {
+                        ui.label(mode.label());
+                        ui.add(egui::TextEdit::singleline(&mut cfg.ai.gemini_modes.get_mut(mode).model)
+                            .desired_width(160.0).hint_text("Gemini CLI default model"));
+                    });
+                }
+            });
+            return;
+        }
         let efforts: Vec<&str> = match backend {
             AiBackend::Api => EFFORTS.to_vec(),
             AiBackend::ClaudeCode => std::iter::once("").chain(EFFORTS).collect(),
             AiBackend::Codex => std::iter::once("").chain(CODEX_EFFORTS).collect(),
+            _ => return,
         };
         let default_effort = match backend {
             AiBackend::Api => "",
             AiBackend::ClaudeCode => "Claude Code's default",
             AiBackend::Codex => "Codex's default",
+            _ => return,
         };
         let model_tip = match backend {
             AiBackend::Api => "The model id sent with each request.",
@@ -1518,6 +1590,7 @@ impl DesignerPanel {
                  --model. The usage line shows the model that actually answered."
             }
             AiBackend::Codex => "Which model Codex runs (-m, also on a resumed thread); empty: Codex's default.",
+            _ => return,
         };
         ui.vertical(|ui| {
             egui::Grid::new(("ai-modes", backend as u8)).num_columns(3).spacing([6.0, 3.0]).show(ui, |ui| {
@@ -1559,6 +1632,7 @@ impl DesignerPanel {
                     AiBackend::Api => crate::config::ModeSet::api_default(),
                     AiBackend::ClaudeCode => crate::config::ModeSet::claude_code_default(),
                     AiBackend::Codex => crate::config::ModeSet::codex_default(),
+                    _ => return,
                 };
                 self.custom_model.retain(|(b, _)| *b != backend);
             }
@@ -2085,7 +2159,7 @@ mod tests {
         panel.capture_ready(Ok(vec![0]));
         assert!(panel.project_dir.is_none() && panel.items.is_empty());
         assert_eq!(panel.input, "unfinished question");
-        assert_eq!(panel.session_key(), Some("fixture"));
+        assert_eq!(panel.session_key(AiBackend::Api).map(|(_, k)| k), Some("fixture"));
     }
 
     /// The card shows the change as a diff with its size; Accept answers.

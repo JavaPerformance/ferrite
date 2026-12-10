@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - maths (mx_): multiply through a quarter-square
+; Ferrite Game Kit - maths (mx_): multiply through a quarter-square
 ; table, divide, square root, sine and cosine, atan2 and distance, in
 ; the fixed-point formats games use:
 ;   fx88  s8.8 in 16 bits (positions, velocities): 256 = 1.0

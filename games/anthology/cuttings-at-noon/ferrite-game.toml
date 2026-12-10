@@ -17,3 +17,9 @@ opt = "speed"
 path = "../../kit"
 modules = ["core", "screen", "input"]
 strip = true
+
+[controls]
+start = "Space for keyboard or K for Kempston"
+select = "O/P choose a column, Q/A choose a sap lane"
+action = "Space cycles the joint"
+replay = "Space or joystick fire on the result screen"

@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - stamps (scl_stamp): Sprites 2 sprites drawn over
+; Ferrite Game Kit - stamps (scl_stamp): animated sprites drawn over
 ; the scroll layers (scroll.asm) with no erase: the next scl_draw draws
 ; the layer again anyway. A separate module so that scroll.asm needs no
 ; sprites.
@@ -9,11 +9,11 @@
 ;       call scl_stamp          ; then the sprites in them
 ;       call spr_frame          ; the sky's sprites (spr_view: the sky)
 ;
-;@ module stamp uses core scroll sprites sprites2
+;@ module stamp uses core scroll sprites sprite_frames
 ; =====================================================================
 
 ; ---------------------------------------------------------------------
-; scl_stamp: sprite slot A (a Sprites 2 slot, shown) drawn now into the
+; scl_stamp: sprite slot A (an animated sprite slot, shown) drawn now into the
 ; draw screen over the layers, clipped to scl_view, with no erase and
 ; no colour; the layers it covers are drawn again at the next scl_draw.
 ; Call after scl_draw. Slots in the layers' band only are fine as
@@ -23,7 +23,7 @@
 ;@   clobbers AF AF' BC DE HL IY
 ;@   cost 3500..4000 + 36 per byte + 64..65 per line
 ;@   stack 10
-;@   requires sprites2 (spr_clear called)
+;@   requires sprite_frames (spr_clear called)
 ; ---------------------------------------------------------------------
 scl_stamp:
         push ix

@@ -32,7 +32,7 @@ ICONSET="$STAGE/ferrite.iconset"; mkdir -p "$ICONSET"
 for s in 16 32 128 256 512; do
     cp "$ROOT/tools/package/assets/ferrite-$s.png" "$ICONSET/icon_${s}x${s}.png"
 done
-for s in 16 32 128 256; do
+for s in 16 32 128 256 512; do
     cp "$ROOT/tools/package/assets/ferrite-$((s * 2)).png" "$ICONSET/icon_${s}x${s}@2x.png"
 done
 iconutil -c icns "$ICONSET" -o "$APPDIR/Resources/ferrite.icns"
@@ -61,6 +61,7 @@ PLIST
 notices "$APPDIR/Resources"
 codesign --force --deep --sign - "$STAGE/Ferrite.app"
 codesign --verify --deep --strict "$STAGE/Ferrite.app"
+"$APPDIR/MacOS/ferrite" --test-llvm
 (cd "$STAGE" && ditto -c -k --keepParent Ferrite.app "$STAGE/Ferrite-$VERSION-macos-$ARCH.zip")
 ln "$STAGE/Ferrite-$VERSION-macos-$ARCH.zip" "$DIST/Ferrite-$VERSION-macos-$ARCH.zip"
 rm -rf "$STAGE"

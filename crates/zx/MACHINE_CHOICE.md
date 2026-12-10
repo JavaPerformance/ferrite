@@ -304,11 +304,20 @@ depending on the tape's size.
 
 ## How a tape starts on the 128K
 
-A tape loaded on a 128K-family model starts in 128 BASIC (Tape Loader) or
-in 48 BASIC through USR 0. The setting is `Options::tape_128_mode`, which
-the studio calls "Tapes on 128K models". With it on Auto, `src/tape_start.rs`
-decides: TZX hardware info, then 128 BASIC commands in the tape's BASIC,
-then paging code, then the file name's machine tag.
+The Studio’s **Tapes on 128K models** setting controls the ROM and paging
+state at load. The choices are 128 BASIC, USR 0 (48 BASIC with paging
+available), and 48 BASIC with paging locked until reset. Auto checks TZX
+hardware info, known game code requiring the lock, 128 BASIC commands,
+paging code and the filename’s machine tag, in that order.
+
+Knight Lore’s original tape reaches the control menu with paging unlocked.
+Pressing **0** to start executes an output at `$B5F7` that puts `$7E` on
+port `$7EFD`. The 128K decodes it as a paging write, selects bank 6 and
+screen 7, and locks that mapping. Auto recognises the final game block on
+the original and standard-speed recordings and enters 48 BASIC with
+`$7FFD = $30`. The machine keeps its 128K timing and the game reaches the
+first room. **Machine → Reload in 48 BASIC** selects the same mode for
+other tape copies.
 
 **Decided 2026-12-07, release 1.0.** When the studio or `ferrite
 --headless` switches the machine to a 128K for a tape, the tape starts in

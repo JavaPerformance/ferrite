@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - wireframe 3D (w3_): convex objects drawn with
+; Ferrite Game Kit - wireframe 3D (w3_): convex objects drawn with
 ; hidden-line removal, a camera that flies among them, a starfield, and
 ; four ways to erase the last frame.
 ;

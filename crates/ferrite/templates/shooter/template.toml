@@ -1,8 +1,8 @@
-# An arcade shooter on the Kit's arcade core (Kit 3), built the way Swarm
-# is (games/swarm): actors fly paths, Sprites 2 draws them, collide finds
+# An arcade shooter on the Kit's arcade core , built the way Swarm
+# is (games/swarm): actors fly paths, Sprites draws them, collide finds
 # the hits, the frame module keeps 50 fps.
 title   = "Arcade shooter"
-summary = "Waves of bugs fly in along paths and drop bombs; you move along the bottom and shoot. Sprites 2, actors, collisions, particles, score and lives, at 50 fps on both machines."
+summary = "Waves of bugs fly in along paths and drop bombs; you move along the bottom and shoot. Sprites, actors, collisions, particles, score and lives, at 50 fps on both machines."
 order   = 20
 kit     = true
 

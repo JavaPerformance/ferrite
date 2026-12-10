@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - the world (wd_): ground polygons (islands,
+; Ferrite Game Kit - the world (wd_): ground polygons (islands,
 ; fields, runways) seen from fl_camera's eye, clipped at the near plane
 ; and drawn by sd_poly; runways' frames for the landing (FLIGHT.md
 ; section 4.4; sectors, objects and navigation come later).

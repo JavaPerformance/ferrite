@@ -1,0 +1,32 @@
+wait 4
+menu "Tools > Music > Tracker"
+menu "View > Bottom dock full height (fold the picture)"
+key Escape
+wait 4
+click "Use in game…"
+wait 3
+expect text "Game label"
+click "Save and use in game"
+wait 4
+expect text "Used in game as demo"
+click "Save to project"
+menu "Tools > Graphics > Asset editor"
+wait 4
+click "Use in game…"
+wait 3
+click "Apply to project"
+wait 4
+expect text "Used in game as art"
+dialog open "project/gfx/lookup.bin"
+click "Add asset…"
+wait 4
+expect text "Game label"
+click "Apply to project"
+wait 4
+tab project
+click "▶ Build & Run"
+wait 12
+expect action RunTape
+expect text "Running silkwing.tap"
+expect text "6 bytes"
+shot linked-assets window

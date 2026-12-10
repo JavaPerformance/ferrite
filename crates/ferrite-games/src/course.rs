@@ -15,7 +15,7 @@ use std::cell::RefCell;
 use zx_assets::model::{Document, Item, Kind, StubItem};
 use zx_gfx::road::{self, Cam, Slot, Walker};
 
-use crate::kit2::{self, Cpu};
+use crate::kit_support::{self, Cpu};
 
 /// The item's first word after `road NAME`.
 pub const COURSE: &str = "course";
@@ -370,7 +370,7 @@ pub fn label_of(st: &StubItem) -> String {
 pub fn tideway_zxa() -> Result<String, String> {
     let c = tideway()?;
     let mut s = String::from(
-        "# Tideway (games/tideway): Kit 10's course for the studio's course\n\
+        "# Tideway (games/tideway): the Kit's course for the studio's course\n\
          # editor (K10). Made by ferrite_games::course::tideway_zxa from the\n\
          # game's data.asm; the game builds from that (the editor's Export\n\
          # writes the same records as asm).\n",
@@ -406,7 +406,7 @@ pub fn tideway() -> Result<Course, String> {
 /// The preview's machine: maths.asm and road.asm on a flat Z80, the
 /// road's tables made, Tideway's patterns, panorama and colours.
 fn rig() -> Cpu {
-    let a = kit2::assemble(
+    let a = kit_support::assemble(
         "
 scr_hi  equ $5B0D
 db_on   equ $5B0F

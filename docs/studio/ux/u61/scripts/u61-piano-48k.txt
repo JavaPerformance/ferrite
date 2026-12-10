@@ -1,3 +1,0 @@
-# U6.1: piano-48k
-wait 40
-shot u61-piano-48k window

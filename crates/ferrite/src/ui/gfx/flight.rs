@@ -1,4 +1,4 @@
-//! K7: the flight editors (docs/kit2/FLIGHT.md §7), a plugin of the
+//! K7: the flight editors (docs/kit/FLIGHT.md §7), a plugin of the
 //! graphics studio for `flight` items. The model is
 //! `ferrite_games::flight` (the records the Kit's flight module reads,
 //! byte for byte); this is its egui face. One item, one editor:

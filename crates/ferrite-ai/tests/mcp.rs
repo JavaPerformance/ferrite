@@ -208,3 +208,25 @@ async fn http_approval_and_activity() {
     client.cancel().await.unwrap();
     server.stop();
 }
+
+#[tokio::test]
+async fn compact_mcp_checks_specialist_writes_before_execution() {
+    use ferrite_ai::designer::Approval;
+    use ferrite_ai::tools::ApprovalRequest;
+    use std::sync::Arc;
+    let dir = tmp("compact-denial");
+    let ws = Workspace::new(&dir).unwrap().into_shared();
+    let server = FerriteMcp::designer(ws).with_approval(Arc::new(|req: &ApprovalRequest| {
+        assert_eq!(req.tool, "write_file");
+        Approval::Deny("test refusal".into())
+    }));
+    let stop = tokio_util::sync::CancellationToken::new();
+    let defs = server.mcp_tools();
+    assert!(defs.len() <= 12 && defs.iter().any(|t| t.name == "find_tools"));
+    let args = json!({"name":"write_file","arguments":{"path":"test.c","content":"test"}});
+    let result = server.call("use_tool".into(), args, stop.clone()).await;
+    assert!(result.is_error && result.text_content().contains("test refusal"));
+    assert!(!dir.join("test.c").exists());
+    let bad = json!({"name":"write_file","arguments":{"bogus":42}});
+    assert!(server.call("use_tool".into(), bad, stop).await.text_content().contains("invalid input"));
+}

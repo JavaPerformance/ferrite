@@ -55,7 +55,7 @@ fn mingw_gcc_eh_stub() {
     println!("cargo:warning={gcc} has no libgcc_eh.a; linking with an empty stub (the unwinder is in libgcc.a)");
 }
 
-/// The Game Kit, embedded (UX.md U1-6): the project templates must work in
+/// The Game Kit, embedded: the project templates must work in
 /// a release build, far from this repository. Its sources (`*.asm`), the
 /// unit tests (`tests/*.toml`) and the demos in asm, C and BASIC
 /// (`demo*/`, without their generated `gen/`) become `KIT_FILES` in

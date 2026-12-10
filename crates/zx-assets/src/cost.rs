@@ -25,7 +25,7 @@ pub struct KitCosts {
 
 const KIT_SOURCES: [(&str, &str); 5] = [
     ("sprites.asm", include_str!("../../../games/kit/sprites.asm")),
-    ("sprites2.asm", include_str!("../../../games/kit/sprites2.asm")),
+    ("sprite_frames.asm", include_str!("../../../games/kit/sprite_frames.asm")),
     ("bg.asm", include_str!("../../../games/kit/bg.asm")),
     ("pixel.asm", include_str!("../../../games/kit/pixel.asm")),
     ("scroll.asm", include_str!("../../../games/kit/scroll.asm")),
@@ -113,11 +113,11 @@ fn contract(kit: &KitCosts, routine: &str, count: &dyn Fn(&str) -> u64, per: &'s
 /// The draw cost of one image as the Kit draws it.
 pub fn image_draw(img: &ImageItem, style: &StyleSheet, kit: &KitCosts) -> Option<DrawCost> {
     let (w, h) = (img.width(), img.height());
-    if style.kit1_sprites() && w <= 16 && h <= 16 {
+    if style.fixed_sprites() && w <= 16 && h <= 16 {
         return contract(kit, "spr_blit", &|_| 1, "each frame it moves");
     }
-    // Sprites 2: spr2_blit's cost line (K4, measured: ferrite-games
-    // tests/kit4.rs), with a byte (w/8 + 1) x h: a shifted position.
+    // Sprites: spr2_blit's cost line (K4, measured: ferrite-games
+    // tests/tile_maps.rs), with a byte (w/8 + 1) x h: a shifted position.
     if let Some(d) = contract(kit, "spr2_blit", &|item| if item == "line" { h as u64 } else { ((w.div_ceil(8) + 1) * h) as u64 }, "each frame it is drawn") {
         return Some(d);
     }
@@ -127,7 +127,7 @@ pub fn image_draw(img: &ImageItem, style: &StyleSheet, kit: &KitCosts) -> Option
         routine: "spr2_blit".into(),
         lo: t,
         hi: t,
-        source: "spr2_blit (sprites2.asm), its measured cost: 635 T + 36 T a byte + 64 T a line (16×16: 3,391 T)".into(),
+        source: "spr2_blit (sprite_frames.asm), its measured cost: 635 T + 36 T a byte + 64 T a line (16×16: 3,391 T)".into(),
         per: "each frame it is drawn",
     })
 }
@@ -245,8 +245,8 @@ mod tests {
         assert_eq!((d.lo, d.hi), (3372, 3488), "spr2_blit's cost line, 16x16 (measured 3,391 T)");
         assert_eq!(r.bank, "main");
         assert_eq!(r.budget, Budget::None);
-        let kit1 = StyleSheet { sprites: Some("kit1".into()), ..StyleSheet::default() };
-        let r1 = item_cost(&doc, &doc.items[0], Target::Pentagon, &kit1, KitCosts::builtin());
+        let base_kit = StyleSheet { sprites: Some("fixed".into()), ..StyleSheet::default() };
+        let r1 = item_cost(&doc, &doc.items[0], Target::Pentagon, &base_kit, KitCosts::builtin());
         assert_eq!((r1.draw.as_ref().unwrap().lo, r1.draw.as_ref().unwrap().hi), (2666, 2688));
         assert_eq!(r1.frame_t, 71_680);
         let tight = StyleSheet { budget_bytes: Some(100), budget_draw: Some(1.0), ..StyleSheet::default() };

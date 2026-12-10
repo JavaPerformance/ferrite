@@ -5,11 +5,13 @@ Twenty original Spectrum games with the source you can edit. Start with **The Be
 ## Play or change a game
 
 1. Open a game's folder below and read its controls. Each project has a `ferrite-game.toml`. In Studio, choose **File → Open project…**, select the manifest and choose **Build & Run**. Click the Spectrum display to send it keys.
-2. To play a packaged tape on its own, use **File → Open…** and select the game's TAP in its `build` directory. Use the machine in the table. The title screen explains how to start. The Spectrum uses O/P for left and right and Q/A for up and down in many of these games. Each project's README describes its own scheme.
+2. To play a packaged tape on its own, use **File → Open…** and select the game's TAP in its `build` directory. Use the machine in the table. Candle Census, Night Liaison, Rookery Weather and The Lost Postmark open directly on the playing board. For the other titles, follow the opening prompt. When you use **Build & Run**, Studio’s **Controls** panel lists the keys for that project.
 3. To experiment, copy the package's entire `games` folder to a writable location. This keeps the shared artwork, input routines and Kit beside the projects. Open a manifest in your copy, change a rule, and use **Build & Run** again. From a terminal with Ferrite's compiler on the path, `zxc build games/anthology/the-bell-below` builds the same project.
 4. In **Project → Tests** choose **Run all** for a game with fixtures. **Debug this test** opens its initial state in the source debugger. For a first exercise, compare the two dispatchers inside The Bell Below. The fixture gives two workers the same lift and asks which ticket boards first.
 
 ## Choose a game
+
+For a smaller first project, try the [C lantern game or the BASIC drum machine](../examples/README.md). Both fit a 48K and include an edit you can try in a few minutes.
 
 | | Game | Language | Machine | What you do |
 |---:|---|---|---|---|

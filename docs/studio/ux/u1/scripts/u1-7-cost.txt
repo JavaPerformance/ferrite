@@ -1,8 +1,0 @@
-# U1-7: the cost of a proposal to a project's source: the program's bytes
-# and the changed lines' T-states, both versions assembled. Run with the
-# project folder as the file and --open-window designer-approval-project
-# (a fake conversation: no model is called).
-wait 60
-expect text "Cost: +5 bytes, +26 T (the changed lines once each)"
-expect text "main.asm"
-shot u1-7-cost dock:right

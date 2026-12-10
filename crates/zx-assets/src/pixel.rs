@@ -499,7 +499,7 @@ pub fn engine_costs(img: &ImageItem) -> Vec<EngineCost> {
     let (w, h) = (img.width(), img.height());
     let n = img.shifts.clamp(1, 8);
     let s1 = if w == 16 && h == 16 {
-        // Sprites 1 (sprites.asm): 8 words, then each distinct copy of
+        // Fixed 16×16 sprites (sprites.asm): 8 words, then each distinct copy of
         // 16 lines of 3 (mask, data) pairs.
         Some(16 + n * 16 * 3 * 2)
     } else {
@@ -507,8 +507,8 @@ pub fn engine_costs(img: &ImageItem) -> Vec<EngineCost> {
     };
     let s2 = zx_gfx::anim::frame_bytes(&img.flattened(), n);
     vec![
-        EngineCost { engine: "Sprites 1 (sprites.asm)", bytes: s1, note: if s1.is_some() { format!("{n} copies of 96 bytes + the table") } else { "16×16 only".into() } },
-        EngineCost { engine: "Sprites 2 (sprites2.asm)", bytes: Some(s2), note: format!("{n} copies, (mask, data) pairs, 8-byte header and table") },
+        EngineCost { engine: "Fixed 16×16 sprites (sprites.asm)", bytes: s1, note: if s1.is_some() { format!("{n} copies of 96 bytes + the table") } else { "16×16 only".into() } },
+        EngineCost { engine: "Animated sprites (sprite_frames.asm)", bytes: Some(s2), note: format!("{n} copies, (mask, data) pairs, 8-byte header and table") },
     ]
 }
 

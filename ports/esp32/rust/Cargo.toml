@@ -1,4 +1,6 @@
 [package]
+authors = ["Paul Anderson"]
+license = "MIT"
 name = "ferrite-esp32"
 version = "0.1.0"
 edition = "2024"

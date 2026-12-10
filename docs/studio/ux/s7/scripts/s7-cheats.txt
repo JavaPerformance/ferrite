@@ -1,5 +1,0 @@
-# S7: the cheat finder: the lives counter, falling on deaths, its POKE
-# proved by replaying the session; exported as cheats.pok.
-wait 20
-expect text "proved by replay"
-shot s7-04-cheats window

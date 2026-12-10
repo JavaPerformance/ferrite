@@ -12,7 +12,7 @@ use super::*;
 use crate::script::Harness;
 use crate::config::{TabId, UiMode};
 
-const DEMO: &str = include_str!("../../../../../docs/studio/ux/u53/demo/u53.zxa");
+const DEMO: &str = include_str!("../../../../zx-assets/tests/fixtures/animation/u53.zxa");
 
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();

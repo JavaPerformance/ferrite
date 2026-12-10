@@ -7,3 +7,9 @@ source = "main.asm"
 entry = "start"
 formats = ["tap", "tzx"]
 compress = false
+
+[controls]
+start = "Space starts or retries"
+move = "O/P turn both mirrors, Q/A trim the second"
+action = "Space opens the shutter"
+title = "R returns to the instructions"

@@ -1,8 +1,10 @@
 wait 4
-menu "Tools > Graphics studio"
+menu "Tools > Graphics > Asset editor"
+menu "View > Bottom dock full height (fold the picture)"
+key Escape
 wait 5
 expect text "silkwing_0"
-click 168,282
+click 587,281
 wait 5
 expect text "•"
 click "💾 Save"

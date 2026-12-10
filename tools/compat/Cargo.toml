@@ -3,6 +3,8 @@
 # headless and classifies the result. Its own workspace (not built by the
 # emulator's `cargo test`). Usage: src/main.rs.
 [package]
+authors = ["Paul Anderson"]
+license = "MIT"
 name = "ferrite-compat"
 version = "0.1.0"
 edition = "2024"

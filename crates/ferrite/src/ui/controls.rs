@@ -374,7 +374,7 @@ pub fn game_joystick_text(cfg: &Config, st: &Status) -> String {
 }
 
 /// The mouse's mode (off, Kempston mouse, joystick), the joystick's style
-/// and buttons, and the gamepads' buttons (UX.md §11 U1-17).
+/// and buttons, and the gamepads' buttons.
 pub fn mouse_and_pads_ui(ui: &mut egui::Ui, cfg: &mut Config, st: &Status) {
     use crate::input::bindings::{self, MouseButton, Target};
     use crate::input::mouse_joy::Style;

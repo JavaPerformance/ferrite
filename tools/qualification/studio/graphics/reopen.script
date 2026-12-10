@@ -1,5 +1,7 @@
 wait 4
-menu "Tools > Graphics studio"
+menu "Tools > Graphics > Asset editor"
+menu "View > Bottom dock full height (fold the picture)"
+key Escape
 wait 5
 expect text "silkwing_0"
 shot reopened-sprite window

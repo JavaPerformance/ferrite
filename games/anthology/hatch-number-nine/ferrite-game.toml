@@ -18,3 +18,8 @@ path = "../../kit"
 modules = ["core", "screen", "input"]
 strip = true
 glyphs = 0xf800
+
+[controls]
+start = "Space starts or continues"
+cabin = "O/P move across, Q/A move up or down"
+valve = "Space diverts the jet"

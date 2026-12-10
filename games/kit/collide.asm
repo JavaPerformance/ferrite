@@ -1,6 +1,6 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - collision (col_): hitboxes of Sprites 2 slots
-; (each frame's header: sprites2.asm), points, and the tile map.
+; Ferrite Game Kit - collision (col_): hitboxes of animated sprite slots
+; (each frame's header: sprite_frames.asm), points, and the tile map.
 ;
 ;       call col_update         ; once a frame, after moving the sprites:
 ;                               ; every slot's hitbox as it is now
@@ -14,7 +14,7 @@
 ;
 ; A slot's hitbox is its frame's (box_x, box_y from the hotspot, box_w x
 ; box_h), mirrored with the frame when the slot is drawn mirrored at run
-; time (spr_flip); a Kit 1 slot's is its 16 x 16 image. Hidden slots
+; time (spr_flip); a fixed-size slot's is its 16 x 16 image. Hidden slots
 ; hit nothing. Positions are i16; boxes must stay within +-16,000.
 ;
 ; The tests (col_hit, col_point, col_find, col_scan) use the hitboxes as
@@ -22,7 +22,7 @@
 ; shown slot) makes each test about 150 T. Testing what the screen
 ; shows (col_update right after drawing) is usually what a game wants.
 ;
-;@ module collide uses core sprites sprites2
+;@ module collide uses core sprites sprite_frames
 ;@ reserve COL_VARS 16 fast
 ;@ reserve COL_BOX 8*SPR_SLOTS align 64 fast
 ; =====================================================================
@@ -155,7 +155,7 @@ col2_get:
 .hid:   ld a,$FF
         ld (COL_A),a
         ret
-.k1:    inc l                   ; a Kit 1 slot: S_X, S_Y, 16 x 16
+.k1:    inc l                   ; a fixed-size slot: S_X, S_Y, 16 x 16
         ld a,(hl)
         ld (COL_A+1),a
         inc l

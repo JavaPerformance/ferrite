@@ -160,7 +160,7 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
         log::error!("{e}");
     }
     if project.is_some() && cli.open_window.last().is_some_and(|w| w == "music" || w.starts_with("music:") || w == "music-play") {
-        ui.open_tab(crate::config::TabId::Music);
+        ui.open_tab(ui.music.selected_view());
     }
     if demo {
         ui.controls.game = crate::demo::game();
@@ -553,6 +553,11 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
                             log::error!("{e}");
                         }
                     }
+                    crate::ui::Action::Tape(t) => {
+                        if let Some(crate::emu::Event::TapePlaying) = t.apply(&mut m) {
+                            ui.focus.set(&egui_ctx, crate::ui::focus::Owner::Spectrum);
+                        }
+                    }
                     crate::ui::Action::RunTape { name, data, model } => {
                         if let Some(model) = model {
                             m = zx::Machine::new(model);
@@ -560,10 +565,10 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
                             m.set_sample_rate(48_000.0);
                             keys_applied = 0;
                         }
-                        if let Err(e) = m.load_file(&name, &data) {
-                            log::error!("{name}: {e}");
+                        match m.load_file(&name, &data) {
+                            Ok(info) => ui.media_loaded(&egui_ctx, info.kind),
+                            Err(e) => log::error!("{name}: {e}"),
                         }
-                        ui.game_loaded();
                     }
                     _ => {}
                 }
@@ -587,12 +592,12 @@ pub fn run(cli: &Cli, cfg: &Config) -> ExitCode {
         };
         let ai_capture = ui.ai_capture_requested();
         let out = r.render(FrameInput {
-            framebuffer: &mut |sink: &mut dyn FnMut(&[u32], u32, u32)| sink(fb, fw, fh),
+            framebuffer: &mut |sink| sink(fb, fw, fh, i),
             display: &display,
             area,
             egui: test_ui.then_some((prims.as_slice(), egui_ctx.pixels_per_point())),
             readback: last || shot.is_some() || ai_capture,
-            meta: video::FrameMeta { seq: Some(i), discontinuity: i == 0, time: Some(i as f64 * 0.02), ..Default::default() },
+            meta: video::FrameMeta { discontinuity: i == 0, time: Some(i as f64 * 0.02), ..Default::default() },
         });
         render_time += t.elapsed();
         match out {

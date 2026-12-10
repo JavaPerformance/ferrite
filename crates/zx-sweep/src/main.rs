@@ -7,7 +7,7 @@
 //!                          [--tape-policy auto|128-basic|usr0] [--ask best|48k]
 //!                          [--no-checks] [--load trap|exact]
 //!     ferrite-sweep report [--out DIR] [--label TEXT]
-//!     ferrite-sweep one FILE [--out DIR] [--log] [--machine ID] [--tape-mode auto|128-basic|usr0]
+//!     ferrite-sweep one FILE [--out DIR] [--log] [--machine ID] [--tape-mode auto|128-basic|usr0|48-basic]
 //!                          [--no-traps] [--no-accel] [--load trap|exact]
 //!     ferrite-sweep tests  [--root DIR] [--out DIR] [--threads N] [--pick LIST]
 //!
@@ -84,7 +84,7 @@ fn args() -> Result<Args, String> {
             "--label" => a.label = Some(val(&mut it, &x)?),
             "--tape-mode" => {
                 let v = val(&mut it, &x)?;
-                a.tape_mode = Some(zx::Tape128Mode::from_id(&v).ok_or(format!("--tape-mode: {v}? (auto, 128-basic, usr0)"))?);
+                a.tape_mode = Some(zx::Tape128Mode::from_id(&v).ok_or(format!("--tape-mode: {v}? (auto, 128-basic, usr0, 48-basic)"))?);
             }
             "--machine" => {
                 let v = val(&mut it, &x)?;

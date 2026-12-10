@@ -18,7 +18,7 @@
 
 use std::collections::BTreeMap;
 
-use ferrite_games::kit2::{self, Cpu};
+use ferrite_games::kit_support::{self, Cpu};
 use ferrite_games::{demo, games_dir};
 use zx_music::beeper_music::{BeeperOptions, BeeperSong, to_beeper};
 use zxc_contract::{CheckOptions, Contract};
@@ -35,7 +35,7 @@ fn demo_song(looping: bool) -> BeeperSong {
 /// A flat program: a test hook (counts its calls; stops with A = 7 when
 /// b2_ticks reaches `stop_at`), the module and a song.
 fn program(song: &BeeperSong) -> z80_asm::Assembly {
-    kit2::assemble(&format!(
+    kit_support::assemble(&format!(
         " org $8000\nstart:  ret\n\
          hook:   ld hl,hook_n\n        inc (hl)\n        ld hl,(b2_ticks)\n        ld a,(stop_at)\n        cp l\n        ld a,0\n        ret nz\n        ld a,7\n        ret\n\
          never:  xor a\n        ret\nstop_at: db 255\nhook_n: db 0\n include \"beep2.asm\"\n{}",

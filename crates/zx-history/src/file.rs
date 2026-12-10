@@ -186,6 +186,7 @@ pub fn config_from_text(text: &str) -> Config {
                 o.tape_128_mode = match v {
                     "Basic128" => zx::Tape128Mode::Basic128,
                     "Usr0" => zx::Tape128Mode::Usr0,
+                    "Basic48" => zx::Tape128Mode::Basic48,
                     _ => zx::Tape128Mode::Auto,
                 }
             }

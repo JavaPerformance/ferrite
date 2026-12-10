@@ -1,3 +1,0 @@
-# U6.1: scopes
-wait 40
-shot u61-scopes window

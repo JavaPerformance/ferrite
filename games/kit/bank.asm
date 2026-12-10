@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - banks (bk_): data and code in the 128K's other
+; Ferrite Game Kit - banks (bk_): data and code in the 128K's other
 ; RAM banks, paged in at $C000 for a moment: copy, decompress (ZX0) and
 ; call. On a 48K the same calls work with everything in main RAM (the
 ; bank number is only stored). The bank that was paged is put back.

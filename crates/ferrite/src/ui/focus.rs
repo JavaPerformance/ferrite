@@ -6,8 +6,7 @@
 //!   picture and after Esc in a tool (once no popup is open). egui then
 //!   gets no key presses but Escape (it closes menus and answers
 //!   questions): no Tab or arrow focus moves, no hidden Ctrl+= zoom, no
-//!   shortcut of a hovered tool. A 2-pt accent ring around the picture
-//!   shows it in the studio.
+//!   shortcut of a hovered tool. The Studio status bar names the keyboard owner.
 //! * A tool owns it after a click in a dock, or when one of its widgets
 //!   takes keyboard focus (a text field opened with focus). The Spectrum
 //!   then gets no key presses; its held keys are released.
@@ -19,7 +18,7 @@
 //! The windowed app, headless scripts and the tests all route keys through
 //! [`Ui::route_key`] and filter egui's input with [`KeyFocus::filter`].
 
-use egui::{Rect, Stroke, StrokeKind};
+use egui::Rect;
 use winit::keyboard::KeyCode;
 
 use super::Ui;
@@ -140,6 +139,7 @@ impl KeyFocus {
         if owner != self.owner {
             self.owner = owner;
             self.changed = true;
+            ctx.request_repaint();
         }
         if owner == Owner::Spectrum {
             ctx.memory_mut(|m| {
@@ -234,17 +234,6 @@ impl KeyFocus {
         }
         self.popup = popup;
         self.modal = modal;
-    }
-
-    /// The accent ring around the picture while the Spectrum has the keys
-    /// (studio only: in play mode it always has them).
-    pub(super) fn ring(&self, ctx: &egui::Context, picture: Rect, central: Rect) {
-        if !self.spectrum_has_keys() {
-            return;
-        }
-        let painter = ctx.layer_painter(egui::LayerId::background()).with_clip_rect(central);
-        let color = super::theme::ACCENT_TEXT;
-        painter.rect_stroke(picture, 0.0, Stroke::new(2.0, color), StrokeKind::Outside);
     }
 }
 
@@ -352,7 +341,7 @@ impl Ui {
             Command::BuildRun => self.project.request_build(true),
             Command::Save => {
                 // U5.0: the graphics canvas has the keys: save its file.
-                if layout.visible(TabId::Studio) && self.studio.gfx.canvas.focused {
+                if (layout.visible(TabId::AssetEditor) || layout.visible(TabId::Studio)) && self.studio.gfx.canvas.focused {
                     self.studio.gfx.save_now();
                 } else if layout.visible(TabId::Assembler) {
                     self.assembler.save_shortcut();
@@ -560,6 +549,25 @@ mod tests {
             800,
         );
         assert!(fails.is_empty(), "{fails:?}");
+    }
+
+    #[test]
+    fn running_media_hands_the_next_key_to_the_spectrum() {
+        let mut h = Harness::new(UiMode::Studio);
+        let errors = h.run("tab assembler\nwait 5\nclick dock:right\ntype abc\nexpect focus tool", 80);
+        assert!(errors.is_empty(), "{errors:?}");
+        let original = h.ui.assembler.source().to_owned();
+        for kind in [zx::LoadKind::Screen, zx::LoadKind::Disk, zx::LoadKind::Rom] {
+            h.ui.media_loaded(&h.ctx, kind);
+            assert!(!h.ui.focus.spectrum_has_keys());
+        }
+        let info = h.machine.load_file("test.tzx", crate::demo::TAPE).unwrap();
+        h.ui.media_loaded(&h.ctx, info.kind);
+        let errors = h.run("type q\nexpect spectrum-key Q\nwait 4\nexpect text \"⌨ Spectrum\"\nexpect focus spectrum", 60);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(h.ui.assembler.source(), original);
+        let errors = h.run("wait 2\nclick dock:right\nwait 3\nexpect text \"⌨ Studio\"\nexpect focus tool", 50);
+        assert!(errors.is_empty(), "{errors:?}");
     }
 
     /// Typing into a tool's text field stays there; Ctrl+B is the tool's

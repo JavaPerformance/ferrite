@@ -1,4 +1,4 @@
-//! What a mouse or gamepad button does (UX.md §11 U1-17): a joystick fire
+//! What a mouse or gamepad button does: a joystick fire
 //! button, a Spectrum key, or a command from the shortcut registry
 //! (`ui/keys.rs`), held for as long as the button is when the command has
 //! a hold (Rewind, Fast-forward). One model for mouse and pad buttons;

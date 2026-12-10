@@ -1,4 +1,4 @@
-//! Tideway (games/tideway): Kit 10's demo, a 2.5D road race in C on the
+//! Tideway (games/tideway): Kit's demo, a 2.5D road race in C on the
 //! Game Kit's road (road.asm, `road_`) and scaled sprites (scale.asm,
 //! `rsp_`): a courier racing the tide across the causeways between the
 //! islands of Skerry Post's world (NESS, HOLM, SULE, VARDE). This

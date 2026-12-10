@@ -1,2 +1,0 @@
-Skerry Post replay parity (700 updates, 1837 physics steps, recording 485 bytes, highest 129 m): fl_state equal at every step in C, BASIC and asm; globals equal at every update in C and BASIC.
-Update work, mean: C 353531 T, BASIC 347092 T (-1.82 %); C 3815 frames (9.17 updates/s), BASIC 3771 frames (9.28 updates/s)

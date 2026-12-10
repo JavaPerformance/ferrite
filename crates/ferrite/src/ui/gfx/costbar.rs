@@ -107,7 +107,7 @@ impl CostBar {
             };
             let c = item_cost(&s.doc, it, s.target, &s.style, kit);
             ui.label(RichText::new(format!("{}:", it.name())).strong());
-            ui.label(fmt_bytes(c.bytes)).on_hover_text("Raw bytes as exported (Sprites 2 frames: copy table, header, pre-shifted copies)");
+            ui.label(fmt_bytes(c.bytes)).on_hover_text("Raw bytes as exported (animation frames: copy table, header, pre-shifted copies)");
             ui.label("·");
             match self.zx0(&c.data) {
                 Some(n) => {

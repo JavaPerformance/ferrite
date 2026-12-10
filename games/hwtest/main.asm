@@ -33,7 +33,7 @@
 ; ---- memory map ------------------------------------------------------
 GX_TAB      equ $B200           ; pixel tables, 1280 bytes (page)
 KIT_VARS    equ $5B00           ; 256 bytes of kit variables (page), where
-                                ; the Kit 2 demos have them (fr_detect's
+                                ; the Kit demos have them (fr_detect's
                                 ; counts no longer depend on it: K3, see
                                 ; docs/studio/HWTEST.md).
 FR_VARS     equ $B900           ; frame variables, 16 bytes
@@ -2042,7 +2042,7 @@ pow10:  dw 100000 & $FFFF
 
 ; ---- text --------------------------------------------------------------
 s_title: dz "FERRITE HARDWARE TEST"
-s_kit:   dz "KIT 2 #"
+s_kit:   dz "KIT ID "
 s_build: dz "  BUILD #"
 names:  db ROW_MODEL
         dz "MODEL"

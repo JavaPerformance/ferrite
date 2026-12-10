@@ -1,5 +1,7 @@
 # Compiling C and BASIC
 
+Ferrite BASIC is an independent Rust compiler for the Boriel ZX BASIC dialect created by José Manuel Rodríguez de la Rosa (“Boriel”). It shares a Z80 backend with Ferrite C and supplies its own BASIC library and runtime. The optional upstream compiler, `zxbc`, is installed separately. Its version 1.19.0 carries the AGPL-3.0-or-later licence. [Boriel BASIC and its library licences](https://github.com/boriel-basic/zxbasic/blob/v1.19.0/README.md)
+
 ## Choose a build for the question
 
 For a game with assets or multiple source languages, use the project manifest. It ties its model, Kit modules, entry point and added assembly files to the sources. The generated include files in the build directory reflect that exact module choice. Use the same manifest in the Studio and at the command line.

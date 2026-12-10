@@ -14,7 +14,7 @@
 //! paper 0                      the background colour
 //! ink 7                        the default ink
 //! palette 2 5 6 7              the inks the game uses
-//! sprites kit2                 kit2 (Sprites 2) or kit1 (16x16 Kit 1 sprites)
+//! sprites animated             animated (the default) or fixed (16×16)
 //! budget bytes 8192            graphics memory for the project
 //! budget draw 25%              the most of a frame one asset may take
 //! bank 3
@@ -40,7 +40,7 @@ pub struct StyleSheet {
     pub paper: Option<u8>,
     pub ink: Option<u8>,
     pub palette: Vec<u8>,
-    /// "kit2" (default) or "kit1".
+    /// Sprite format: "animated" (default) or "fixed".
     pub sprites: Option<String>,
     pub budget_bytes: Option<usize>,
     /// Percent of a frame.
@@ -54,6 +54,14 @@ pub struct StyleSheet {
 fn size(w: Option<&str>) -> Option<(usize, usize)> {
     let (a, b) = w?.split_once(['x', '×'])?;
     Some((a.parse().ok()?, b.parse().ok()?))
+}
+
+fn sprite_format(name: &str) -> &str {
+    match name {
+        "kit1" => "fixed",
+        "kit2" => "animated",
+        other => other,
+    }
 }
 
 impl StyleSheet {
@@ -88,7 +96,7 @@ impl StyleSheet {
                 "palette" => {
                     s.palette = w.map(|v| v.parse::<u8>().ok().filter(|v| *v < 16)).collect::<Option<Vec<_>>>().ok_or_else(|| bad("palette: colours 0-15"))?;
                 }
-                "sprites" => s.sprites = w.next().map(str::to_string),
+                "sprites" => s.sprites = w.next().map(sprite_format).map(str::to_owned),
                 "budget" => match w.next() {
                     Some("bytes") => s.budget_bytes = Some(w.next().and_then(|v| v.parse().ok()).ok_or_else(|| bad("budget bytes: a number"))?),
                     Some("draw") => {
@@ -132,7 +140,7 @@ impl StyleSheet {
             let _ = writeln!(o, "palette {}", self.palette.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(" "));
         }
         if let Some(v) = &self.sprites {
-            let _ = writeln!(o, "sprites {v}");
+            let _ = writeln!(o, "sprites {}", sprite_format(v));
         }
         if let Some(v) = self.budget_bytes {
             let _ = writeln!(o, "budget bytes {v}");
@@ -161,9 +169,9 @@ impl StyleSheet {
         self.paper.unwrap_or(0)
     }
 
-    /// Kit 1's 16x16 sprite routine rather than Sprites 2.
-    pub fn kit1_sprites(&self) -> bool {
-        self.sprites.as_deref() == Some("kit1")
+    /// Whether the project uses the fixed 16×16 sprite format.
+    pub fn fixed_sprites(&self) -> bool {
+        self.sprites.as_deref().map(sprite_format) == Some("fixed")
     }
 
     /// The sheet in sentences, for the AI.
@@ -206,8 +214,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn existing_sprite_styles_keep_their_cost_model_when_saved() {
+        for (old, canonical) in [("kit1", "fixed"), ("kit2", "animated"), ("custom", "custom")] {
+            let sheet = StyleSheet::parse(&format!("sprites {old}")).unwrap();
+            assert_eq!(sheet.fixed_sprites(), canonical == "fixed");
+            assert!(sheet.to_text().lines().any(|line| line == format!("sprites {canonical}")));
+        }
+    }
+
+    #[test]
     fn reads_back_what_it_writes() {
-        let text = "# x\nformat 1\ntarget 128k\nsprite 16x16\ntile 8x8\noutline mask\nlight top-left\npaper 1\nink 15\npalette 2 5 6 7\nsprites kit2\nbudget bytes 8192\nbudget draw 25%\nbank 3\nnote chunky\nfuture thing 1\n";
+        let text = "# x\nformat 1\ntarget 128k\nsprite 16x16\ntile 8x8\noutline mask\nlight top-left\npaper 1\nink 15\npalette 2 5 6 7\nsprites animated\nbudget bytes 8192\nbudget draw 25%\nbank 3\nnote chunky\nfuture thing 1\n";
         let s = StyleSheet::parse(text).unwrap();
         assert_eq!(s.target, Some(Target::Zx128));
         assert_eq!(s.sprite, Some((16, 16)));

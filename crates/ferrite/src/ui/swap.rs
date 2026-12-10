@@ -15,8 +15,8 @@
 //! * Play mode and full screen show the screen in the centre as always;
 //!   back in the studio the swap is there again.
 //! * Keys: swapped, the Editor gets them and typing never reaches the
-//!   Spectrum; a click on the mini-view gives them to the game (an accent
-//!   outline around the one that has them); a click in the Editor or Esc
+//!   Spectrum; a click on the mini-view or running a game gives it the keys.
+//!   A click in the Editor or Esc
 //!   gives them back. "Pause the game while the Editor has the keys" is a
 //!   setting (`studio.pause_while_editing`, also in the mini-view's menu).
 //! * The debugger's stops (breakpoints, steps) open their source line in
@@ -34,10 +34,6 @@ use crate::video::DisplaySettings;
 
 /// The swap's icon (buttons, menus).
 pub const ICON: &str = "⇄";
-
-/// Said on the mini-view for a moment when the game gets the keys.
-const KEYS_NOTE: &str = "⌨ The game has the keys (Esc: the Editor)";
-const KEYS_NOTE_SECONDS: f64 = 2.0;
 
 /// What the swap puts back when it swaps back (saved with the layout).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -83,9 +79,6 @@ pub struct SwapUi {
     /// The debugger's stop last shown in the Editor.
     stop: Option<(String, u32, u16)>,
     held: Option<Held>,
-    /// Whether the game had the keys last frame, and when that changed.
-    game_keys: Option<bool>,
-    keys_moved: f64,
     /// This frame: the picture's band at the top of the left dock and the
     /// Editor's area (the centre), while swapped.
     pub band: Option<Rect>,
@@ -195,8 +188,8 @@ impl Ui {
 
     /// After the tabs are synced: swapped in the studio (not full screen),
     /// the Editor comes out of its dock for this frame, the left dock is
-    /// open and keeps a band for the picture. True when it shows swapped.
-    pub(super) fn swap_lift(&mut self, ctx: &egui::Context, layout: &mut LayoutCfg, input: &UiInput<'_>) -> bool {
+    /// open and keeps a band for the picture.
+    pub(super) fn swap_lift(&mut self, ctx: &egui::Context, layout: &mut LayoutCfg, input: &UiInput<'_>) {
         self.swap.band = None;
         self.swap.editor = None;
         self.dock.band = None;
@@ -210,7 +203,7 @@ impl Ui {
         }
         self.focus.swapped = on && Self::swapped(layout);
         if !self.focus.swapped {
-            return false;
+            return;
         }
         let side = layout.side_of(TabId::Assembler).expect("the Editor is in a dock");
         let d = layout.dock(side);
@@ -228,7 +221,6 @@ impl Ui {
         let ppp = ctx.pixels_per_point();
         let ds = input.display.clone();
         self.dock.band = Some(Box::new(move |w| band_height(w, ppp, &ds)));
-        true
     }
 
     /// The Editor back in its place in the tab list, the left dock and
@@ -280,7 +272,7 @@ impl Ui {
                 .layout(Layout::top_down(Align::Min)),
         );
         child.set_clip_rect(central.intersect(root.clip_rect()));
-        self.tab_ui(TabId::Assembler, &mut child, cfg, input, actions);
+        self.tab_ui(TabId::Assembler, &mut child, cfg, input, actions, "");
         self.swap_put_back(layout);
         self.swap.editor = Some(central);
         self.swap.band = band;
@@ -367,7 +359,7 @@ impl Ui {
         *central = band;
     }
 
-    /// End of a frame: the outline around the one with the keys, Esc's
+    /// End of a frame: the focused editor, Esc's
     /// keys for the Editor, the pause setting, the debugger's stops.
     pub(super) fn swap_end(
         &mut self,
@@ -381,32 +373,7 @@ impl Ui {
         if on {
             let painter = ctx.layer_painter(egui::LayerId::background());
             let stroke = Stroke::new(2.0, theme::ACCENT_TEXT);
-            let game = self.focus.spectrum_has_keys();
-            let now = ctx.input(|i| i.time);
-            if self.swap.game_keys != Some(game) {
-                self.swap.game_keys = Some(game);
-                self.swap.keys_moved = now;
-            }
-            if game {
-                if let Some(band) = self.swap.band {
-                    // The accent, and a dark line inside it: clear on a
-                    // light border too.
-                    painter.rect_stroke(band, 0.0, stroke, StrokeKind::Inside);
-                    painter.rect_stroke(band.shrink(2.0), 0.0, Stroke::new(1.0, theme::BG_STRIP), StrokeKind::Inside);
-                    // In words for two seconds (never the colour alone).
-                    if now - self.swap.keys_moved < KEYS_NOTE_SECONDS {
-                        let galley = painter.layout_no_wrap(
-                            KEYS_NOTE.into(),
-                            egui::FontId::proportional(12.0),
-                            theme::TEXT_STRONG,
-                        );
-                        let r = Rect::from_min_size(band.min + vec2(6.0, 6.0), galley.size() + vec2(10.0, 4.0));
-                        painter.rect_filled(r, 3.0, theme::BG_WINDOW);
-                        painter.galley(r.min + vec2(5.0, 2.0), galley, theme::TEXT_STRONG);
-                        ctx.request_repaint_after(std::time::Duration::from_secs_f64(KEYS_NOTE_SECONDS));
-                    }
-                }
-            } else if let Some(e) = self.swap.editor
+            if let Some(e) = self.swap.editor
                 && self.focus.owner() == Owner::Tool
                 && self.assembler.text_has_keys()
             {
@@ -729,7 +696,6 @@ mod tests {
         let mut out = ctx.run_ui(egui::RawInput::default(), |_| {});
         out.textures_delta.clear();
         assert!(ctx.fonts_mut(|f| f.has_glyphs(&egui::FontId::proportional(14.0), ICON)));
-        assert!(ctx.fonts_mut(|f| f.has_glyphs(&egui::FontId::proportional(12.0), KEYS_NOTE)));
     }
 
     /// The band's height: the picture's aspect with the border, the

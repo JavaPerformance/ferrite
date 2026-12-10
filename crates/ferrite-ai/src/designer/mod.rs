@@ -29,6 +29,8 @@
 //! the CLI's JSONL stream into the same [`DesignerEvent`]s.
 
 mod api;
+mod chat;
+pub use chat::ChatProtocol;
 pub mod cli;
 pub mod pricing;
 pub mod prompt;
@@ -81,6 +83,8 @@ pub enum Credentials {
 /// Session settings. Construct with `..Default::default()`.
 #[derive(Clone, Debug)]
 pub struct DesignerConfig {
+    pub chat: Option<ChatProtocol>,
+    pub model_images: bool,
     pub model: String,
     /// `output_config.effort`: low, medium, high, xhigh, max. Sent
     /// explicitly (the model's own default is medium).
@@ -129,6 +133,8 @@ pub struct DesignerConfig {
 impl Default for DesignerConfig {
     fn default() -> Self {
         DesignerConfig {
+            chat: None,
+            model_images: false,
             model: DEFAULT_MODEL.into(),
             effort: "high".into(),
             max_tokens: 64_000,
@@ -460,10 +466,9 @@ impl DesignerSession {
     /// A session on `workspace`; resumes the saved conversation if
     /// `config.resume`.
     pub fn new(config: DesignerConfig, workspace: SharedWorkspace) -> Result<DesignerSession, DesignerError> {
-        let registry = Arc::new(Registry::new());
+        let registry = Arc::new(Registry::designer());
         let tools_json: Vec<Value> = registry
-            .tools()
-            .iter()
+            .advertised_tools()
             .map(|t| {
                 let mut v = json!({"name": t.name, "description": t.description, "input_schema": t.schema});
                 if config.eager_input_streaming {
@@ -476,13 +481,27 @@ impl DesignerSession {
         // reqwest is built without a crypto provider: use ring (an already
         // installed process default is fine too).
         let _ = rustls::crypto::ring::default_provider().install_default();
-        let client = reqwest::Client::builder()
+        let mut builder = reqwest::Client::builder();
+        if config.chat.is_some() {
+            let u = reqwest::Url::parse(&config.base_url).map_err(|_| DesignerError::Api("Invalid model server URL".into()))?;
+            let local = matches!(u.host_str(), Some("127.0.0.1" | "[::1]" | "localhost"));
+            let local_only = matches!(config.chat, Some(ChatProtocol::Ollama | ChatProtocol::Local));
+            if (local_only && !local) || (!local && u.scheme() != "https")
+                || !matches!(u.scheme(), "http" | "https") || !u.username().is_empty()
+                || u.password().is_some() || u.query().is_some() || u.fragment().is_some() {
+                return Err(DesignerError::Api("Use a loopback server or a hosted HTTPS API base without embedded credentials.".into()));
+            }
+            builder = builder.redirect(reqwest::redirect::Policy::none());
+            if local { builder = builder.no_proxy(); }
+        }
+        let client = builder
             .connect_timeout(Duration::from_secs(30))
             .read_timeout(config.read_timeout)
             .user_agent(concat!("ferrite-ai/", env!("CARGO_PKG_VERSION")))
             .build()
             .map_err(|e| DesignerError::Io(e.to_string()))?;
         let machine_cancel = workspace.lock().unwrap_or_else(|e| e.into_inner()).cancel.clone();
+        let system_role = config.chat.is_none();
         let mut s = DesignerSession {
             config,
             registry,
@@ -492,7 +511,7 @@ impl DesignerSession {
             messages: Vec::new(),
             totals: Totals::default(),
             drop_old_thinking: false,
-            system_role: true,
+            system_role,
             approval: Arc::new(AllowAll),
             cancel: CancelHandle::new(machine_cancel),
             client,
@@ -558,14 +577,15 @@ impl DesignerSession {
     /// Start a new conversation (the old one is kept as
     /// `.ferrite/conversation-<n>.json`).
     pub fn reset(&mut self) -> Result<(), DesignerError> {
+        let file = self.history_file();
         if self.config.persist && !self.messages.is_empty() {
             let ws = self.ws.lock().unwrap_or_else(|e| e.into_inner());
-            let dir = std::path::Path::new(CONVERSATION_FILE).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+            let stem = file.strip_suffix(".json").unwrap_or(&file);
             let mut n = 1;
-            while ws.resolve_internal(&format!("{dir}/conversation-{n}.json")).is_ok_and(|p| p.exists()) {
+            while ws.resolve_internal(&format!("{stem}-{n}.json")).is_ok_and(|p| p.exists()) {
                 n += 1;
             }
-            let _ = ws.rename_internal(CONVERSATION_FILE, &format!("{dir}/conversation-{n}.json"));
+            ws.rename_internal(&file, &format!("{stem}-{n}.json")).map_err(DesignerError::Io)?;
         }
         self.messages.clear();
         self.totals = Totals::default();
@@ -573,17 +593,24 @@ impl DesignerSession {
         Ok(())
     }
 
+    fn history_file(&self) -> String {
+        if self.config.chat.is_some() {
+            format!(".ferrite/chat-{}.json", fnv(self.config.base_url.trim_end_matches('/').as_bytes()))
+        } else { CONVERSATION_FILE.into() }
+    }
+
     fn load(&mut self) -> Result<(), DesignerError> {
+        let file = self.history_file();
         let data = {
             let ws = self.ws.lock().unwrap_or_else(|e| e.into_inner());
-            let path = ws.resolve_internal(CONVERSATION_FILE).map_err(DesignerError::Io)?;
+            let path = ws.resolve_internal(&file).map_err(DesignerError::Io)?;
             if !path.exists() {
                 return Ok(());
             }
-            ws.read_internal(CONVERSATION_FILE).map_err(DesignerError::Io)?
+            ws.read_internal(&file).map_err(DesignerError::Io)?
         };
-        let text = String::from_utf8(data).map_err(|_| DesignerError::Io(format!("{CONVERSATION_FILE} is not UTF-8")))?;
-        let saved: Saved = serde_json::from_str(&text).map_err(|e| DesignerError::Io(format!("{CONVERSATION_FILE}: {e}")))?;
+        let text = String::from_utf8(data).map_err(|_| DesignerError::Io(format!("{file} is not UTF-8")))?;
+        let saved: Saved = serde_json::from_str(&text).map_err(|e| DesignerError::Io(format!("{file}: {e}")))?;
         self.messages = saved.messages;
         forget_studio_images(&mut self.messages);
         self.totals = saved.totals;
@@ -612,7 +639,7 @@ impl DesignerSession {
         };
         if let Ok(text) = serde_json::to_vec(&saved) {
             let ws = self.ws.lock().unwrap_or_else(|e| e.into_inner());
-            let _ = ws.write_internal(CONVERSATION_FILE, &text);
+            let _ = ws.write_internal(&self.history_file(), &text);
         }
     }
 
@@ -716,7 +743,7 @@ impl DesignerSession {
             };
             // Usage and cost.
             let model = if msg.model.is_empty() { self.config.model.clone() } else { msg.model.clone() };
-            let cost = pricing::response_cost(&model, &msg.usage, &msg.iterations, self.config.price);
+            let cost = if self.config.chat.is_some() && self.config.price.is_none() { 0.0 } else { pricing::response_cost(&model, &msg.usage, &msg.iterations, self.config.price) };
             send_cost += cost;
             self.totals.usage.add(&msg.usage);
             self.totals.cost_usd += cost;
@@ -729,7 +756,7 @@ impl DesignerSession {
                 model: model.clone(),
             });
             let switched = std::mem::take(&mut self.switched);
-            if self.totals.requests > 1 && msg.usage.cache_read_input_tokens == 0 && msg.usage.prompt_tokens() > 4096 {
+            if self.config.chat.is_none() && self.totals.requests > 1 && msg.usage.cache_read_input_tokens == 0 && msg.usage.prompt_tokens() > 4096 {
                 on_event(DesignerEvent::Notice(if switched {
                     format!("{model} / effort {}: the first request after the switch re-read the conversation without the cache (once)", self.config.effort)
                 } else {
@@ -1001,8 +1028,9 @@ impl DesignerSession {
         let mut auth_retry = false;
         loop {
             attempt += 1;
-            let headers = self.headers().map_err(|e| CallOutcome::Failed(e, false))?;
-            let body = self.request_body();
+            let (headers, body) = if self.config.chat.is_some() {
+                (vec![], chat::body(&self.config.model, &self.messages, &self.tools_json, self.config.model_images, self.config.max_tokens, self.config.base_url == "https://api.openai.com/v1"))
+            } else { (self.headers().map_err(|e| CallOutcome::Failed(e, false))?, self.request_body()) };
             let mut forward = |d: Delta| match d {
                 Delta::BlockStart { block, .. } => match block["type"].as_str() {
                     Some("tool_use") => on_event(DesignerEvent::ToolCallStart {
@@ -1021,7 +1049,9 @@ impl DesignerSession {
                 Delta::ToolInput { id, partial_json } => on_event(DesignerEvent::ToolInputDelta { id, partial_json }),
             };
             let cancel = self.cancel.clone();
-            let r = api::stream_once(&self.client, &url, &headers, &body, cancel.wait(), &mut forward).await;
+            let r = if self.config.chat.is_some() {
+                chat::call(&self.client,&self.config,&body,cancel.wait(),&mut forward).await
+            } else { api::stream_once(&self.client, &url, &headers, &body, cancel.wait(), &mut forward).await };
             let e = match r {
                 Ok(m) => return Ok(m),
                 Err(CallError::Cancelled) => return Err(CallOutcome::Cancelled),
@@ -1090,7 +1120,7 @@ impl DesignerSession {
         on_event: &mut (dyn FnMut(DesignerEvent) + Send),
     ) -> Vec<Value> {
         let mut results = Vec::new();
-        for (id, name, input) in calls {
+        for (id, mut name, input) in calls {
             let out = if let Some(why) = refuse {
                 ToolOutput::error(why)
             } else if self.cancel.is_cancelled() {
@@ -1100,9 +1130,10 @@ impl DesignerSession {
                     ToolInput::Invalid(raw) => {
                         ToolOutput::error(serde_json::to_string(&json!({"INVALID_JSON": raw})).unwrap_or_default())
                     }
-                    ToolInput::Valid(v) => match self.registry.validate(&name, &v) {
+                    ToolInput::Valid(v) => match self.registry.resolve_call(name.clone(), v) {
                         Err(e) => ToolOutput::error(format!("invalid input for {name}: {e}")),
-                        Ok(()) => {
+                        Ok((actual, v)) => {
+                            name = actual;
                             on_event(DesignerEvent::ToolCallReady { id: id.clone(), name: name.clone(), input: v.clone() });
                             self.approve_and_run(&id, &name, v, on_event).await
                         }

@@ -403,7 +403,7 @@ impl Plugin for Iso {
             let fill = Rect::from_min_size(bar.min, vec2(bar.width() * (pct / 100.0).min(1.0), bar.height()));
             ui.painter().rect_filled(fill, 2.0, if update_t > BUDGET { theme::ERROR } else { theme::ACCENT });
             ui.label(format!("an update with every crate and thing moving: {} T, {pct:.0}% of 12.5 fps", update_t))
-                .on_hover_text("zx_assets::iso::update_cost: iso_frame's rectangles, the sort and the draw, iso_move's collisions (calibrated on the K8 spike)");
+                .on_hover_text("zx_assets::iso::update_cost: iso_frame's rectangles, the sort and the draw, iso_move's collisions (measured on the Kit’s isometric renderer)");
             ui.label("·");
             ui.label(format!("{} blocks, {} objects", room::blocks(&it, r).len(), it.rooms[r].objs.len()));
         });

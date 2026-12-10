@@ -17,3 +17,9 @@ opt = "speed"
 path = "../../kit"
 modules = ["core", "screen", "input"]
 strip = true
+
+[controls]
+start = "Space for keyboard or K for Kempston"
+select = "O/P select a tooth"
+action = "Q raises its pitch, A lowers it / Space plays the comb"
+replay = "Space or joystick fire on the result screen"

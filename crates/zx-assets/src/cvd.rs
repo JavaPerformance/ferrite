@@ -1,7 +1,7 @@
 //! Colour-vision deficiency preview: how a picture looks to people with
 //! protanopia, deuteranopia or tritanopia (full severity), or with no
 //! colour vision at all. The matrices are Machado, Oliveira and Fernandes
-//! (2009), applied in linear RGB, as UX.md §7.2 measured the UI with.
+//! (2009), applied in linear RGB.
 
 use zx_gfx::Image;
 

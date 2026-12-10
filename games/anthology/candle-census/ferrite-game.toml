@@ -14,3 +14,9 @@ ink = 7
 opt = "speed"
 org = 32768
 heap = 0
+
+[controls]
+aim = "Q/A choose an aisle, O/P choose a lamp"
+identify = "Space matches the visitor to the ledger"
+restart = "R"
+sound = "M toggles sound"

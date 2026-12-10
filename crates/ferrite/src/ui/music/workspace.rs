@@ -4,7 +4,7 @@ use crate::config::LayoutCfg;
 use egui::{Panel, Rect, ScrollArea, Ui};
 
 impl MusicStudio {
-    fn inspector(&mut self, ui: &mut Ui, env: &mut super::ComposerEnv) {
+    pub(in crate::ui) fn inspector(&mut self, ui: &mut Ui, env: &mut super::ComposerEnv) {
         self.composer_ui(ui, env);
         ui.separator();
         ui.collapsing("Instrument", |ui| {
@@ -54,7 +54,7 @@ impl MusicStudio {
     /// Keyboard and visual monitoring stay with the editor as the musician changes views.
     fn desk(&mut self, ui: &mut Ui, layout: &LayoutCfg) {
         let keyboard = layout.music_keyboard && self.tab != Tab::Piano;
-        let signals = layout.music_signals && self.tab != Tab::Analysis;
+        let signals = layout.music_signals && self.tab != Tab::Scopes;
         if !keyboard && !signals {
             return;
         }
@@ -148,7 +148,7 @@ impl MusicStudio {
                     ScrollArea::vertical().id_salt("composer-settings").show(ui, |ui| self.inspector(ui, &mut env));
                 });
             }
-            egui::CentralPanel::default_margins().show(ui, |ui| self.body(ui, assembler, actions));
+            egui::CentralPanel::default_margins().show(ui, |ui| self.body(self.tab, ui, assembler, actions));
         };
         let (preview, editor, share) = crate::ui::workspace::split(
             root,

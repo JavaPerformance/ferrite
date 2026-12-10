@@ -71,7 +71,7 @@ pub fn tools() -> Vec<Tool> {
             "smooth_path",
             "Smooths a jerky motion path (its handles become even tangents through the nodes; strength 0-1, \
              default 1; the nodes stay). Says how jerky it was and is (the sharpest turn in degrees) and the \
-             K3 table it compiles to. An approved change.",
+             actor path table it compiles to. An approved change.",
             Effect::Writes,
             object(json!({"file": file.clone(), "path": {"type": "string"}, "strength": {"type": "number", "minimum": 0, "maximum": 1}, "summary": {"type": "string"}}), &["file", "path"]),
             smooth_path,
@@ -81,7 +81,7 @@ pub fn tools() -> Vec<Tool> {
             "formation",
             "Sets a motion path's formation: n actors on the same path, spacing updates apart (their offset along \
              it), each start moved by dx, dy, every other one on the mirrored path (mirror), of actor type. Says \
-             the K3 tables it compiles to: path steps, bytes, the drawn error, the wave's bytes. An approved change.",
+             the actor path tables it compiles to: path steps, bytes, the drawn error, the wave's bytes. An approved change.",
             Effect::Writes,
             object(
                 json!({

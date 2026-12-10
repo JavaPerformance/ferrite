@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 5 - scene (scn_): a game as scenes (title, menu,
+; Ferrite Game Kit - scene (scn_): a game as scenes (title, menu,
 ; play, hi-score entry...), each an init routine and a frame routine in
 ; a table, run by one main loop at fr_'s pace with the pause key; and
 ; the transitions between them, an attribute fade and a wipe.

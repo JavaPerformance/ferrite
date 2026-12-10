@@ -18,3 +18,9 @@ path = "../../../kit"
 modules = ["core", "screen", "input"]
 strip = true
 glyphs = 0xf800
+
+[controls]
+start = "Space starts or retries"
+cages = "O selects left, P selects right"
+travel = "Q ascends one landing, A descends"
+sluice = "Space opens or closes the sluice at this landing"

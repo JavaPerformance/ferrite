@@ -1,4 +1,4 @@
-//! Skerry Post (games/skerry), Kit 7's demo, on the emulated 128K: the
+//! Skerry Post (games/skerry), Kit's demo, on the emulated 128K: the
 //! build; the attract mode's flight (the pilot takes off and flies a
 //! circuit), its rate, overruns and the work an update takes; a player's
 //! game from the title (taking off by the keys); the scenes (take-off,
@@ -7,7 +7,7 @@
 //! build, ignored); screenshots (FERRITE_SHOTS).
 
 use ferrite_games::harness::{loop_costs, shots_dir, Game};
-use ferrite_games::kit5::{until_scene, FE_ATTRACT, FE_PLAY, FE_TITLE};
+use ferrite_games::front_end::{until_scene, FE_ATTRACT, FE_PLAY, FE_TITLE};
 use ferrite_games::skerry;
 use zx::{Key, Machine, Model, Options};
 
@@ -561,7 +561,7 @@ fn skerry_robot_playtest() {
     assert!(bad.is_empty(), "the playtester found: {bad:#?}");
 }
 
-/// Spike S9 (docs/kit2/FLIGHT.md §4.10): Skerry Post's module set built
+/// Spike S9 (docs/kit/FLIGHT.md §4.10): Skerry Post's module set built
 /// for the 48K (no shadow screen: the same sources, `model = "48k"`):
 /// the layout's report, and whether it boots and flies.
 #[test]

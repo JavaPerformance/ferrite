@@ -78,12 +78,13 @@ pub struct Game {
     pub model: zx::Model,
 }
 
-/// Where tests write screenshots and reports: `$FERRITE_SHOTS`, else the
-/// session scratchpad this was developed in.
-pub const SHOTS_DEFAULT: &str = "/tmp/claude-0/-root-thingy/85e16ab9-85cc-4a68-a00d-4fb242db2caf/scratchpad/showcase";
+/// Directory name under the system temporary folder for game test output.
+pub const SHOTS_DEFAULT: &str = "ferrite-game-shots";
 
 pub fn shots_dir() -> std::path::PathBuf {
-    std::env::var_os("FERRITE_SHOTS").map(Into::into).unwrap_or_else(|| SHOTS_DEFAULT.into())
+    std::env::var_os("FERRITE_SHOTS")
+        .map(Into::into)
+        .unwrap_or_else(|| std::env::temp_dir().join(SHOTS_DEFAULT))
 }
 
 impl Game {

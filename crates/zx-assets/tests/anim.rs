@@ -209,7 +209,7 @@ fn smoothing_takes_the_corners_off_a_jerky_path() {
     assert_eq!(path::smooth(&p, 1.0), s);
 }
 
-const DEMO: &str = include_str!("../../../docs/studio/ux/u53/demo/u53.zxa");
+const DEMO: &str = include_str!("fixtures/animation/u53.zxa");
 
 /// The Kit's path constants (actor.asm defines them in a game).
 const EQUS: &str = "PATH_END equ 0\nPATH_VEL equ 1\nPATH_TURN equ 2\nPATH_HOME equ 3\nWAVE_END equ $FF\nANIM_END equ 0\nANIM_GOTO equ 1\nANIM_EVENT equ 2\nANIM_HIDE equ 3\n        org $8000\n";
@@ -257,7 +257,7 @@ fn a_sequences_cost_per_update() {
     assert_eq!(fly.fps, 50);
     eprintln!("kid_walk {} T ({:.1} %), moth_fly x3 {} T ({:.1} %)", walk.total, walk.pct(), fly.total, fly.pct());
     // Every demo sequence: its bytes as exported and T-states an update
-    // (the numbers in docs/studio/U5.md).
+    // (sizes include the exported frame data).
     for a in doc.anims() {
         let e = anim::sequence_export(&doc, a, "gfx_");
         let c = anim::sequence_cost(&doc, a, &style, zx_assets::Target::Zx48, 1);

@@ -1,4 +1,4 @@
-# Tricks gallery: Kit 2's K9 trick add-ons, one page each (keys 1-7):
+# Tricks gallery: Kit's K9 trick add-ons, one page each (keys 1-7):
 # the 8x2 multicolour band, b2_ beeper music in idle time, AY envelope
 # bass, the Kempston mouse pointer, the ULAplus palette, a TurboSound
 # six-voice tune and digital drums. Every page says what hardware it
@@ -15,3 +15,6 @@ border   = 0
 paper    = 0
 ink      = 7
 entry    = "start"
+
+[controls]
+page = "1 colours, 2 beeper music, 3 AY bass, 4 mouse, 5 palette, 6 TurboSound, 7 drums"

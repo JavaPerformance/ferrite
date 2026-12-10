@@ -12,3 +12,7 @@ ink      = 7
 
 [compile]
 opt = "balanced"
+
+[controls]
+start = "Press any character key"
+dodge = "O moves left, P moves right"

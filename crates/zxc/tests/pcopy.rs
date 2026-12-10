@@ -1,6 +1,6 @@
 //! Parallel copies and big IX frames (M7.1).
 //!
-//! Saltglass's "internal: parallel copy deadlock" (PROGRESS.md M7.1) was
+//! Saltglass's "internal: parallel copy deadlock" was
 //! not a cycle: `frame` (named by assembler and calling the Kit, so
 //! counted as recursive) had an IX frame of 147 bytes once its callees
 //! were inlined, and every home past 128 bytes was clamped to (ix-128),

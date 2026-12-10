@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - vector pictures (vp_): a picture kept as drawing
+; Ferrite Game Kit - vector pictures (vp_): a picture kept as drawing
 ; commands, drawn with the pixel module (gx_line, gx_flood): adventure
 ; pictures and title screens in a few hundred bytes instead of 6,912.
 ; Opt-in: include it after pixel.asm. The vector studio (Ferrite's

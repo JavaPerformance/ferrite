@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - drums (dr_): digital drum samples on a Specdrum
+; Ferrite Game Kit - drums (dr_): digital drum samples on a Specdrum
 ; (port $DF) or a Covox (port $FB), else as AY volume samples (channel
 ; C's volume written at the sample rate), else as a beeper click (the
 ; sample cut to one bit).

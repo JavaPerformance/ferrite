@@ -3,12 +3,12 @@
 //! from the centre to the border, 20,000 random), clipped lines, spans,
 //! circles and discs compared with the model's screen, byte for byte.
 //! XOR drawing is checked to touch every pixel once (drawing twice
-//! leaves the screen clear). Calls run on a flat Z80 (ferrite_games::kit2).
+//! leaves the screen clear). Calls run on a flat Z80 (ferrite_games::kit_support).
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use ferrite_games::kit2::{self, Cpu, Rng};
+use ferrite_games::kit_support::{self, Cpu, Rng};
 
 const PROGRAM: &str = "
         org $8000
@@ -20,7 +20,7 @@ GX_TAB  equ $9000
 fn cpu() -> Cpu {
     static C: OnceLock<Cpu> = OnceLock::new();
     C.get_or_init(|| {
-        let mut c = Cpu::new(&kit2::assemble(PROGRAM));
+        let mut c = Cpu::new(&kit_support::assemble(PROGRAM));
         let t = c.call_sym("gx_init");
         eprintln!("gx_init: {t} T");
         c
@@ -99,7 +99,7 @@ fn set_mode(c: &mut Cpu, m: u8) {
 fn points() {
     let c = cpu();
     let mut worst: BTreeMap<&str, (u64, u64)> = BTreeMap::new();
-    let parts = kit2::parallel(&c, 256 * 192, |c, range| {
+    let parts = kit_support::parallel(&c, 256 * 192, |c, range| {
         let mut r = Rng(range.start as u64 + 7);
         let mut t: BTreeMap<&str, (u64, u64)> = BTreeMap::new();
         for i in range {
@@ -219,7 +219,7 @@ fn lines() {
     cases.push((7, 0, 7, 191));
     let mut c = cpu();
     set_mode(&mut c, 1);
-    let res = kit2::parallel(&c, cases.len() as u32, |c, range| {
+    let res = kit_support::parallel(&c, cases.len() as u32, |c, range| {
         let mut samples = Vec::new();
         for i in range {
             let p = cases[i as usize];
@@ -534,7 +534,7 @@ fn view_clear_and_copy() {
 fn flood() {
     use zx_gfx::raster::{self, Mode};
     let c0 = cpu();
-    let res = kit2::parallel(&c0, 400, |c, range| {
+    let res = kit_support::parallel(&c0, 400, |c, range| {
         let mut out = Vec::new();
         for i in range {
             let mut r = Rng(0xF100D + i as u64);

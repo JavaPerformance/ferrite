@@ -1,4 +1,4 @@
-//! Kit 2's bank module (games/kit/bank.asm):
+//! Kit's bank module (games/kit/bank.asm):
 //!
 //! * `bk_dzx0` is zx-pack's own ZX0 decompressor (the loader's), the
 //!   same bytes at the same address; it restores what zx-pack's
@@ -11,7 +11,7 @@
 //!   back; on a 48K they work on the one RAM;
 //! * the declared costs (flat memory, both paging paths).
 
-use ferrite_games::kit2::{self, Cpu, Map, TEST_DATA};
+use ferrite_games::kit_support::{self, Cpu, Map, TEST_DATA};
 use zx::{Machine, Model};
 
 const CODE: &str = "
@@ -25,12 +25,12 @@ sled:   call 0
 ";
 
 fn build() -> z80_asm::Assembly {
-    kit2::assemble(&kit2::program(Map::High, &["bank.asm"], CODE))
+    kit_support::assemble(&kit_support::program(Map::High, &["bank.asm"], CODE))
 }
 
 /// Test inputs: name, bytes.
 fn samples() -> Vec<(&'static str, Vec<u8>)> {
-    let mut rng = kit2::Rng(0xBA7C);
+    let mut rng = kit_support::Rng(0xBA7C);
     let text = b"The Ferrite Game Kit pages its banks with interrupts on. ".repeat(40);
     let mut screen = vec![0u8; 6912];
     for (i, b) in screen.iter_mut().enumerate() {
@@ -148,7 +148,7 @@ fn call(mc: &mut Machine, a: &z80_asm::Assembly, routine: &str, af: u16, hl: u16
         let c = mc.cpu_mut();
         (c.pc, c.af, c.hl, c.de, c.bc, c.iff1, c.iff2, c.halted) = (sled, af, hl, de, bc, true, true, false);
     }
-    kit2::run_to(mc, sled + 3, 50);
+    kit_support::run_to(mc, sled + 3, 50);
 }
 
 /// The routine in bank 6 at $C000: reads its bank's marker, calls the
@@ -175,7 +175,7 @@ fn banks_on_the_128k_and_the_48k() {
     };
     let mut report = Vec::new();
     for model in [Model::Spectrum48k, Model::Spectrum128k, Model::SpectrumPlus3, Model::Pentagon128] {
-        let mut mc = kit2::start_machine(&a, model, "main");
+        let mut mc = kit_support::start_machine(&a, model, "main");
         let paged = model != Model::Spectrum48k;
         let out = TEST_DATA;
         let (six, seven) = banked_code(s("bk_call"), out);

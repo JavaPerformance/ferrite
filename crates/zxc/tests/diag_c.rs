@@ -52,13 +52,13 @@ fn build(main: &str, modules: &[&str]) -> Result<ProjectBuild, String> {
     build_with(main, modules, &[])
 }
 
-const KIT1: &[&str] = &["core", "screen", "sprites", "input", "bg"];
+const BASE_KIT: &[&str] = &["core", "screen", "sprites", "input", "bg"];
 
 /// The sound module's tables (a game supplies them; zeros will do).
 const TABLES: &str = "BEEP_NOTES:\n        ds 96\nMUS_NOTES:\n        ds 96\nMUS_INSTR:\n        db 0,0\n";
 
 fn with_sound(main: &str) -> Result<ProjectBuild, String> {
-    let mut m = KIT1.to_vec();
+    let mut m = BASE_KIT.to_vec();
     m.push("sound");
     build_with(main, &m, &[("tables.asm", TABLES)])
 }
@@ -94,7 +94,7 @@ fn clean(main: &str, modules: &[&str]) -> ProjectBuild {
 /// (it was an internal error) and is stored there.
 #[test]
 fn row_01_extra_output_through_a_pointer() {
-    clean(&program("    uint16_t s;\n    uint16_t *ps = &s;\n    uint8_t v = kit_rand(ps);\n    kit_cls(v & 7);\n    kit_rand(&s);"), KIT1);
+    clean(&program("    uint16_t s;\n    uint16_t *ps = &s;\n    uint8_t v = kit_rand(ps);\n    kit_cls(v & 7);\n    kit_rand(&s);"), BASE_KIT);
 }
 
 /// ERGONOMICS §3 #7: `==` inside `&` or `|`.
@@ -103,16 +103,16 @@ fn row_07_precedence_of_bit_tests() {
     let k = "    uint8_t k = kit_in_now;\n";
     warning(
         &program(&format!("{k}    if (k & KIT_IN_FIRE == 0)\n        kit_cls(0);")),
-        KIT1,
+        BASE_KIT,
         "'==' binds tighter than '&': this is k & (KIT_IN_FIRE == 0); write (k & KIT_IN_FIRE) == 0",
     );
     warning(
         &program(&format!("{k}    if (k == KIT_IN_LEFT | KIT_IN_FIRE)\n        kit_cls(0);")),
-        KIT1,
+        BASE_KIT,
         "'==' binds tighter than '|': this is (k == KIT_IN_LEFT) | KIT_IN_FIRE; write k == (KIT_IN_LEFT | KIT_IN_FIRE)",
     );
     // Brackets: no warning.
-    clean(&program(&format!("{k}    if ((k & KIT_IN_FIRE) == 0)\n        kit_cls(0);")), KIT1);
+    clean(&program(&format!("{k}    if ((k & KIT_IN_FIRE) == 0)\n        kit_cls(0);")), BASE_KIT);
 }
 
 /// ERGONOMICS §3 #9: a name from a Kit module the game does not select:
@@ -132,34 +132,34 @@ fn row_09_module_not_selected() {
 /// ERGONOMICS §3 #11: the argument count, with the prototype.
 #[test]
 fn row_11_argument_count() {
-    let e = error(&program("    kit_spr_set(0, 10, 20, 0, 0xF8);"), KIT1, "main.c:6:5: kit_spr_set: 5 arguments given, 6 expected");
+    let e = error(&program("    kit_spr_set(0, 10, 20, 0, 0xF8);"), BASE_KIT, "main.c:6:5: kit_spr_set: 5 arguments given, 6 expected");
     assert!(e.contains("note: kit.h:") && e.contains("kit_spr_set(uint8_t slot, uint8_t x, uint8_t y,"), "{e}");
-    error(&program("    kit_cls();"), KIT1, "kit_cls: 0 arguments given, 1 expected");
+    error(&program("    kit_cls();"), BASE_KIT, "kit_cls: 0 arguments given, 1 expected");
 }
 
 /// ERGONOMICS §3 #15: `kit_rand()` (its seed output left out).
 #[test]
 fn row_15_optional_output_left_out() {
-    clean(&program("    kit_cls(kit_rand() & 7);"), KIT1);
+    clean(&program("    kit_cls(kit_rand() & 7);"), BASE_KIT);
 }
 
 /// ERGONOMICS §3 #17 (and #19's C half): a misspelt or wrongly cased
 /// routine is one error with the right name.
 #[test]
 fn row_17_misspelt_routine() {
-    let e = error(&program("    kit_spr_sett(0, 10, 20, 0, 0xF8, 0x42);"), KIT1, "'kit_spr_sett' undeclared: did you mean kit_spr_set (kit.h)?");
+    let e = error(&program("    kit_spr_sett(0, 10, 20, 0, 0xF8, 0x42);"), BASE_KIT, "'kit_spr_sett' undeclared: did you mean kit_spr_set (kit.h)?");
     assert!(e.starts_with("1 C error"), "{e}");
-    error(&program("    KIT_CLS(0);"), KIT1, "'KIT_CLS' undeclared: did you mean kit_cls (kit.h)?");
-    error(&program("    if (kit_in_nw)\n        kit_cls(0);"), KIT1, "'kit_in_nw' undeclared: did you mean kit_in_new or kit_in_now (kit.h)?");
-    error(&program("    kit_cls(KIT_IN_FIRA);"), KIT1, "'KIT_IN_FIRA' undeclared: did you mean KIT_IN_FIRE?");
+    error(&program("    KIT_CLS(0);"), BASE_KIT, "'KIT_CLS' undeclared: did you mean kit_cls (kit.h)?");
+    error(&program("    if (kit_in_nw)\n        kit_cls(0);"), BASE_KIT, "'kit_in_nw' undeclared: did you mean kit_in_new or kit_in_now (kit.h)?");
+    error(&program("    kit_cls(KIT_IN_FIRA);"), BASE_KIT, "'KIT_IN_FIRA' undeclared: did you mean KIT_IN_FIRE?");
 }
 
 /// ERGONOMICS §3 #20, the C half: a constant that does not fit a byte
 /// parameter.
 #[test]
 fn row_20_constant_out_of_range() {
-    warning(&program("    kit_cls(300);"), KIT1, "300 does not fit colour (uint8_t, 0-255): it becomes 44");
-    warning(&program("    kit_print_glyph(65, -1, 3, 0x47);"), KIT1, "-1 does not fit col (uint8_t, 0-255): it becomes 255");
+    warning(&program("    kit_cls(300);"), BASE_KIT, "300 does not fit colour (uint8_t, 0-255): it becomes 44");
+    warning(&program("    kit_print_glyph(65, -1, 3, 0x47);"), BASE_KIT, "-1 does not fit col (uint8_t, 0-255): it becomes 255");
 }
 
 /// ERGONOMICS §3 #21, the C half: a constant that breaks `requires`.
@@ -185,17 +185,17 @@ fn row_23_callback_shape() {
 /// writes names the routine that does.
 #[test]
 fn row_25_37_kit_maintained_variables_and_fields() {
-    error(&program("    kit_in_now = 5;"), KIT1, "kit_in_now is set by kit_read_input; games read it");
-    error(&program("    kit_frames = 0;"), KIT1, "kit_frames is set by kit_isr; games read it");
-    error(&program("    kit_spr[0].and_mask = 0xF8;"), KIT1, "and_mask is set by kit_spr_paint; games read it");
+    error(&program("    kit_in_now = 5;"), BASE_KIT, "kit_in_now is set by kit_read_input; games read it");
+    error(&program("    kit_frames = 0;"), BASE_KIT, "kit_frames is set by kit_isr; games read it");
+    error(&program("    kit_spr[0].and_mask = 0xF8;"), BASE_KIT, "and_mask is set by kit_spr_paint; games read it");
     // Fields the game owns stay writable.
-    clean(&program("    kit_spr[0].x = 10;"), KIT1);
+    clean(&program("    kit_spr[0].x = 10;"), BASE_KIT);
 }
 
 /// ERGONOMICS §3 #26, the C half: a Kit constant is named.
 #[test]
 fn row_26_writing_a_constant() {
-    error(&program("    KIT_IN_FIRE = 5;"), KIT1, "KIT_IN_FIRE is a constant");
+    error(&program("    KIT_IN_FIRE = 5;"), BASE_KIT, "KIT_IN_FIRE is a constant");
 }
 
 /// ERGONOMICS §3 #29: `const` data to a Kit routine: no warning (typed
@@ -214,9 +214,9 @@ fn row_30_integer_and_address_mixed_up() {
     let Err(e) = with_sound(&program("    kit_sfx_play(12, 1);")) else { panic!("built") };
     assert!(e.contains("kit_sfx_play: effect is an address (const kit_sfx_step *), and 12 is an integer"), "{e}");
     let main = "#include <stdint.h>\n#include \"kit.h\"\nstatic const char title[] = \"HI\";\nint main(void)\n{\n    kit_cls(title);\n    for (;;) {}\n}\n";
-    error(main, KIT1, "kit_cls: colour is a number (uint8_t), and title is an address");
+    error(main, BASE_KIT, "kit_cls: colour is a number (uint8_t), and title is an address");
     // 0 is the null pointer (an output left out).
-    clean(&program("    kit_cls(kit_rand(0) & 7);"), KIT1);
+    clean(&program("    kit_cls(kit_rand(0) & 7);"), BASE_KIT);
 }
 
 /// ERGONOMICS §3 #31: a name from asm.h without `#include "asm.h"`.
@@ -224,7 +224,7 @@ fn row_30_integer_and_address_mixed_up() {
 fn row_31_forgot_asm_h() {
     let gfx = ";@ var gfx_ball:u8[]\ngfx_ball:\n        db 1, 2, 3\n";
     let main = program("    kit_spr_set(0, 10, 20, gfx_ball, 0xF8, 0x42);");
-    match build_with(&main, KIT1, &[("gfx.asm", gfx)]) {
+    match build_with(&main, BASE_KIT, &[("gfx.asm", gfx)]) {
         Ok(_) => panic!("built"),
         Err(e) => assert!(e.contains("'gfx_ball' undeclared: it is in asm.h (generated from gfx.asm); add #include \"asm.h\""), "{e}"),
     }
@@ -233,10 +233,10 @@ fn row_31_forgot_asm_h() {
 /// ERGONOMICS §3 #32, the C half: calling a Kit internal.
 #[test]
 fn row_32_kit_internal() {
-    error(&program("    kit_isr();"), KIT1, "kit_isr is internal to the Kit; games don't call it");
+    error(&program("    kit_isr();"), BASE_KIT, "kit_isr is internal to the Kit; games don't call it");
     // KIT_INTERNAL (the Kit's own tests) declares them.
     let main = "#include <stdint.h>\n#define KIT_INTERNAL\n#include \"kit.h\"\nint main(void)\n{\n    kit_isr();\n    for (;;) {}\n}\n";
-    build(main, KIT1).unwrap_or_else(|e| panic!("{e}"));
+    build(main, BASE_KIT).unwrap_or_else(|e| panic!("{e}"));
 }
 
 /// ERGONOMICS §3 #34, the C half: one file alone (no project build) that

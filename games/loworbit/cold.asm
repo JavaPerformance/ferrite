@@ -1,9 +1,9 @@
-; Low Orbit: the front end (Kit 5) in contended RAM after the Kit's
+; Low Orbit: the Kit front end in contended RAM after the Kit's
 ; blocks (COLD up to the game's code at $7600), as in Swarm; and from
 ; $C000 the rest of the game that the main block has no room for. Low
 ; Orbit draws into the shown screen on both machines (no double buffer:
 ; with the 128K's flip, $C000-$FFFF pages between banks 0 and 7, and the
-; game needs all 48K's RAM: docs/kit2/K6.md), so $C000 up is plain RAM:
+; game needs all 48K's RAM: docs/kit/SCROLLING.md), so $C000 up is plain RAM:
 ; saving and its buffers, the scroll, stamp, camera and script modules,
 ; the scanner, the sound tables, the XOR graphics, the ground's map,
 ; the band's export (layer records, maps, pods), the rings (the ground's,

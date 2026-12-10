@@ -1,4 +1,4 @@
-//! The language service on the real games (docs/studio/UPLAN.md, U7.3a).
+//! The language service on the real games.
 
 mod common;
 
@@ -303,7 +303,7 @@ fn apply(p: &Project, edits: &[TextEdit]) -> HashMap<String, String> {
 
 #[test]
 fn rename_then_build_is_identical() {
-    let scratch = std::path::PathBuf::from("/tmp/claude-0/s/644348934172/scratchpad/u73/rename");
+    let scratch = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("zx-lang-rename-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).unwrap();
     let mut p = open("kit/demo-c");
@@ -535,7 +535,7 @@ fn manifest_keys_and_symbols() {
 /// Build a game's project with some files replaced (an in-memory
 /// scratch copy, also written under the scratchpad for inspection).
 fn build_with(fg: ferrite_games::project::Project, files: &HashMap<String, String>, tag: &str) -> (Vec<zx_pack::OutputFile>, Vec<zx_pack::OutputFile>) {
-    let scratch = std::path::PathBuf::from("/tmp/claude-0/s/644348934172/scratchpad/u73").join(tag);
+    let scratch = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("zx-lang-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).unwrap();
     for (p, t) in files {
@@ -809,5 +809,24 @@ fn quick_fixes() {
         let mut c2 = loose("c.asm", &t);
         let d = c2.check("c.asm");
         assert!(!d.iter().any(|x| x.source == "contract" && x.message.contains("BC")), "{t}\n{d:#?}");
+    }
+}
+
+#[test]
+fn editing_projects_with_assets_resolves_game_labels_before_the_first_build() {
+    for (source, program) in [
+        ("main.asm", " org $8000\nstart: ld hl,lookup\n ret\n"),
+        ("main.c", "#include \"assets.h\"\nint main(void) { return lookup[0]; }"),
+        ("main.bas", "#include \"assets.bas\"\nPRINT lookup(0)\n"),
+    ] {
+        let mut p = Project::with_files(Box::new(move |path| match path {
+            "ferrite-game.toml" => Ok(format!("name = \"test\"\nsource = \"{source}\"\n[assets]\nlookup = \"lookup.bin\"").into_bytes()),
+            "lookup.bin" => Ok(vec![42]),
+            name if name == source => Ok(program.as_bytes().to_vec()),
+            _ => Err(std::io::Error::other("file is absent")),
+        }), Box::new(|_| Ok(Vec::new())));
+        let diagnostics = p.check(source);
+        assert!(diagnostics.iter().all(|d| d.severity != Severity::Error), "{source}: {diagnostics:?}");
+        assert!(p.build().ok);
     }
 }

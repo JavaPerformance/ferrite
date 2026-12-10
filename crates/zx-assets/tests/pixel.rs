@@ -180,7 +180,7 @@ fn masks_and_preshifts_against_hand_checked_bytes() {
     plain.shifts = 8;
     let p = pixel::preshifts(&plain);
     assert_eq!(&pixel::copy_bytes(&p[3])[..4], &[0xE0, 0x06, 0x1F, 0x00]);
-    // The engines' bytes: Sprites 2's frame size; Sprites 1 only for 16x16.
+    // Only the animated format accepts this image size.
     let costs = pixel::engine_costs(&s);
     assert_eq!(costs[0].bytes, None);
     assert_eq!(costs[1].bytes, Some(zx_gfx::anim::frame_bytes(&s.flattened(), 8)));
@@ -335,7 +335,7 @@ fn converter_makes_screens_within_the_attribute_rules() {
 /// from the U5.1 demo file, whose mask is kept as the ink is drawn).
 #[test]
 fn flipping_twice_gives_the_item_back() {
-    let t = std::fs::read_to_string(format!("{}/../../docs/studio/ux/u51/demo/u51.zxa", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let t = std::fs::read_to_string(format!("{}/tests/fixtures/pixel/u51.zxa", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let mut d = zx_assets::text::parse(&t).unwrap();
     for _ in 0..2 {
         let op = pixel::transform(&d, "robot_a", 0, None, pixel::Transform::FlipV).unwrap();
@@ -351,7 +351,7 @@ fn flipping_twice_gives_the_item_back() {
 /// A screen cut into tiles: one copy of each, the map covering every cell.
 #[test]
 fn a_screen_cut_into_tiles() {
-    let t = std::fs::read_to_string(format!("{}/../../docs/studio/ux/u51/demo/u51.zxa", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let t = std::fs::read_to_string(format!("{}/tests/fixtures/pixel/u51.zxa", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let d = zx_assets::text::parse(&t).unwrap();
     let Some(zx_assets::model::Item::Screen(sc)) = d.get("loading") else { panic!() };
     let (set, map) = pixel::tiles_from_screen("cut", sc, 8, true).unwrap();

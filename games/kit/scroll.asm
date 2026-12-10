@@ -1,7 +1,6 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - scrolling (scl_): playfields that move, drawn
-; again whole every update (the full-redraw model, docs/kit2/PLAN.md
-; §4.11): up to SCL_MAX layers, each a band or window of the screen
+; Ferrite Game Kit - scrolling (scl_): playfields that move, drawn
+; again whole every update (full redraw): up to SCL_MAX layers, each a band or window of the screen
 ; copied from a ring of pre-drawn lines at the camera's position.
 ; The playfield is one colour (attributes are the game's); sprites go on
 ; top with no erase (scl_stamp), since the next update draws the layer
@@ -31,7 +30,7 @@
 ; as the camera reaches them (at most 8 columns an update; more is a
 ; jump: all again). Steps are 8 pixels, or 2 with SCL_FINE: four phases
 ; of the ring, phase s the picture moved 2s pixels left (the spike's
-; measured best way to move 2 pixels: K6.md). Line L of phase s is at
+; measured best way to move 2 pixels: SCROLLING.md). Line L of phase s is at
 ; ring + (L x phases + s) x stride; stride 32, or 64 with SCL_WIDE: a
 ; pattern's line twice (one copy run a line instead of two, 10 % faster,
 ; twice the memory), a map's ring 64 columns (a fine map layer shows
@@ -62,7 +61,7 @@
 ; which may tear but never costs a frame; the 128K's flip needs no
 ; timing at all.
 ;
-; Measured (tests/kit6_window.rs on the machines, docs/kit2/K6.md),
+; Measured (tests/scrolling_window.rs on the machines, docs/kit/SCROLLING.md),
 ; medians: a 2-pixel 24 x 16-cell window 107 kT on the 48K (16.7 fps,
 ; chasing the beam), 91 kT on the 128K (25 fps); a 32 x 5-cell strip 31
 ; / 34 kT and a 3-layer band 22 / 38 kT (50 fps on both); a new map
@@ -463,7 +462,7 @@ scl_retile:
 ; ---------------------------------------------------------------------
 ; scl_view: scl_stamp draws in byte columns left .. right - 1, lines
 ; top .. bottom - 1 (scl_init: the whole screen); usually the layers'
-; band, the sky being Sprites 2's (spr_view).
+; band, the sky being the animated renderer's (spr_view).
 ;@ scl_view(A=left:u8, E=right:u8, C=top:u8, B=bottom:u8)
 ;@   clobbers HL
 ;@   cost 66

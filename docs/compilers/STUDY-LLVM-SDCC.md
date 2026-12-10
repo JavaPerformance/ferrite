@@ -9,11 +9,6 @@ takes `-Oz`), zxc release and `-Os` built from the tree at 04:02.
 **Measured** means counted from listings. **Estimated** means a
 heuristic count or a hand calculation, with its method given.
 
-> **Decision (user, 2026-12-08):** candidates 1 and 2 ("no brainers")
-> are being built as M12a, with 9 for the scoreboard. 3-6b are proposed
-> as M12b; register allocation (8) is recommended for after 1.0. Plan and
-> status: PROGRESS.md, "M12".
-
 ## Findings in brief
 
 1. **The scoreboard's 1.8x size gap is mostly the runtime library, not
@@ -81,10 +76,7 @@ heuristic count or a hand calculation, with its method given.
 
 ## Method and scripts
 
-> **Scripts kept:** the scripts, the shim headers and the full listings are copied to `docs/compilers/study/`. The scratch paths below were the working copies.
-
-All the scripts are in `/tmp/claude-0/s/644348934172/scratchpad/study/`
-(session scratch). Copy them if they should be kept.
+The [analysis scripts and archived listings](study/) accompany the measurements. `collect.py` uses `zxc` on `PATH`, or the executable specified by `ZXC`.
 
 | script | what |
 |---|---|

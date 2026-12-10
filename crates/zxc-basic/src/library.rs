@@ -1,6 +1,6 @@
 //! The library includes zxc provides (`#include <name>`): zxc's own
-//! modules, written from zxbc's public documentation and its observed
-//! behaviour only (clean room: zxbc's sources are never read). Each is
+//! modules, written from the Boriel ZX BASIC documentation and the observed
+//! behaviour of zxbc. See `licenses/boriel/README.md` for upstream attribution. Each is
 //! BASIC (with inline ASM where needed) compiled with the program; a
 //! `#pragma zxc_library = "..."` line in one enables the built-ins it
 //! stands for (`point`, `attr`, `screen`).

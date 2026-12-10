@@ -27,6 +27,8 @@ SUB drawBoard
         ink_tile(9,2+x*3,5,66+wantedHue(x))
         FOR y=0 TO 7
             light=transmitted(pane(x),y,sun)
+            ' The row shifts both hues equally. One aligned pane therefore
+            ' counts all eight beds in its column towards the target of 80.
             need=(wantedHue(x)+y) MOD 3
             IF light=need THEN
                 bedsReady=bedsReady+1

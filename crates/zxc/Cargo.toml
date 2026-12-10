@@ -1,4 +1,6 @@
 [package]
+authors.workspace = true
+license.workspace = true
 name = "zxc"
 version = "0.1.0"
 edition = "2024"
@@ -11,6 +13,8 @@ default = ["run"]
 run = ["dep:zx"]
 
 [dependencies]
+zx-assets = { path = "../zx-assets" }
+zx-music = { path = "../zx-music", features = ["cue-bank"] }
 zxc-ir = { path = "../zxc-ir" }
 zxc-z80 = { path = "../zxc-z80" }
 zxc-c = { path = "../zxc-c" }

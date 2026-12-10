@@ -36,6 +36,8 @@
 //! `.fdbg` debug info) and the list of files read; errors point at the
 //! original files and lines.
 
+pub mod assets;
+
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -308,6 +310,8 @@ pub fn build_project_adjusted(
     list: &dyn Fn(&str) -> io::Result<Vec<String>>,
     adjust: &dyn Fn(&mut Options),
 ) -> Result<ProjectBuild, ProjectFailure> {
+    let assets = assets::Assets::prepare(manifest,read)?;
+    let read = &|name: &str| assets.read(name,read);
     let mut files: Vec<String> = Vec::new();
     let mut asm = AsmInput::default();
     let mut c: Vec<SourceFile> = Vec::new();
@@ -398,6 +402,7 @@ pub fn build_project_adjusted(
         }
         None => None,
     };
+    assets.attach(&mut asm, &mut files, &mut generated, &mut headers);
     // `asm.h`: the project's own asm routines with `;@` contracts.
     let mut asm_h_warnings: Vec<String> = Vec::new();
     if compiled {

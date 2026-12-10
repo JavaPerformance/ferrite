@@ -1,5 +1,5 @@
 //! zx-lang: the studio's language service for asm, C and BASIC, with no
-//! UI (docs/studio/UPLAN.md, U7.3). Plain data in, plain data out:
+//! UI. Plain data in, plain data out:
 //! positions are (line, column in characters), 0-based, and every span
 //! also carries byte offsets. Built on the real front ends: `zxc-c`'s
 //! preprocessor and parser (with its opt-in name index), `zxc-basic`'s

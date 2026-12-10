@@ -41,11 +41,6 @@ pub mod model_preview;
 pub mod music;
 pub const STUDIO_AI_REFERENCE: &str = include_str!("../../../../docs/studio/AI-REFERENCE.md");
 
-/// The overview accompanies each model turn. Detailed procedures remain available on demand.
-fn ai_turn_reference() -> &'static str {
-    STUDIO_AI_REFERENCE.split_once("\n## Operating procedures").map_or(STUDIO_AI_REFERENCE, |(overview, _)| overview)
-}
-
 pub mod netplay;
 mod overlay;
 // S1 phases 2-3: the Statistics tab's lab sections.
@@ -53,6 +48,7 @@ pub mod perf_lab;
 pub mod periph;
 pub mod project;
 mod project_files;
+mod project_assets;
 mod project_tests;
 pub mod start;
 /// U3: the lessons, "one line, three ways", the settings (F15).
@@ -118,6 +114,13 @@ pub type Waker = std::sync::Arc<dyn Fn() + Send + Sync>;
 pub enum Action {
     /// Show a tab (a message's button).
     ShowTab(TabId),
+    EditMusicFile(PathBuf),
+    AssetSettings(PathBuf),
+    SaveMusicAs { name: String, data: Vec<u8> },
+    ChooseGameAsset,
+    UseMusicAsset,
+    UseGraphicsAsset(std::path::PathBuf),
+    UseExportAsset { name: String, data: Vec<u8> },
     /// Time travel: the timeline, the Time travel tab, replays.
     Travel(travel::TravelAct),
     /// The Playtest tab's "Open replay": the replay, paused at this frame.
@@ -159,6 +162,8 @@ pub enum Action {
     /// A command of the key registry, as its key runs it (the palette).
     Shortcut(keys::Command),
     Screenshot,
+    #[cfg(target_os = "linux")]
+    InstallDesktopLauncher,
     Quit,
     Model(zx::Model),
     Reset {
@@ -361,6 +366,8 @@ pub struct Ui {
     /// The 3D model preview window (Files tree: a model's context menu).
     pub model_preview: model_preview::ModelPreview,
     pub music: music::MusicStudio,
+    asset_form: Option<project_assets::Form>,
+    creative_tabs: std::collections::HashMap<TabId, bool>,
     pub monitor_detached: bool,
     pub project: project::ProjectWindow,
     #[cfg(feature = "ai")]
@@ -444,6 +451,8 @@ struct TabCtx<'a, 'b> {
     cfg: &'a mut Config,
     input: &'a UiInput<'b>,
     actions: &'a mut Vec<Action>,
+    /// The current Studio context for the docked co-composer.
+    overview: &'a str,
     /// The dock being drawn.
     side: DockSide,
 }
@@ -469,7 +478,7 @@ impl dock::Tabs for TabCtx<'_, '_> {
 
     fn show(&mut self, tab: TabId, ui: &mut egui::Ui) {
         if ui.rect_contains_pointer(ui.clip_rect()) && ui.input(|i| i.pointer.any_pressed()) {
-            self.ui.help.browser.last_tab = Some(tab);
+            self.ui.select_editor(tab);
         }
         let need = min_width(tab);
         if need > 0.0 && ui.available_width() < need * 0.8 {
@@ -481,7 +490,7 @@ impl dock::Tabs for TabCtx<'_, '_> {
                 }
             });
         }
-        self.ui.tab_ui(tab, ui, self.cfg, self.input, self.actions);
+        self.ui.tab_ui(tab, ui, self.cfg, self.input, self.actions, self.overview);
     }
 }
 
@@ -520,6 +529,8 @@ impl Ui {
             studio: studio::GraphicsStudio::default(),
             model_preview: model_preview::ModelPreview::default(),
             music: music::MusicStudio::default(),
+            asset_form: None,
+            creative_tabs: Default::default(),
             monitor_detached: false,
             project: project::ProjectWindow::default(),
             #[cfg(feature = "ai")]
@@ -586,8 +597,24 @@ impl Ui {
     /// Show a tab (opening it, unfolding its dock; play mode switches to
     /// the studio).
     pub fn open_tab(&mut self, tab: TabId) {
-        self.help.browser.last_tab = Some(tab);
+        self.select_editor(tab);
         self.requests.push(Request::Focus(tab));
+    }
+
+    fn select_editor(&mut self, tab: TabId) {
+        self.help.browser.last_tab = Some(tab);
+        self.music.select_editor(tab);
+        self.studio.select_editor(tab);
+    }
+
+    pub fn music_file_opened(&mut self, path: std::path::PathBuf, bytes: Vec<u8>) {
+        self.music.file_opened(path, bytes);
+        if !self.music.open { self.open_tab(self.music.selected_view()); }
+    }
+
+    pub fn graphics_file_opened(&mut self, target: studio::OpenTarget, path: std::path::PathBuf, bytes: Vec<u8>, cfg: &mut Config) {
+        self.studio.file_opened(target, path, bytes, cfg);
+        if !self.studio.open { self.open_tab(self.studio.selected_view()); }
     }
 
     fn help_topic(&self, layout: &LayoutCfg) -> help::tasks::Task {
@@ -610,7 +637,7 @@ impl Ui {
             }
             Run::Animation => {
                 self.studio.show_animation();
-                self.open_tab(TabId::Studio);
+                self.open_tab(TabId::AssetEditor);
             }
             Run::Tab(t) => self.open_tab(t),
             Run::Key(c) => {
@@ -643,7 +670,7 @@ impl Ui {
 
     /// The machine chip's popover: each setting Ferrite changed for this
     /// game, where it came from and an undo; the user's own non-default
-    /// settings; "Reset to my defaults" (UX.md §10.3 rules 4, 5 and 7).
+    /// settings; "Reset to my defaults".
     /// What is set for this game and why (each with an undo), what
     /// detection found but left off, and the user's own settings: the top
     /// of the Hardware tab.
@@ -711,7 +738,7 @@ impl Ui {
         }
     }
 
-    /// The Hardware tab (UX.md §10.3, U1-16): the machine, whose settings
+    /// The Hardware tab: the machine, whose settings
     /// these are, what is set for this game and why, then the sections,
     /// the CPU speed and the machine for a tape.
     fn hardware_tab(&mut self, ui: &mut egui::Ui, cfg: &mut Config, st: &crate::emu::Status, actions: &mut Vec<Action>) {
@@ -808,7 +835,7 @@ impl Ui {
         match std::fs::read(&path) {
             Ok(bytes) => {
                 self.studio.file_opened(target, path, bytes, cfg);
-                self.open_tab(TabId::Studio);
+                self.open_tab(self.studio.selected_view());
             }
             Err(e) => self.note(messages::Note::failed("open", &path, e)),
         }
@@ -817,7 +844,7 @@ impl Ui {
     /// Show the graphics studio's sprite editor ("Edit sprites").
     pub fn show_sprite_editor(&mut self) {
         self.studio.show_sprites();
-        self.open_tab(TabId::Studio);
+        self.open_tab(TabId::Sprites);
     }
 
     /// Show a tab, or close it when it is the one showing (F-keys).
@@ -833,9 +860,13 @@ impl Ui {
         self.requests.push(Request::Mode(mode));
     }
 
-    /// A game was loaded: if the studio only came up for a tab opened in
-    /// play mode (the library...), go back to playing.
-    pub fn game_loaded(&mut self) {
+    /// Called after the machine accepts the file, including deferred Library
+    /// loads and project runs. A screen import or disk insertion is not a
+    /// request to type into the guest.
+    pub fn media_loaded(&mut self, ctx: &egui::Context, kind: zx::LoadKind) {
+        if matches!(kind, zx::LoadKind::Tape | zx::LoadKind::Snapshot) {
+            self.focus.set(ctx, focus::Owner::Spectrum);
+        }
         if std::mem::take(&mut self.return_to_play) {
             self.requests.push(Request::Mode(UiMode::Play));
         }
@@ -846,6 +877,7 @@ impl Ui {
 
     /// The open flag behind each tab.
     pub fn tab_flag(&mut self, tab: TabId) -> &mut bool {
+        if tab.is_creative_view() { return self.creative_tabs.entry(tab).or_default(); }
         match tab {
             TabId::Project => &mut self.project.open,
             TabId::Output => &mut self.project.output_open,
@@ -898,6 +930,20 @@ impl Ui {
     /// At start: the tabs the saved layout has are open again (those that
     /// make no sense without their context, like an export, are dropped).
     pub fn restore_layout(&mut self, layout: &mut LayoutCfg) {
+        // Keep the dock, order and selection from layouts saved with grouped tabs.
+        for (group, first_view) in [(TabId::Music, TabId::Tracker), (TabId::Studio, TabId::ImageConverter)] {
+            if let Some(side) = layout.side_of(group) {
+                if layout.side_of(first_view).is_some() {
+                    layout.remove(group);
+                } else {
+                    let dock = layout.dock_mut(side);
+                    for tab in dock.tabs.iter_mut().chain(dock.active.iter_mut()) {
+                        if *tab == group { *tab = first_view; }
+                    }
+                }
+            }
+        }
+        layout.sanitize();
         if let Some(tab) = layout.workspace_tab() { *self.tab_flag(tab) = true; }
         for t in layout.tabs().collect::<Vec<_>>() {
             if t.available() && t.info().restore {
@@ -923,7 +969,7 @@ impl Ui {
             })
         };
         // U5.0: Grab from the emulator reads the published memory.
-        let grab = (layout.visible(TabId::Studio) && self.studio.wants_memory()).then(DebugView::default);
+        let grab = ((layout.visible(TabId::Studio) && self.studio.wants_memory()) || (layout.visible(TabId::AssetEditor) && self.studio.gfx.wants_memory())).then(DebugView::default);
         // S6: the Memory budget: the memory, and the writes since load.
         let budget = layout.visible(TabId::MemBudget) && self.mem_budget.open;
         let view = self.debug.view(shown).or(grab).map(|mut v| {
@@ -1034,6 +1080,7 @@ impl Ui {
                 Request::Toggle(t) if layout.visible(t) => *self.tab_flag(t) = false,
                 Request::Focus(t) | Request::Toggle(t) => {
                     *self.tab_flag(t) = true;
+                    if t.is_creative_view() { self.start = false; }
                     if layout.side_of(t).is_none() {
                         layout.place(t, self.dock.home(t), None);
                     }
@@ -1076,7 +1123,7 @@ impl Ui {
                 }
             }
         }
-        for t in TabId::ALL {
+        for t in TabId::all() {
             if layout.workspace_tab() == Some(t)
                 || (layout.graphics_workspace && matches!(t, TabId::Export | TabId::SpriteImport))
                 || !t.available() {
@@ -1103,7 +1150,6 @@ impl Ui {
         #[cfg(feature = "library")]
         self.library.update(ctx, cfg, actions);
         self.studio.update(ctx);
-        self.music.update(ctx);
         self.project.update(ctx, &mut self.debug.symbols, actions);
         if let Some((text, failed)) = self.project.reloaded.take() {
             self.toast(if failed { Level::Warning } else { Level::Info }, text);
@@ -1153,8 +1199,12 @@ impl Ui {
         cfg: &mut Config,
         input: &UiInput<'_>,
         actions: &mut Vec<Action>,
+        overview: &str,
     ) {
         let st = input.status;
+        if matches!(tab, TabId::AssetEditor | TabId::Tracker | TabId::PianoRoll | TabId::Cues | TabId::MusicExport) {
+            self.asset_bar(ui, tab, actions);
+        }
         let dbg = |s: &mut Self, t: DebugTab, ui: &mut egui::Ui, cfg: &mut Config, actions: &mut Vec<Action>| {
             let project = &s.project;
             // (The frame timeline's point opens its source line too.)
@@ -1221,16 +1271,26 @@ impl Ui {
                 let dir = self.project.dir();
                 self.debug.source.ui(ui, st, actions, dir)
             }
-            TabId::Studio => {
+            t if t == TabId::Studio || TabId::GRAPHICS_VIEWS.contains(&t) => {
                 // U5.0: the Animation editor's project, grab and live reload.
                 let dir = self.project.dir();
                 let project = &self.project;
                 let env = gfx::Env { project: dir.as_deref(), snapshot: st.debug.as_ref(), live_reads: &|f| project.live_reads(f) };
-                self.studio.ui_with(ui, actions, &env);
+                if t == TabId::Studio { self.studio.ui_with(ui, actions, &env); }
+                else { self.studio.view_ui(t, ui, actions, &env); }
             }
             TabId::Export => self.studio.export_ui(ui, &mut self.assembler, actions),
             TabId::SpriteImport => self.studio.import_ui(ui, actions),
             TabId::Music => self.music.ui(ui, &mut self.assembler, actions),
+            TabId::Composer => {
+                #[cfg(feature = "ai")]
+                let designer_key = self.designer.session_key(cfg.ai.backend);
+                #[cfg(not(feature = "ai"))]
+                let designer_key = None;
+                self.music.inspector(ui, &mut music::ComposerEnv { ai: &mut cfg.ai, overview, designer_key });
+            }
+            TabId::SignalMonitors => self.music.signal_strip(ui),
+            t if TabId::MUSIC_VIEWS.contains(&t) => self.music.docked(t, ui, &mut self.assembler, actions),
             TabId::Tape => {
                 machine::line(ui, &self.machine, st, actions);
                 tape::ui(ui, cfg, st, actions, self.wav)
@@ -1314,10 +1374,13 @@ impl Ui {
 
     fn studio_overview(&self, layout: &LayoutCfg, input: &UiInput<'_>) -> String {
         let project = self.project.manifest().map(|p| serde_json::json!({
-            "name": p.name, "title": p.title, "target": format!("{:?}", p.model)
+            "name": p.name, "title": p.title, "target": format!("{:?}", p.model),
+            "source": p.source, "languages": p.source_languages(),
+            "kit": p.kit.as_ref().map(|k| serde_json::json!({"path": k.path, "modules": k.modules.as_deref().map_or_else(|| serde_json::json!("all"), |m| serde_json::json!(m))}))
         }));
         let workspace = layout.workspace_tab().filter(|_| layout.mode == UiMode::Studio);
         let monitor = |left| if self.monitor_detached { "separate window" } else if left { "left" } else { "right" };
+        let graphics_view = TabId::GRAPHICS_VIEWS.into_iter().find(|&tab| layout.visible(tab));
         let visible = |dock: &crate::config::DockCfg| dock.active.filter(|_| dock.expanded);
         serde_json::json!({
             "application": "Ferrite Studio",
@@ -1325,10 +1388,14 @@ impl Ui {
             "studio_docks": if workspace.is_some() { None } else { Some([visible(&layout.left), visible(&layout.right), visible(&layout.bottom)]) },
             "emulated_machine": input.status.model.name(), "emulator_paused": input.status.paused,
             "emulated_frame": input.status.frame, "project": project,
-            "graphics": (layout.visible(TabId::Studio)).then(|| self.studio.ai_overview()),
-            "source_editor_file": if layout.visible(TabId::Assembler) {
-                self.assembler.path().and_then(|p| p.file_name()).and_then(|s| s.to_str())
-            } else { None },
+            "graphics": if layout.visible(TabId::Studio) { Some(self.studio.ai_overview(self.studio.selected_view())) } else { graphics_view.map(|tab| self.studio.ai_overview(tab)) },
+            "music_tabs": TabId::MUSIC_VIEWS.into_iter().filter(|&tab| layout.visible(tab)).map(|t| t.info().title).collect::<Vec<_>>(),
+            "graphics_tabs": TabId::GRAPHICS_VIEWS.into_iter().filter(|&tab| layout.visible(tab)).map(|t| self.studio.ai_overview(t)).collect::<Vec<_>>(),
+            "source_editor_visible": layout.visible(TabId::Assembler),
+            "source_editor_file": self.assembler.path().and_then(|path| {
+                self.project.dir().and_then(|dir| path.strip_prefix(dir).ok().map(|p| p.display().to_string()))
+                    .or_else(|| path.file_name().map(|s| s.to_string_lossy().into_owned()))
+            }),
             "music_view": if workspace == Some(TabId::Music) { Some(self.music.view_name()) } else { None },
             "music_monitor": (workspace == Some(TabId::Music)).then(|| monitor(layout.music_preview_left)),
             "music_desk_preferences": (workspace == Some(TabId::Music)).then(|| serde_json::json!({
@@ -1380,12 +1447,13 @@ impl Ui {
         let previous_workspace = layout.workspace_tab().filter(|_| layout.mode == UiMode::Studio);
         self.swap_requests(&ctx, &mut layout);
         self.sync_tabs(&mut layout);
+        self.music.update(&ctx, TabId::MUSIC_VIEWS.iter().any(|&t| layout.side_of(t).is_some()), layout.visible(TabId::Scopes));
         if layout.mode == UiMode::Studio && layout.workspace_tab().is_some_and(|w| Some(w) != previous_workspace) {
             self.focus.set(&ctx, focus::Owner::Tool);
         }
         self.dock.begin();
         let studio = layout.mode == UiMode::Studio;
-        let swapped = self.swap_lift(&ctx, &mut layout, input);
+        self.swap_lift(&ctx, &mut layout, input);
         self.focus.swapped |= studio && layout.workspace_tab().is_some();
 
         // The menu bar: always in the studio; in play mode (over the
@@ -1459,6 +1527,7 @@ impl Ui {
                     hint.as_ref(),
                     self.messages.counter(),
                     (&chip, auto, &tip),
+                    self.focus.spectrum_has_keys(),
                     cfg.ui.budget_chip,
                     turbo_warning.as_deref(),
                 );
@@ -1476,7 +1545,7 @@ impl Ui {
             if layout.music_workspace {
                 let overview = self.studio_overview(&layout, input);
                 #[cfg(feature = "ai")]
-                let designer_key = self.designer.session_key();
+                let designer_key = self.designer.session_key(cfg.ai.backend);
                 #[cfg(not(feature = "ai"))]
                 let designer_key = None;
                 let env = music::ComposerEnv { ai: &mut cfg.ai, overview: &overview, designer_key };
@@ -1495,11 +1564,12 @@ impl Ui {
             } else {
                 // The docks: the sides first (full height), then the bottom
                 // (under the picture only).
+                let overview = if layout.visible(TabId::Composer) { self.studio_overview(&layout, input) } else { String::new() };
                 let mut dock = std::mem::take(&mut self.dock);
                 for side in [DockSide::Left, DockSide::Right, DockSide::Bottom] {
-                    let mut tabs = TabCtx { ui: self, cfg, input, actions: &mut actions, side };
+                    let mut tabs = TabCtx { ui: self, cfg, input, actions: &mut actions, side, overview: &overview };
                     let ev = dock.show(root, window, &mut layout, side, &mut tabs);
-                    if let Some(t) = ev.selected { self.help.browser.last_tab = Some(t); }
+                    if let Some(t) = ev.selected { self.select_editor(t); }
                     if let Some(t) = ev.help { self.help.browser.show_task(help::tasks::for_tab(t)); }
                     for t in ev.closed {
                         *self.tab_flag(t) = false;
@@ -1622,6 +1692,7 @@ impl Ui {
         }
         self.confirm_modal(&ctx, &mut actions);
         self.project.close_dialog(&ctx, &mut actions);
+        self.asset_actions(&ctx, &mut actions);
         machine::question(&ctx, &mut self.machine, &mut actions);
         if self.palette.open {
             let entries = palette::entries(&zx::Model::ALL, self.wav, self.project.project.is_some());
@@ -1635,7 +1706,7 @@ impl Ui {
         }
 
         // The keyboard: clicks in the docks or on the picture, Esc, focused
-        // widgets; the ring around the picture while the Spectrum has it.
+        // widgets and modal dialogs.
         let mut docks = if !workspace_tools.is_empty() { workspace_tools }
             else if studio { self.dock.rects().iter().map(|(_, r)| *r).collect() }
             else { Vec::new() };
@@ -1651,9 +1722,6 @@ impl Ui {
             || self.palette.open
             || self.assembler.modal_open();
         self.focus.after_frame(&ctx, &docks, keys_area, studio, modal);
-        if studio && !self.start && !swapped {
-            self.focus.ring(&ctx, picture, central);
-        }
         self.swap_end(&ctx, cfg, input, &mut actions);
 
         cfg.ui.layout = layout;
@@ -1894,12 +1962,17 @@ impl Ui {
             }
             ui.menu_button("Export", |ui| self.export_menu(ui, st.tape_inserted, actions));
             ui.separator();
+            #[cfg(target_os = "linux")]
+            if ui.button("Install desktop launcher").on_hover_text("Add this copy of Ferrite Studio to your applications menu").clicked() {
+                actions.push(Action::InstallDesktopLauncher);
+                ui.close();
+            }
             if item(ui, "Quit", &keys::hint(Key::Quit)) {
                 actions.push(Action::Quit);
             }
         });
 
-        ids.push(popup_of(&ui.menu_button("View", |ui| self.view_menu(ui, cfg, layout)).response));
+        ids.push(popup_of(&ui.menu_button("View", |ui| self.view_menu(ui, cfg, layout, actions)).response));
 
         ids.push(popup_of(&ui.menu_button("Machine", |ui| {
             for m in zx::Model::ALL {
@@ -1919,21 +1992,19 @@ impl Ui {
                 actions.push(Action::Reset { hard: true });
             }
             if st.tape_inserted && !st.model.is_48k_class() {
-                // The other mode for the tape in the deck (both when it was
-                // inserted while a program ran).
-                let modes: &[zx::Tape128Mode] = match st.tape_start.map(|s| s.mode) {
-                    Some(zx::Tape128Mode::Usr0) => &[zx::Tape128Mode::Basic128],
-                    Some(_) => &[zx::Tape128Mode::Usr0],
-                    None => &[zx::Tape128Mode::Basic128, zx::Tape128Mode::Usr0],
-                };
-                for &mode in modes {
+                for mode in [zx::Tape128Mode::Basic128, zx::Tape128Mode::Usr0, zx::Tape128Mode::Basic48] {
+                    if st.tape_start.is_some_and(|s| s.mode == mode) {
+                        continue;
+                    }
                     let label = match mode {
                         zx::Tape128Mode::Usr0 => "Reload in USR 0 mode",
+                        zx::Tape128Mode::Basic48 => "Reload in 48 BASIC",
                         _ => "Reload in 128 BASIC",
                     };
                     let hint = match mode {
                         zx::Tape128Mode::Usr0 => "Reset and load the tape again from 48 BASIC entered with USR 0 \
                                                   (for 48K games that crash in 128 BASIC; paging and the AY still work)",
+                        zx::Tape128Mode::Basic48 => "Load in 48 BASIC with memory paging locked until reset",
                         _ => "Reset and load the tape again with the 128K menu's tape loader",
                     };
                     if ui.button(label).on_hover_text(hint).clicked() {
@@ -2289,8 +2360,6 @@ impl Ui {
             }
             for (tab, label) in [
                 (TabId::Assembler, "Editor (asm, C, BASIC)"),
-                (TabId::Studio, "Graphics studio"),
-                (TabId::Music, "Music studio"),
                 (TabId::Output, "Build output"),
             ] {
                 if ui.button(label).clicked() {
@@ -2298,10 +2367,15 @@ impl Ui {
                     ui.close();
                 }
             }
-            if ui.button("Animation editor").on_hover_text("Sprites 2 images and animations (.anim files): the graphics studio's Animation editor").clicked() {
-                self.studio.show_animation();
-                self.open_tab(TabId::Studio);
-                ui.close();
+            for (group, views) in [("Music", TabId::MUSIC_VIEWS.as_slice()), ("Graphics", TabId::GRAPHICS_VIEWS.as_slice())] {
+                ui.menu_button(group, |ui| {
+                    for &t in views {
+                        if ui.selectable_label(layout.visible(t), t.info().title).on_hover_text(help::tasks::for_tab(t).tip).clicked() {
+                            self.open_tab(t);
+                            ui.close();
+                        }
+                    }
+                });
             }
             if ui.button("Play report…").on_hover_text("Run automated players on the project’s game and read their findings").clicked() {
                 self.play_report.open = true;
@@ -2628,7 +2702,7 @@ impl Ui {
         }
     }
 
-    fn view_menu(&mut self, ui: &mut egui::Ui, cfg: &mut Config, layout: &mut LayoutCfg) {
+    fn view_menu(&mut self, ui: &mut egui::Ui, cfg: &mut Config, layout: &mut LayoutCfg, actions: &mut Vec<Action>) {
         let studio = layout.mode == UiMode::Studio;
         if ui.add(egui::Button::new("Play mode (just the picture)").selected(!studio).shortcut_text(keys::hint(Key::ToggleMode))).clicked() {
             self.requests.push(Request::Mode(UiMode::Play));
@@ -2636,6 +2710,10 @@ impl Ui {
         }
         if ui.add(egui::Button::new("Studio mode (docks)").selected(studio && layout.workspace_tab().is_none()).shortcut_text(keys::hint(Key::ToggleMode))).clicked() {
             self.requests.push(Request::Mode(UiMode::Studio));
+            ui.close();
+        }
+        if studio && ui.button(if self.monitor_detached { "Dock Spectrum" } else { "Spectrum in separate window" }).clicked() {
+            actions.push(Action::StudioMonitor);
             ui.close();
         }
         ui.checkbox(&mut self.menu_pinned, "Keep the menu bar in play mode");
@@ -2677,19 +2755,24 @@ impl Ui {
         }
         ui.separator();
         ui.menu_button("Tabs", |ui| {
-            for t in TabId::ALL {
-                if !t.available() || matches!(t, TabId::Export | TabId::SpriteImport | TabId::Instructions) {
-                    continue;
+            let mut toggle = |ui: &mut egui::Ui, t: TabId| {
+                let open = layout.workspace_tab() == Some(t) || layout.side_of(t).is_some()
+                    || (t == TabId::Assembler && self.swap.editor.is_some());
+                let info = t.info();
+                if ui.add(egui::Button::new(format!("{}  {}", info.icon, info.title)).selected(open)).clicked() {
+                    self.requests.push(if open { Request::Close(t) } else { Request::Focus(t) });
+                    ui.close();
                 }
-                // (Swapped, the Editor is out of its dock for the frame.)
-                let open = layout.workspace_tab() == Some(t) || layout.side_of(t).is_some() || (t == TabId::Assembler && self.swap.editor.is_some());
-                let label = format!("{}  {}", t.info().icon, t.info().title);
-                if ui.add(egui::Button::new(label).selected(open)).clicked() {
-                    if open {
-                        self.requests.push(Request::Close(t));
-                    } else {
-                        self.requests.push(Request::Focus(t));
-                    }
+            };
+            ui.menu_button("Music", |ui| {
+                for t in TabId::MUSIC_VIEWS { toggle(ui, t); }
+            });
+            ui.menu_button("Graphics", |ui| {
+                for t in TabId::GRAPHICS_VIEWS { toggle(ui, t); }
+            });
+            for t in TabId::all() {
+                if t.available() && !t.is_creative_view() && !matches!(t, TabId::Export | TabId::SpriteImport | TabId::Instructions) {
+                    toggle(ui, t);
                 }
             }
         });
@@ -2761,7 +2844,9 @@ pub fn open_windows(ui: &mut Ui, list: &[String]) {
         match w.as_str() {
             #[cfg(feature = "library")]
             "library" => ui.open_tab(TabId::Library),
-            "studio" => ui.open_tab(TabId::Studio),
+            "studio" => ui.open_tab(ui.studio.selected_view()),
+            "graphics-workspace" => ui.open_tab(TabId::Studio),
+            "music-workspace" => ui.open_tab(TabId::Music),
             // S5: the Playtest tab; `playtest:DIR` a session's results,
             // `playtest-game:PATH` the game, `playtest-run:PATH` a
             // playtest of it started (2 runs of 0.5 min).
@@ -2799,11 +2884,11 @@ pub fn open_windows(ui: &mut Ui, list: &[String]) {
             "clash" => {
                 ui.studio.show_animation();
                 ui.studio.gfx.clash.open = true;
-                ui.open_tab(TabId::Studio);
+                ui.open_tab(ui.studio.selected_view());
             }
             "anim" => {
                 ui.studio.show_animation();
-                ui.open_tab(TabId::Studio);
+                ui.open_tab(ui.studio.selected_view());
             }
             // The animation studio (U5.3): `motion`, `motion:PATH` (with a
             // file), `motion-view:keys|paths|frames|rig`, `motion-seq:NAME`,
@@ -2812,13 +2897,13 @@ pub fn open_windows(ui: &mut Ui, list: &[String]) {
                 ui.studio.show_animation();
                 ui.studio.gfx.motion.open = true;
                 ui.studio.gfx.clash.open = false;
-                ui.open_tab(TabId::Studio);
+                ui.open_tab(ui.studio.selected_view());
             }
             s if s.starts_with("motion:") => {
                 ui.studio.open_asset(std::path::Path::new(&s[7..]));
                 ui.studio.gfx.motion.open = true;
                 ui.studio.gfx.clash.open = false;
-                ui.open_tab(TabId::Studio);
+                ui.open_tab(ui.studio.selected_view());
             }
             s if s.starts_with("motion-view:") => {
                 let m = &mut ui.studio.gfx.motion;
@@ -2850,26 +2935,26 @@ pub fn open_windows(ui: &mut Ui, list: &[String]) {
                     Ok(bytes) => ui.studio.gfx.import_external(target, path, &bytes),
                     Err(e) => ui.note(messages::Note::failed("open", path, e)),
                 }
-                ui.open_tab(TabId::Studio);
+                ui.open_tab(ui.studio.selected_view());
             }
             s if s.starts_with("anim:") => {
                 ui.studio.open_asset(std::path::Path::new(&s[5..]));
-                ui.open_tab(TabId::Studio);
+                ui.open_tab(ui.studio.selected_view());
             }
             "studio-export" => {
                 ui.studio.show_sprite_export();
                 ui.open_tab(TabId::Export);
             }
-            "music" => ui.open_tab(TabId::Music),
+            "music" => ui.open_tab(ui.music.selected_view()),
             // U6.1: `music:VIEW` (tracker, roll, piano, machines, scopes)
             // and settings for screenshots (ui/music/mod.rs `open_view`).
             s if s.starts_with("music:") => {
                 ui.music.open_view(&s[6..]);
-                ui.open_tab(TabId::Music);
+                ui.open_tab(ui.music.selected_view());
             }
             "music-play" => {
                 ui.music.open_playing();
-                ui.open_tab(TabId::Music);
+                ui.open_tab(ui.music.selected_view());
             }
             "project" => ui.open_tab(TabId::Project),
             "project-build" => {
@@ -3331,7 +3416,7 @@ mod tests {
             frame(&ctx, &mut ui, &mut cfg, 1600, 1000, 1.0, 0.1);
             assert_eq!(cfg.ui.layout.mode, UiMode::Studio);
             assert!(cfg.ui.layout.visible(TabId::Library));
-            ui.game_loaded();
+            ui.media_loaded(&ctx, zx::LoadKind::Tape);
             frame(&ctx, &mut ui, &mut cfg, 1600, 1000, 1.0, 0.2);
             assert_eq!(cfg.ui.layout.mode, UiMode::Play, "back to playing");
         }

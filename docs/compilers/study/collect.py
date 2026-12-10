@@ -10,7 +10,7 @@ Each config writes OUTDIR/<config>/<stem>.json:
 import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
-ZXC = "/root/thingy/ferrite/target/agent-study/release/zxc"
+ZXC = os.environ.get("ZXC", "zxc")
 HI_ALLOCS = os.environ.get("HI_ALLOCS", "100000")
 CONFIGS = {
     "zxc-rel": ["--release"],

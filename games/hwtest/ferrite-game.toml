@@ -15,3 +15,6 @@ border    = 0
 paper     = 0
 ink       = 7
 entry     = "start"
+
+[controls]
+start = "The hardware checks start automatically. Read the result codes on screen."

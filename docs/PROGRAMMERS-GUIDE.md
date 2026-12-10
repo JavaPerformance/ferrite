@@ -2,7 +2,7 @@
 
 ## Build a game you can steer
 
-In the Project tab, choose New and a Game Kit template. Pick C if you want to work through the example below. BASIC and assembler have versions of the same game. Create the project in a folder you own. Choose Build & Run. On the 48K, look for two bouncing balls and a ship. Click the Spectrum picture, then use O and P for left and right, Q and A for up and down, and Space for a sound.
+In the Project tab, choose New and a Game Kit template. Pick C if you want to work through the example below. BASIC and assembler have versions of the same game. Create the project in a folder you own. Choose Build & Run. On the 48K, look for five bouncing balls and a ship. Click the Spectrum picture, then use O and P for left and right, Q and A for up and down, and Space for a sound.
 
 Choose Edit source. In the C template, find the call that places the ship at `120, 100`. Change the first coordinate to 72, save, and choose Build & Run again. The ship should start 48 pixels further left. This edit checks the path from source to compiler, tape loader and screen. If the original position persists, check the active project name and the build output for an error before adjusting the code.
 
@@ -79,3 +79,14 @@ For a playable web release, select the playable output when releasing the game. 
 ## Reference chapters
 
 The full guide includes the assembler syntax, compiler and runtime, tape packaging, Game Kit, graphics, music, debugger, memory budget and unit-test formats. The last section collects the public assembler calling contracts by Kit module. The symbols, costs and register sets there come from the sources used to build the demos.
+
+
+## Language and Kit guides
+
+| Subject | User guide | Reference |
+| --- | --- | --- |
+| C | [Beacon Watch](programming/c-user.md) | [Ferrite C](programming/c-reference.md) |
+| BASIC | [Harbour tide gauge](programming/basic-user.md) | [Ferrite BASIC](programming/basic-reference.md) |
+| Game Kit | [Harbour Light](programming/kit-user.md) | [Ferrite Game Kit](programming/kit-reference.md) |
+
+In a desktop installation the `Programming-Guides` folder holds a printable book for each subject. The Game Kit book includes the assembly register contracts by module.

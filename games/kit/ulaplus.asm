@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - ulaplus (up_): the ULAplus 64-colour palette,
+; Ferrite Game Kit - ulaplus (up_): the ULAplus 64-colour palette,
 ; with a silent fallback: without ULAplus the standard 15 colours show
 ; and nothing else changes (the same attributes, the same picture).
 ;

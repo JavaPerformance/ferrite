@@ -3,10 +3,16 @@
 The Ferrite Game Kit is a Z80 engine for Spectrum arcade games. The smallest
 complete example is [the assembler demo](demo/main.asm). It draws a tile map,
 HUD, bouncing balls and a steerable ship and plays a sound. On the emulated
-48K it sustained a nominal 50 updates per second with two balls and the ship
-in each 1,500-frame idle and steered run. On the 128K the same example draws
-five balls and the ship on the hidden screen. [Glimmerwood](../showcase/README.md)
+48K it sustained a nominal 50 updates per second with five balls and the ship
+in the idle and steered replays. On the 128K it draws the same six sprites
+on the hidden screen. [Glimmerwood](../showcase/README.md)
 is a complete game built with the Kit.
+
+For fixed 16×16 objects like the ship in Glimmerwood, select the `sprites`
+module. Select `sprite_frames` when an object needs to move partly off screen,
+change size between frames, or use a hotspot and hitbox. Swarm uses it for
+the diving enemies. It pulls in `sprites` automatically. Both use the same
+sprite slots. Games that select only `sprites` keep the smaller renderer.
 
 | File | What |
 |---|---|
@@ -14,40 +20,41 @@ is a complete game built with the Kit.
 | `screen.asm` | glyph planes (font + tiles), text, numbers, clearing, attribute fills |
 | `bg.asm` | the background: tile map, background attributes, change queue, cell / line restores |
 | `sprites.asm` | masked pre-shifted 16x16 sprites: slots, sorting, erase/draw, attribute painting with owner maps |
+| `sprite_frames.asm` | clipped and mirrored frames, animation sequences, XOR objects and particles |
 | `input.asm` | redefinable keys, Kempston, Sinclair 1 / 2, cursor joystick |
 | `sound.asm` | sound effects (beeper on the 48K, AY channel C on the 128K), AY music player, external player hook |
 | `util.asm` | xorshift random numbers, BCD scores, `memset`, `mul8` |
-| `maths.asm` | Kit 2: multiply (quarter squares), divide, square root, sine / cosine, atan2, distance |
-| `pixel.asm` | Kit 2: plot, lines (clipped too), spans with patterns, rectangles, circles, discs; OR / XOR / clear |
-| `frame.asm` | Kit 2: the main loop's pace (50 / 25 / 16.7 fps), elapsed frames, the flip in the ISR, `fr_page`, spare time, `fr_detect` |
-| `sched.asm` | Kit 2: the multi-rate task scheduler (periods, phases, catch-up, overruns, both screens) |
-| `bank.asm` | Kit 2: ZX0 decompression (`bk_dzx0`, zx-pack's), from other banks, `bk_copy`, `bk_call` |
-| `wire.asm` | Kit 2: wireframe 3D: objects, instances, the camera, culling, clipping, four erase modes, stars ([*Vector*](../vector/main.asm) is its demo) |
-| `beep2.asm` | Kit 2 add-on: two-voice beeper music for 48K titles and menus (`b2_play`, `b2_cont`; songs from zx-music's `to_beeper`). `b2_play` takes the whole CPU, so it is for screens that stand still. On a moving screen, `b2_` plays in idle time only (the 48K sound rule). See [BEEPER.md](../../docs/kit2/BEEPER.md) |
-| `ay48.asm` | Kit 2 add-on: `snd_ay48`, is there an AY on this 48K (Melodik-style interfaces and clones) |
-| `guard.asm` | K9 add-on: `tg_check`, a turbo CPU (above 1.2 x 3.5 MHz) for beam-racing code to fall back; the Issue 2 rule (key reads keep bits 0-4) |
-| `multi.asm` | K9 add-on: `mc_`, an 8x2 multicolour band (16 columns, 1-8 rows) racing the beam on the 48K, 128K, +3 and Pentagon, early and late ULA; plain colours on a turbo CPU |
-| `ulaplus.asm` | K9 add-on: `up_`, ULAplus detection, palette load / read-back / off, the U5.2 editor hook (`up_pal`, `up_dirty`, `up_frame`); standard colours without it |
-| `mouse.asm` | K9 add-on: `ms_`, the Kempston mouse as a pointer: detection, clamped position, buttons, an 8x8 XOR pointer |
-| `tsound.asm` | K9 add-on: `ts_`, `have_ay` (the AY on a 48K plays Kit music), TurboSound six voices (three on one AY), the 1.75 MHz note table |
-| `drums.asm` | K9 add-on: `dr_`, digital drums on Specdrum / Covox, else AY volume samples, else a beeper click |
-| `b2slice.asm` | K9 add-on: `b2_slice_on` / `off`, beep2's music in frame_sync's idle time (the 48K sound rule) |
-| `bankres.asm` | Kit 4: resources by number from zx-pack's resource table (`bk_table`, `bk_load`: copied or ZX0-unpacked, from a bank or main RAM) |
-| `map.asm` | Kit 4: maps and flick-screen rooms: meta-tiles, rooms packed in banks or main RAM, exits per machine, spawns, items that stay taken, tile flags (`map_at`), animated tiles ([*Rooms*](../rooms/main.c) is its demo) |
-| `plat.asm` | Kit 4: platform physics: variable jump, coyote time, slopes, ladders, moving platforms that carry (`pf_step`) |
-| `input2.asm` | Kit 5: the Fuller joystick and the Kempston mouse as control methods for `read_input`, key codes by name, the methods' names |
-| `replay.asm` | Kit 5: record the controls and elapsed frames update by update (run-length coded) and play them back through `in_force`: attract modes, deterministic tests |
-| `hiscore.asm` | Kit 5: a hi-score table on Kit 1's BCD: `hs_check`, `hs_insert`, `hs_show` |
-| `scene.asm` | Kit 5: a game as scenes (init, frame, leave) run by `scn_run` at `fr_`'s pace with the pause key; `scn_fade`, `scn_wipe`; frame waits that are not overruns (`scn_sync`) |
-| `ui.asm` | Kit 5: menus, the choice of controls, redefining keys, name entry by keys or a letter wheel, boxes, centred text, a ticker, numbers |
-| `save.asm` | Kit 5: save and load a block (magic, version, length, checksum) on tape through the ROM (guarded), esxDOS (DivMMC) or TR-DOS (Beta 128) |
-| `front.asm` | Kit 5: a whole front end (`fe_run`): title and menu, hi-scores and their entry, saving the scores, the attract mode replaying the last game ([*Swarm*](../swarm/cold.asm) and [*Rooms*](../rooms/main.c) use it) |
-| `scroll.asm` | Kit 6: scrolling playfields drawn again every update from rings: horizontal bands and windows (8 px, or 2 px from four phase rings), maps of any width composed as the camera moves and wrapping, `scl_retile`, vertical layers, the 48K's beam race with a turbo-CPU guard, the 128K's flip ([*Low Orbit*](../loworbit/main.c) is its demo) |
-| `stamp.asm` | Kit 6: `scl_stamp`, a Sprites 2 sprite drawn into the scroll layers with no erase |
-| `camera.asm` | Kit 6: a camera that follows with a dead zone, looks ahead, shakes and wraps round a world; actors' sprites through it (`cam_sprites`) |
-| `script.asm` | Kit 6: bullets in patterns (aimed, fan, ring, spiral) and waves scripted as data on K3's actors (`scr_script`) |
-| `road.asm` | Kit 10: the 2.5D road (`road_`): a course of segments walked slot by slot into a ring, projected with curves, hills, crests, tunnels and a water line that narrows the road from its low edges; the ground rows (verge, kerbs, road, centre line in distance stripes) drawn in pairs into the hidden screen or the 48K's shadow; the sky and skyline; the view's colours; `road_copy`, the 48K's beam-timed copy; roadside objects collected far to near and cars placed (`road_place`); `road_far`, the detail ladder. The model is `zx_gfx::road` ([*Tideway*](../tideway/main.c) is its demo) |
-| `scale.asm` | Kit 10: `rsp_draw`, scaled masked sprites for the road: the size for the distance's scale (`zx_gfx::road::make_scaled` makes them), 4 pre-shifts, clipped at the view's sides, its top and the crest in front |
+| `maths.asm` | multiply (quarter squares), divide, square root, sine / cosine, atan2, distance |
+| `pixel.asm` | plot, lines (clipped too), spans with patterns, rectangles, circles, discs; OR / XOR / clear |
+| `frame.asm` | the main loop's pace (50 / 25 / 16.7 fps), elapsed frames, the flip in the ISR, `fr_page`, spare time, `fr_detect` |
+| `sched.asm` | the multi-rate task scheduler (periods, phases, catch-up, overruns, both screens) |
+| `bank.asm` | ZX0 decompression (`bk_dzx0`, zx-pack's), from other banks, `bk_copy`, `bk_call` |
+| `wire.asm` | wireframe 3D: objects, instances, the camera, culling, clipping, four erase modes, stars ([*Vector*](../vector/main.asm) is its demo) |
+| `beep2.asm` | two-voice beeper music for 48K titles and menus (`b2_play`, `b2_cont`; songs from zx-music's `to_beeper`). `b2_play` takes the whole CPU, so it is for screens that stand still. On a moving screen, `b2_` plays in idle time only (the 48K sound rule). See [BEEPER.md](../../docs/kit/BEEPER.md) |
+| `ay48.asm` | `snd_ay48`, is there an AY on this 48K (Melodik-style interfaces and clones) |
+| `guard.asm` | `tg_check`, a turbo CPU (above 1.2 x 3.5 MHz) for beam-racing code to fall back; the Issue 2 rule (key reads keep bits 0-4) |
+| `multi.asm` | `mc_`, an 8x2 multicolour band (16 columns, 1-8 rows) racing the beam on the 48K, 128K, +3 and Pentagon, early and late ULA; plain colours on a turbo CPU |
+| `ulaplus.asm` | `up_`, ULAplus detection, palette load / read-back / off, the U5.2 editor hook (`up_pal`, `up_dirty`, `up_frame`); standard colours without it |
+| `mouse.asm` | `ms_`, the Kempston mouse as a pointer: detection, clamped position, buttons, an 8x8 XOR pointer |
+| `tsound.asm` | `ts_`, `have_ay` (the AY on a 48K plays Kit music), TurboSound six voices (three on one AY), the 1.75 MHz note table |
+| `drums.asm` | `dr_`, digital drums on Specdrum / Covox, else AY volume samples, else a beeper click |
+| `b2slice.asm` | `b2_slice_on` / `off`, beep2's music in frame_sync's idle time (the 48K sound rule) |
+| `bankres.asm` | resources by number from zx-pack's resource table (`bk_table`, `bk_load`: copied or ZX0-unpacked, from a bank or main RAM) |
+| `map.asm` | maps and flick-screen rooms: meta-tiles, rooms packed in banks or main RAM, exits per machine, spawns, items that stay taken, tile flags (`map_at`), animated tiles ([*Rooms*](../rooms/main.c) is its demo) |
+| `plat.asm` | platform physics: variable jump, coyote time, slopes, ladders, moving platforms that carry (`pf_step`) |
+| `input2.asm` | the Fuller joystick and the Kempston mouse as control methods for `read_input`, key codes by name, the methods' names |
+| `replay.asm` | record the controls and elapsed frames update by update (run-length coded) and play them back through `in_force`: attract modes, deterministic tests |
+| `hiscore.asm` | a hi-score table using the Kit’s BCD scores: `hs_check`, `hs_insert`, `hs_show` |
+| `scene.asm` | a game as scenes (init, frame, leave) run by `scn_run` at `fr_`'s pace with the pause key; `scn_fade`, `scn_wipe`; frame waits that are not overruns (`scn_sync`) |
+| `ui.asm` | menus, the choice of controls, redefining keys, name entry by keys or a letter wheel, boxes, centred text, a ticker, numbers |
+| `save.asm` | save and load a block (magic, version, length, checksum) on tape through the ROM (guarded), esxDOS (DivMMC) or TR-DOS (Beta 128) |
+| `front.asm` | a whole front end (`fe_run`): title and menu, hi-scores and their entry, saving the scores, the attract mode replaying the last game ([*Swarm*](../swarm/cold.asm) and [*Rooms*](../rooms/main.c) use it) |
+| `scroll.asm` | scrolling playfields drawn again every update from rings: horizontal bands and windows (8 px, or 2 px from four phase rings), maps of any width composed as the camera moves and wrapping, `scl_retile`, vertical layers, the 48K's beam race with a turbo-CPU guard, the 128K's flip ([*Low Orbit*](../loworbit/main.c) is its demo) |
+| `stamp.asm` | `scl_stamp`, an animated sprite drawn into the scroll layers with no erase |
+| `camera.asm` | a camera that follows with a dead zone, looks ahead, shakes and wraps round a world; actors' sprites through it (`cam_sprites`) |
+| `script.asm` | bullets in patterns (aimed, fan, ring, spiral) and waves scripted as data on the Kit's actors (`scr_script`) |
+| `road.asm` | the 2.5D road (`road_`): a course of segments walked slot by slot into a ring, projected with curves, hills, crests, tunnels and a water line that narrows the road from its low edges; the ground rows (verge, kerbs, road, centre line in distance stripes) drawn in pairs into the hidden screen or the 48K's shadow; the sky and skyline; the view's colours; `road_copy`, the 48K's beam-timed copy; roadside objects collected far to near and cars placed (`road_place`); `road_far`, the detail ladder. The model is `zx_gfx::road` ([*Tideway*](../tideway/main.c) is its demo) |
+| `scale.asm` | `rsp_draw`, scaled masked sprites for the road: the size for the distance's scale (`zx_gfx::road::make_scaled` makes them), 4 pre-shifts, clipped at the view's sides, its top and the crest in front |
 
 All of it is plain Ferrite assembler (`crates/z80-asm`: Pasmo / sjasmplus
 subset). z80-asm has no `INCLUDE`, so a game's main file lists the kit
@@ -239,14 +246,14 @@ ROM bit; only `page_c000` writes it) and `bank_scr` (the screen bit; only
 $7FFD always holds `bank_port` OR `bank_scr`. Each routine changes its
 variable with one store, then `page_out` writes the port from both and
 reads `bank_scr` again after its OUT, writing once more if it changed.
-None turns interrupts off, so none can lose the frame interrupt. Kit 1
+None turns interrupts off, so none can lose the frame interrupt. The base Kit
 wrapped the update in DI ... EI, which kept interrupts out for 57 T in
 `page_c000` and 77 T in `show_screen` (to the end of the instruction
 after the EI): longer than the interrupt pulse (36 T on the 128K and +2,
 32 T on the +2A/+3 and Pentagon), so a pulse that fell inside was lost
 with that frame's interrupt. `page_c000` lost it when entered 68-88 T
 before the interrupt on the 128K (57 - 36 = 21 entry points; 68-92 T,
-25, on the +2A/+3 and Pentagon: docs/kit2/PLAN.md, E4), `show_screen`
+25, on the +2A/+3 and Pentagon), `show_screen`
 60-100 T before (41; 60-104 T, 45).
 
 An interrupt can come between any two instructions, so an `isr_hook`
@@ -270,16 +277,13 @@ hook's own `page_out` wrote the new one). `crates/ferrite-games/tests/paging.rs`
 checks all of it on the 128K, +2, +2A, +3 and Pentagon: entered at every
 T-state 1-240 before the frame interrupt, with an IM 2 handler counting,
 `page_c000`, `show_screen` and `page_out` lose no interrupt and leave
-$7FFD right (the Kit 1 versions, kept in the test, lose exactly the
+$7FFD right (the base Kit versions, kept in the test, lose exactly the
 entries above); with each kind of paging hook the port, the hook's view
 of bank 3 and every flip come out right at every entry; and `kit_init`
 detects the 128K after a tape loaded through USR 0 or 128 BASIC (and a
 locked 48K mode as a 48K).
 
-**48K.** One screen: the kit races the beam. The picture's first line is
-drawn 14336 T after the interrupt; `spr_render` works top to bottom, so
-sprites high up are finished before the beam gets there and lower ones
-while it is still above them.
+**48K.** The ULA and the classic sprite renderer share one screen. A scan can cross a sprite between its erase and redraw, even when the update finishes inside a frame. Check visible splitting and missed frame deadlines separately. [48K measurements](../../docs/kit/BEAMRACE-48K.md)
 
 ## Text and glyphs (`screen.asm`)
 
@@ -321,7 +325,7 @@ only in H.
 Overflowing a queue (128 cells a frame) falls back to copying all of
 `ATTRBG` to the screen.
 
-## Sprites (`sprites.asm`)
+## Fixed 16×16 sprites (`sprites.asm`)
 
 **Graphics.** A frame is a table of 8 words, one per `x & 7`, each pointing
 at a pre-shifted copy: 16 lines of 3 (mask, data) byte pairs, mask bit 1 =
@@ -391,18 +395,23 @@ Measured costs (48K, uncontended, including RET; `kit` test):
 | a moving sprite, all in (sort, erase, draw, bookkeeping; no repaint) | ~5000 |
 | per sprite whose cells changed (unpaint + paint) | +~2000 |
 
-The asm, C and BASIC Kit demos use two balls and a steerable ship on
-the 48K, with sprite top edges at line 40 or below. On the 128K they use
-five balls and the ship with double buffering. On the emulated 48K each
-language completed 1,500 idle and 1,500 steered frames at the nominal
-50 Hz with zero torn bytes, split groups, overruns or missed updates.
-See [the beam measurements](../../docs/kit2/BEAMRACE-48K.md).
+The three demos start the moving playfield at scanline 16. For fixed
+16×16 sprites the 48K can compose masked graphics and colours in RAM,
+then publish the changed regions on the next refresh. The supplied demos
+enable this with `spr_cells = 1` and `spr_backdrop = 0xE000` in
+`[kit]` (assembler uses the corresponding uppercase EQUs). Reserve
+`$C000–$DAFF` for the composite and 6,144 bytes at `SPR_BACKDROP` for
+the clean bitmap. The demos use `$E000–$F7FF`, immediately below their
+glyphs. The 48K reuses its idle bank-copy buffer and second owner map
+for the change lists. Draw the starting picture before `kit_start`
+(assembler calls `kit_copy_screen`). During play use the Kit's queued
+tile and attribute setters. Rebuilding a whole scene starts a new snapshot.
+The 128K uses its hardware display banks. [48K beam measurements](../../docs/kit/BEAMRACE-48K.md)
 
-## Sprites 2 (`sprites2.asm`, Kit 3)
+## Animated sprites (`sprite_frames.asm`)
 
-The arcade core's sprites: any slot can be a Sprites 2 slot (`SPR_EXT`,
-on when the module is in the build; without it Kit 1 assembles byte for
-byte as before). A Sprites 2 slot is placed by its **hotspot** at i16
+The `sprite_frames` module enables `SPR_EXT`. Any slot can then display an
+animation frame. Place it by its **hotspot** at signed 16-bit
 coordinates, so it can stand half off any edge; it is **clipped** to the
 view (`spr_view`: byte columns left..right, lines top..bottom), drawn
 from 8x8 up to 32x32 pixels (the format allows 48 x 255), **mirrored**
@@ -440,12 +449,12 @@ back on.
 The blit walks the graphic with `POP` with interrupts on: the Kit's ISR
 runs on its own stack (`SPR_ISTACK`) and puts back the word its CPU
 push overwrote (DE holds the last word popped), so no frame interrupt
-is lost (Kit 1's `spr_blit` keeps DI and loses the interrupt when it
-falls inside: `tests/sprites2.rs` measures both).
+is lost (the base Kit’s `spr_blit` keeps DI and loses the interrupt when it
+falls inside: `tests/sprite_frames.rs` measures both).
 
 | Routine | | T-states |
 |---|---|---:|
-| `spr_image` | A = slot, DE = frame: a Sprites 2 slot | 142 |
+| `spr_image` | A = slot, DE = frame: an animated sprite slot | 142 |
 | `spr_move` | A = slot, DE = x, BC = y (i16: the hotspot) | 113 |
 | `spr_ink` | A = slot, E = attribute (or `$FF` keep the cells') | 77-123 |
 | `spr_flip` | A = slot, E = 1 mirrored (`SPR_MIRROR`) | 54-76 |
@@ -456,14 +465,14 @@ falls inside: `tests/sprites2.rs` measures both).
 | `spr_xor8` | A = x, E = y, BC = graphic: XOR it now (twice: off) | 760 (4 lines in the view), 1,088 (cut by the view) |
 | `pt_burst`, `pt_tick` | A = x, E = y, C = count / A = elapsed | 395 (one particle), 1,963 (four); 542-842 (`PT_MAX` 8, one live) |
 
-T-states are `tests/kit3.toml`'s (zx-unit on Swarm's build, 48K, the
+T-states are `tests/sprite_actors.toml`'s (zx-unit on Swarm's build, 48K, the
 inputs its tests give; `max_cost` holds them), and the contracts' `cost`
 lines say the same. Measured in Swarm on the 48K (`tests/swarm.rs`,
 uncontended code): a
 16 x 8-12 sprite costs about 2,100 T to blit, 1,400 to erase (the map's
 lines under it), 600-1,400 to place (in the view / cut at an edge) and
 about 1,000 of bookkeeping: 5,000-6,000 T a moving sprite, plus about
-2,000 when it moves to other cells (unpaint and paint), as Kit 1. An XOR
+2,000 when it moves to other cells (unpaint and paint), as the base Kit. An XOR
 object is about 1,800 T a frame (off and on), a particle about 800.
 
 ```c
@@ -477,16 +486,16 @@ kit_spr_move(1, x, y)
 kit_anim_tick(kit_fr_update(3))
 ```
 
-## Collision (`collide.asm`, Kit 3)
+## Collision (`collide.asm`)
 
 Hitboxes come from the frames (`box_x`, `box_y` from the hotspot,
 `box_w` x `box_h`), mirrored with the frame when the slot is mirrored
-at run time; a Kit 1 slot's box is its 16 x 16 image; hidden slots hit
+at run time; a fixed-size slot's box is its 16 x 16 image; hidden slots hit
 nothing. `col_update` works out every slot's box once a frame (call it after
 moving or drawing the sprites); the tests then use those boxes (about
 200-350 T a box tested). Positions are i16
-(boxes within +-16,000). `tests/kit3.rs` checks every routine against a
-Rust model (140,000 tests, mirrored and cut boxes, Kit 1 slots).
+(boxes within +-16,000). `tests/sprite_actors.rs` checks every routine against a
+Rust model (140,000 tests, mirrored and cut boxes, fixed-size slots).
 
 | Routine | | T-states |
 |---|---|---:|
@@ -509,10 +518,10 @@ kit_col_update()
 IF kit_col_find(bx, by) <> 255 THEN hits = hits + 1
 ```
 
-## Actors (`actor.asm`, Kit 3)
+## Actors (`actor.asm`)
 
 Things that fly along paths given as data, in waves given as data, each
-drawn by a Sprites 2 slot (actor n by slot `ACT_SLOT0` + n), with one
+drawn by an animated sprite slot (actor n by slot `ACT_SLOT0` + n), with one
 handler of the game's told of their events. Up to `ACT_MAX` (default
 6) actors of 32 bytes (`;@ struct actor`: type, the game's state, x and
 y as 24-bit fixed point (1/256 pixel), velocity in 1/256 pixel a frame,
@@ -530,11 +539,11 @@ actor is in use the step waits. `act_update` runs the wave, every
 actor's path and moves their sprites; the handler (`act_fn`: HL = IX =
 the actor, its `event` field says why) can change anything, kill the
 actor or give it a new path. Everything is integer and deterministic:
-`tests/kit3.rs` flies 900 frames of paths and waves against a Rust
+`tests/sprite_actors.rs` flies 900 frames of paths and waves against a Rust
 model (`World`), exact to the byte, and checks that turns close.
 
 **Paths as curves.** A path's curve is what `act_update` integrates
-from its steps: the model in `tests/kit3.rs` (`World::step`, the same
+from its steps: the model in `tests/sprite_actors.rs` (`World::step`, the same
 rounding) traces it exactly, so an editor can draw a path from the
 steps alone and edit it by its steps (each step's end is a control
 point; a TURN is a circular arc of radius speed / rate). A curve drawn
@@ -636,7 +645,7 @@ room for five sprites at 50 fps on the 128K.
 | `memset` | HL, BC (>= 1), A | ~21 a byte |
 | `mul8` | A x E -> HL | 349-397 |
 
-## Maths (`maths.asm`, Kit 2)
+## Maths (`maths.asm`)
 
 Fixed-point formats: fx88 (s8.8, 256 = 1.0), fx14 (s1.14, 16384 = 1.0,
 unit vectors and sines), s0.7 (signed byte sines, 127 = 1.0); angles are
@@ -675,7 +684,7 @@ ones. T-states on uncontended memory, from the routines' contracts:
 of 2^31 over each range's middle, looked up by z's 8 bits after its
 leading 1.
 
-## Pixels (`pixel.asm`, Kit 2)
+## Pixels (`pixel.asm`)
 
 Pixel drawing for line art, into any screen-layout buffer: `gx_target A`
 (a base, $40 for screen 0, $C0 for the 128K's screen 1 while it is paged
@@ -728,10 +737,10 @@ deepest interrupt is 34 bytes (`kit_isr` 24 + `snd_isr` 10;
 `tests/clear_isr.rs` checks GX_GUARD against the real frame interrupt):
 raise `GX_GUARD` if your own ISR hook (a music player) pushes more. On
 the visible screen those few bytes can show the interrupt's junk until
-the PUSHes reach them: harmless for back buffers and Kit 2's shadow
+the PUSHes reach them: harmless for back buffers and Kit's shadow
 buffer, a flicker of a few bytes on a shown screen.
 
-## Frame pace (`frame.asm`, Kit 2)
+## Frame pace (`frame.asm`)
 
 The main loop runs at a fixed rate with true-time physics:
 
@@ -770,9 +779,7 @@ the contention of bank 4 on the +2A / +3 (64 spins fewer). Its counting
 loop reads only $C000 and its own code (the interrupt, through a
 borrowed ISR hook, ends it by writing into that code), so the counts are
 the same wherever `KIT_VARS` and `FR_VARS` are; `tests/frame.rs` runs it
-on all eight models with `KIT_VARS` in contended and in fast RAM. (K3
-fix: the K1 loop read `frames`, and with the variables in fast RAM a
-128K counted as many spins as a Pentagon.) Memory: `FR_VARS`, 16 bytes.
+on all eight models with `KIT_VARS` in contended and in fast RAM. Memory: `FR_VARS`, 16 bytes.
 
 **Telemetry for the studio's performance view** (docs/studio/PERF.md):
 `fr_updates` counts the updates `fr_update` gave (a word; 38 T an
@@ -787,7 +794,7 @@ scheduler's table is declared `;@ var FR_TASK_TAB:fr_task[FR_TASKS]`, so
 the studio also shows each task's runs, cost (from its `fr_tasks.call`
 to its return), overruns and budget.
 
-## Task scheduler (`sched.asm`, Kit 2)
+## Task scheduler (`sched.asm`)
 
 Routines that need not run every frame are tasks: `fr_task_add` (HL =
 routine, E = period 1-127, C = phase) puts one in `FR_TASK_TAB`
@@ -823,13 +830,12 @@ An entry (`;@ struct fr_task`): routine (word), period, count, flags
 (`FT_ON` 1, `FT_BOTH` 2, `FT_AGAIN` 128 = the second run is pending),
 last (frames at its last run), overruns, budget (word, for the tools).
 The ISR stays 50 Hz; tasks are main-loop work at lower rates; the idle
-time is `fr_spare`. An idle-time queue (work chunks run while
-`fr_update` waits) is not in K1: noted for later. Tested in
+time is `fr_spare`. Tested in
 `tests/sched.rs` (due selection, staggering, catch-up against a model,
 overruns, second-screen runs, `fr_dirty`, a full table) and by Gauges on
 the emulated 48K and 128K.
 
-## Banks (`bank.asm`, Kit 2)
+## Banks (`bank.asm`)
 
 | Routine | | T-states |
 |---|---|---:|
@@ -846,9 +852,9 @@ the bank that was there; on a 48K the bank number is ignored and they
 work on the one RAM. Data gets into the banks from the tape through
 zx-pack's bank blocks (`[[block]] bank = N` in `ferrite-game.toml`: the
 boot code loads them into the bank on a 128K and skips them on a 48K);
-`bankres.asm` finds it there by number (K4, below).
+`bankres.asm` finds it there by number.
 
-## Wireframe 3D (`wire.asm`, Kit 2)
+## Wireframe 3D (`wire.asm`)
 
 Convex objects drawn with hidden-line removal, a camera that flies
 among them, a starfield and four ways to erase the last frame. Needs
@@ -919,10 +925,9 @@ block gets size 0 and no code writes through it (asserts and
 
 Where a ship in view goes (`tests/wire.rs` `draw_profile`: the
 *Vector* ships 900-5,000 units ahead, 8.1 vertices, 11 faces, 12 edges
-and 206 pixels on average), against the targets of the plan (§4.5), at
-K2 and after K2.5's tuning:
+and 206 pixels on average), compared with the design targets (§4.5), before and after tuning:
 
-| | Target | K2 | K2.5 |
+| | Target | Before tuning | After tuning |
 |---|---:|---:|---:|
 | a vertex (rotated, projected) | about 1,100 | 4,200 | 3,640 (kernel about 1,300, projection about 780) |
 | a face | about 300 | 900 | 890 |
@@ -936,7 +941,7 @@ K2 and after K2.5's tuning:
 The pipeline keeps 16-bit sums throughout (vertices within a world
 unit), which is where the factor of two to four goes; the plan's
 figures assumed 8-bit precision. *Vector* (games/vector) measures the
-whole frame: see `docs/kit2/PROGRESS.md` (K2.5).
+whole frame in `crates/ferrite-games/tests/vector.rs`.
 
 ### Per-object update rates and planets
 
@@ -1015,7 +1020,7 @@ forward. The studio's Files tree previews a model (an `.obj`, or
 "Preview 3D model" on a model's `.toml`) through `zx_gfx::wire`, which
 draws exactly what the Spectrum will.
 
-## Resources (`bankres.asm`, Kit 4)
+## Resources (`bankres.asm`)
 
 zx-pack's `banks::layout` places resources (each packed with ZX0 or not)
 in main RAM or in banks and writes a table, `BK_RES`: 6 bytes a resource
@@ -1027,7 +1032,7 @@ bit 0 ZX0) and an `equ` per name. The bank images become bank blocks.
 | `bk_table` | HL = the table (`BK_RES`), once | 26 |
 | `bk_load` | A = resource, DE = destination below $C000 -> NC loaded, DE after it; carry: in a bank on a 48K (nothing done) | 150-800 + 21-150 a byte |
 
-## Maps and rooms (`map.asm`, Kit 4)
+## Maps and rooms (`map.asm`)
 
 A map is what the graphics studio's map editor exports
 (`zx_assets::map::export`): a descriptor (`map_desc`, 20 bytes), the
@@ -1073,7 +1078,7 @@ the room that way (`kit_room_exits[dir]`), move the body to the other side
 `room_show` (*Rooms*, `edges()`). The studio's reachability check does
 the same.
 
-## Platform physics (`plat.asm`, Kit 4)
+## Platform physics (`plat.asm`)
 
 `pf_step` moves a body (`pf_body`, 16 bytes: x and y with a fraction
 byte each, vx, vy in 1/256 pixel a frame, flags, coyote counter, the
@@ -1106,13 +1111,13 @@ acceleration, deceleration, coyote frames, climb speed):
 | `pf_step` | IX = body, A = input bits | 1,500-9,800 |
 
 `zx_assets::map::phys` is the same physics in Rust, frame for frame
-(tests/kit4.rs compares every byte of the body for 45,000 frames of
+(tests/tile_maps.rs compares every byte of the body for 45,000 frames of
 random input): the studio's jump arcs and reachability use it.
 
-## Game framework (Kit 5)
+## Game framework
 
 `scene`, `ui`, `hiscore`, `replay`, `save`, `front` and `input2` (each
-file's head has an example; [docs/kit2/K5.md](../../docs/kit2/K5.md)
+file's head has an example; [front-end measurements](../../docs/kit/FRONT-END.md)
 has the details, the costs and the save format):
 
 * **Scenes.** `scn_init(HL=table)` takes `scene` records (init, frame,
@@ -1164,48 +1169,48 @@ EX (SP),HL included; the patched call sites are the Kit's `;@ patch`
 lines, hooks the routines that call them declare with `stack N+`, and
 the test keeps no list of exceptions.
 
-Kit 2's modules have their own tests: `maths`, `pixel`, `frame`,
+Kit's modules have their own tests: `maths`, `pixel`, `frame`,
 `sched` and `bank` (each `--test NAME`) against Rust models, on a flat
 Z80 and on the emulated machines; `--test gauges` runs Gauges
 (`games/gauges`) on the 48K and the 128K (50 fps, frame times, each
 task's T-states, golden screenshots, the 128K's two screens equal);
 `kit_contracts` checks their contracts on Gauges, which includes them
-all; `tests/kit2.toml` (zx-unit, on Gauges) has a test with `max_cost`
+all; `tests/kit_support.toml` (zx-unit, on Gauges) has a test with `max_cost`
 for every routine.
 
-Kit 4's modules (bankres, map, plat): `--test kit4` against
+Kit's modules (bankres, map, plat): `--test tile_maps` against
 zx-assets' Rust models on a flat Z80 (rooms as the export says, items,
 `map_at`, tile animation, `pf_step` frame for frame, variable jump and
 coyote time, the cost lines measured); `--test rooms` runs *Rooms* on
 the 48K and the 128K (reachability, a soak with goldens, room changes,
 the editor round trip); `kit_contracts` checks their contracts;
-`tests/kit4.toml` (zx-unit, on Rooms) has 21 tests with `max_cost`. See
-[docs/kit2/K4.md](../../docs/kit2/K4.md).
+`tests/tile_maps.toml` (zx-unit, on Rooms) has 21 tests with `max_cost`. See
+[map and platform measurements](../../docs/kit/TILE-MAPS.md).
 
-Kit 5's modules have these tests:
-* `--test kit5`: against Rust models on a flat Z80, with the cost lines
+Kit's modules have these tests:
+* `--test front_end`: against Rust models on a flat Z80, with the cost lines
   measured. It also runs on the emulated machines: the Fuller joystick,
   the mouse, an Issue 2 keyboard, and save round trips on tape, esxDOS
   (DivMMC) and TR-DOS (Beta 128; the ROMs are read from
   `third_party`, not bundled).
-* `--test kit5_demos`: the whole front-end loop in Swarm and Rooms on
+* `--test front_end_demos`: the whole front-end loop in Swarm and Rooms on
   the 48K and the 128K. That is title, redefine, controls, a game,
   hi-score entry, save and load on tape, and the attract replay
   compared with the game as played.
-* `kit_contracts`: checks Kit 5's contracts. The routines that call the
+* `kit_contracts`: checks Kit's contracts. The routines that call the
   ROM or a DOS are listed there and run on the machines instead.
 
-See [docs/kit2/K5.md](../../docs/kit2/K5.md).
+See [front-end measurements](../../docs/kit/FRONT-END.md).
 
-### Kit 6: scrolling, the camera, bullet patterns
+### Kit: scrolling, the camera, bullet patterns
 
 `scroll.asm`, `stamp.asm`, `camera.asm` and `script.asm`; each file's
 head has an example. The measured costs of each scroll mode on the 48K
 and the 128K, and *Low Orbit*'s figures, are in
-[docs/kit2/K6.md](../../docs/kit2/K6.md). Tests: `--test kit6` (the
-routines against models), `--test kit6_window` (every mode on the
+[scrolling measurements](../../docs/kit/SCROLLING.md). Tests: `--test scrolling` (the
+routines against models), `--test scrolling_window` (every mode on the
 machines, pictures and tears checked), `--test loworbit`, and
-`tests/kit6.toml` (zx-unit, on *Low Orbit*).
+`tests/scrolling.toml` (zx-unit, on *Low Orbit*).
 
 ### Unit tests of Kit routines
 
@@ -1217,9 +1222,9 @@ the zx-unit format ([crates/zx-unit/README.md](../../crates/zx-unit/README.md)).
 A project made from the Kit template gets a copy as `tests/kit.toml`; run
 them from the Project tab (Tests > Run all), with `ferrite --test-project
 DIR`, or let the AI designer use `run_tests`. Here they run against the
-demo in `cargo test -p ferrite-games --test unit`. `tests/kit2.toml`
-(Kit 2's modules, on Gauges) and `tests/kit3.toml` (Kit 3's: every public
-routine of sprites2, collide and actor, 39 tests, on Swarm, set up by its
+demo in `cargo test -p ferrite-games --test unit`. `tests/kit_support.toml`
+(Kit's modules, on Gauges) and `tests/sprite_actors.toml` (Kit's: every public
+routine of sprite_frames, collide and actor, 39 tests, on Swarm, set up by its
 `swarm_init`) run there too.
 
 To test your own routine on the Kit, start the file with the setup the
@@ -1248,8 +1253,8 @@ for the frame (`frame_sync`) out of unit tests, or give them
 
 ## Limits
 
-* Sprites are 16x16, 2-8 slots, unclipped (x 0-239, y 0-176).
-* No scrolling, no hardware sprites, no multicolour; attributes per 8x8.
+* The fixed renderer supports 2–8 slots. Keep 16×16 sprites inside x = 0–239 and y = 0–176. For clipping at the edges, use `sprite_frames`.
+* The standard screen has one attribute per 8×8 cell. The optional `scroll` and `multi` modules provide scrolling and software multicolour.
 * The second screen needs everything used while drawing below $C000 or in
   the mirror; zx-pack loads only the 48K-visible 64K, so other 128K banks
   are filled at run time if a game wants them.

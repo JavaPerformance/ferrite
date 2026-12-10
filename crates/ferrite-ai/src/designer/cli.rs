@@ -54,6 +54,8 @@ use super::{
 use crate::mcp::{FerriteMcp, McpHttpServer, StepBudget, ToolActivity};
 use crate::workspace::{RESERVED_DIR, SharedWorkspace};
 
+#[path = "cli_gemini.rs"]
+mod gemini;
 #[path = "cli_studio.rs"]
 mod studio;
 pub use studio::studio_prompt;
@@ -91,6 +93,7 @@ pub fn claude_code_model(choice: &str) -> Option<String> {
 pub enum CliKind {
     ClaudeCode,
     Codex,
+    Gemini,
 }
 
 impl CliKind {
@@ -99,6 +102,7 @@ impl CliKind {
         match self {
             CliKind::ClaudeCode => "claude",
             CliKind::Codex => "codex",
+            CliKind::Gemini => "gemini",
         }
     }
 
@@ -106,6 +110,7 @@ impl CliKind {
         match self {
             CliKind::ClaudeCode => "Claude Code",
             CliKind::Codex => "Codex",
+            CliKind::Gemini => "Gemini CLI",
         }
     }
 
@@ -114,6 +119,7 @@ impl CliKind {
         match self {
             CliKind::ClaudeCode => ".ferrite/claude-code-session.json",
             CliKind::Codex => ".ferrite/codex-session.json",
+            CliKind::Gemini => ".ferrite/gemini-session.json",
         }
     }
 
@@ -123,6 +129,7 @@ impl CliKind {
             CliKind::ClaudeCode => {
                 "If Claude Code is not logged in: run `claude` once in a terminal and log in (/login); Ferrite uses that login."
             }
+            CliKind::Gemini => "Run `gemini` in a terminal and choose Login with Google, then try the request again.",
             CliKind::Codex => "If Codex is not logged in: run `codex login` once in a terminal; Ferrite uses that login.",
         }
     }
@@ -166,14 +173,14 @@ impl CliConfig {
             program: None,
             model: match kind {
                 CliKind::ClaudeCode => Some(CLAUDE_CODE_DEFAULT_MODEL.into()),
-                CliKind::Codex => None,
+                CliKind::Codex | CliKind::Gemini => None,
             },
             effort: None,
             max_steps: super::DEFAULT_MAX_STEPS,
             compact_at_tokens: DEFAULT_COMPACT_AT_TOKENS,
             thumbnail_width: 176,
             env: Vec::new(),
-            handoff: true,
+            handoff: kind != CliKind::Gemini,
             stop_grace: Duration::from_secs(4),
         }
     }
@@ -406,8 +413,9 @@ pub fn stop_all() {
 /// The designer prompt plus a note on how the tools appear in this CLI.
 pub fn system_prompt(kind: CliKind) -> String {
     let note = match kind {
+        CliKind::Gemini => "You are running in Gemini CLI through the user's Google login. Use the Ferrite MCP server for all project, emulator and manual access. Read the JSON-encoded request literally. Respect Ferrite's approval decisions.",
         CliKind::ClaudeCode => {
-            "# This session\n\nYou are running inside Claude Code, signed in with the person's own Claude plan. Your only tools are Ferrite's, from the MCP server \"ferrite\": Claude Code names them mcp__ferrite__<tool> (mcp__ferrite__assemble, mcp__ferrite__screenshot, ...); the tool names in these instructions are the part after that prefix. Claude Code's own tools (shell, file editing, web) are switched off. Ferrite asks the person before calls that write files or run the machine for a long time; when a call comes back \"Not run: the user did not allow this\", respect that: adjust or ask."
+            "# This session\n\nYou are running inside Claude Code, signed in with the person's own Claude plan. Your only tools are Ferrite's, from the MCP server \"ferrite\": Claude Code names them mcp__ferrite__<tool> (for example mcp__ferrite__find_tools); the tool names in these instructions are the part after that prefix. Claude Code's own tools (shell, file editing, web) are switched off. Ferrite asks the person before calls that write files or run the machine for a long time; when a call comes back \"Not run: the user did not allow this\", respect that: adjust or ask."
         }
         CliKind::Codex => {
             "# This session\n\nYou are running inside Codex, signed in with the person's own ChatGPT plan. Work only through Ferrite's tools from the MCP server \"ferrite\" (the tool names in these instructions are its tool names). Do not run shell commands or edit files with apply_patch: the shell is switched off, the sandbox is read-only, and Ferrite's file tools are the way to change the project (they are confined to it, and the person approves writes in Ferrite's panel). When a call comes back \"Not run: the user did not allow this\", respect that: adjust or ask."
@@ -1273,6 +1281,7 @@ fn codex_usage(u: &Value) -> Usage {
 enum Parser {
     Claude(ClaudeStream),
     Codex(CodexStream),
+    Gemini(gemini::Stream),
 }
 
 impl Parser {
@@ -1280,6 +1289,7 @@ impl Parser {
         match self {
             Parser::Claude(p) => p.line(l),
             Parser::Codex(p) => p.line(l),
+            Parser::Gemini(p) => p.line(l),
         }
     }
 
@@ -1287,6 +1297,7 @@ impl Parser {
         match self {
             Parser::Claude(p) => p.auth_error,
             Parser::Codex(_) => false,
+            Parser::Gemini(_) => false,
         }
     }
 
@@ -1294,6 +1305,7 @@ impl Parser {
         match self {
             Parser::Claude(_) => None,
             Parser::Codex(p) => p.last_error.clone(),
+            Parser::Gemini(p) => p.error.clone(),
         }
     }
 
@@ -1302,6 +1314,7 @@ impl Parser {
         match self {
             Parser::Claude(p) => p.last_text.clone(),
             Parser::Codex(p) => p.last_text.clone(),
+            Parser::Gemini(p) => p.text.clone(),
         }
     }
 }
@@ -1350,6 +1363,7 @@ impl<'a> CliHistory<'a> {
                 CliKind::ClaudeCode => args.push("--no-session-persistence".into()),
                 // `exec` takes this flag before the final stdin prompt.
                 CliKind::Codex => args.insert(1, "--ephemeral".into()),
+            CliKind::Gemini => {},
             }
         }
     }
@@ -1505,6 +1519,7 @@ impl CliSession {
                 ))
             })?,
         };
+        if kind == CliKind::Gemini { gemini::check_cli(&p).map_err(DesignerError::Io)?; }
         self.program = Some(p.clone());
         Ok(p)
     }
@@ -1525,6 +1540,9 @@ impl CliSession {
         self.state = self.load_state();
         let mut message = text.to_string();
         let attached = self.ws.lock().unwrap_or_else(|e| e.into_inner()).studio_view.is_some();
+        if attached && kind == CliKind::Gemini {
+            return Err(DesignerError::Io("Use a text request with Gemini CLI. It keeps native session records.".into()));
+        }
         if !attached && self.state.session_id.is_none()
             && !self.state.handoff_done
             && self.config.handoff
@@ -1602,7 +1620,7 @@ impl CliSession {
         let (tx, rx) = mpsc::channel::<Msg>();
         let sink = Mutex::new(tx.clone());
         let mcp_stop = CancellationToken::new();
-        let server = FerriteMcp::new(self.ws.clone())
+        let server = FerriteMcp::designer(self.ws.clone())
             .with_approval(self.approval.clone())
             .with_activity(Arc::new(move |a| {
                 let _ = sink.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Tool(a));
@@ -1612,9 +1630,15 @@ impl CliSession {
         let http = McpHttpServer::start(server, 0)
             .map_err(|e| DesignerError::Io(format!("cannot start Ferrite's MCP server for {}: {e}", kind.name())))?;
 
-        let mut cmd = Command::new(program);
+        let mut cmd = Command::new(std::path::absolute(program).map_err(|e| DesignerError::Io(e.to_string()))?);
+        cmd.current_dir(&root);
         let mut _config_file = None;
         match kind {
+            CliKind::Gemini => {
+                let dir = gemini::workspace(&root).map_err(|e| DesignerError::Io(e.to_string()))?;
+                gemini::configure(&mut cmd, &self.config, &dir, Some((&http.url(), http.token())), resume, &system_prompt(kind))
+                    .map_err(|e| DesignerError::Io(format!("Preparing Gemini CLI: {e}")))?;
+            }
             CliKind::ClaudeCode => {
                 let f = write_mcp_config(&self.ws, &http.url(), http.token())?;
                 let mut args = claude_args(&self.config, &f.0, resume);
@@ -1644,7 +1668,7 @@ impl CliSession {
         for (k, v) in &self.config.env {
             cmd.env(k, v);
         }
-        cmd.current_dir(&root).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         process_setup(&mut cmd);
         let mut child = cmd.spawn().map_err(|e| {
             DesignerError::Io(if e.kind() == std::io::ErrorKind::NotFound {
@@ -1671,12 +1695,13 @@ impl CliSession {
                     writeln!(w, "{line}").and_then(|_| w.flush())
                 }
                 CliKind::Codex => w.write_all(message.as_bytes()).and_then(|_| w.flush()),
+                CliKind::Gemini => w.write_all(gemini::input(message).as_bytes()).and_then(|_| w.flush()),
             };
             if r.is_err() {
                 stdin = None;
             }
         }
-        if kind == CliKind::Codex {
+        if kind != CliKind::ClaudeCode {
             stdin = None;
         }
 
@@ -1727,6 +1752,7 @@ impl CliSession {
         let mut parser = match kind {
             CliKind::ClaudeCode => Parser::Claude(ClaudeStream::default()),
             CliKind::Codex => Parser::Codex(CodexStream::default()),
+            CliKind::Gemini => Parser::Gemini(Default::default()),
         };
         let mut finished: Option<(StopKind, String, Option<String>)> = None;
         let mut open_tools: Vec<(String, String)> = Vec::new();
@@ -1881,6 +1907,9 @@ impl CliSession {
             f if over_limit => (StopKind::RequestBudget, f.map(|f| f.1).unwrap_or_else(|| parser.last_text()), None),
             // It summed up after calls were refused: still the step limit.
             Some((StopKind::EndTurn, text, None)) if steps.over() > 0 => (StopKind::RequestBudget, text, None),
+            Some((StopKind::EndTurn, _, None)) if kind == CliKind::Gemini && !status.is_some_and(|s| s.success()) => {
+                (StopKind::Error, String::new(), Some("Gemini CLI exited unsuccessfully after its reply.".into()))
+            }
             Some(f) => f,
             None => {
                 let tail: Vec<&str> = stderr.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
@@ -1950,6 +1979,7 @@ mod tests {
                 let mut args = match kind {
                     CliKind::ClaudeCode => claude_args(&cfg, Path::new("/mcp"), history.resume()),
                     CliKind::Codex => codex_args(&cfg, Path::new("/project"), "u", history.resume(), None),
+                    CliKind::Gemini => unreachable!(),
                 };
                 history.configure(kind, &mut args);
                 assert_eq!(args.iter().any(|a| a == flag), expect_private);

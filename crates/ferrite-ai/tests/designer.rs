@@ -291,7 +291,9 @@ fn request_shape_text_and_thinking() {
     assert_eq!(system.last().unwrap()["cache_control"], json!({"type": "ephemeral"}));
     assert!(system.last().unwrap()["text"].as_str().unwrap().contains("ZX Spectrum"));
     let tools = b["tools"].as_array().unwrap();
-    assert!(tools.len() >= 25);
+    assert!(tools.len() <= 12);
+    assert!(tools.iter().any(|t| t["name"] == "find_tools"));
+    assert!(!tools.iter().any(|t| t["name"] == "new_project"));
     for t in tools {
         assert_eq!(t["eager_input_streaming"], true, "{}", t["name"]);
         assert_eq!(t["input_schema"]["type"], "object");

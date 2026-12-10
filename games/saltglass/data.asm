@@ -1,4 +1,4 @@
-; Saltglass: the front end (Kit 5) in contended RAM after the Kit's
+; Saltglass: the Kit front end in contended RAM after the Kit's
 ; blocks (COLD up to the game's code at $7600), as in Swarm and Low
 ; Orbit; and the memory above $C000 (48K: all of it plain, uncontended
 ; RAM). The view is drawn into a 4 KB shadow buffer (W3_ERASE 3) and

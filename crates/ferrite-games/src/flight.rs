@@ -1,4 +1,4 @@
-//! Kit 7's tools' model (docs/kit2/FLIGHT.md §7): the records the flight
+//! Kit's tools' model (docs/kit/FLIGHT.md §7): the records the flight
 //! module reads, as the graphics studio's flight editors edit them, with
 //! no UI here (crates/ferrite/src/ui/gfx/flight*.rs is their face).
 //!
@@ -19,7 +19,7 @@
 
 use std::sync::OnceLock;
 
-use crate::kit2::{self, Cpu};
+use crate::kit_support::{self, Cpu};
 use zx_assets::model::{Document, Item, Kind, StubItem};
 
 /// What a flight item holds (its stub's first argument).
@@ -710,7 +710,7 @@ pub fn glyph_planes(asm: &str) -> Result<Vec<u8>, String> {
 }
 
 /// The panel as the Kit's own pn_ routines draw it (games/kit/panel.asm
-/// on kit2's flat Z80, screen 0, cleared): each instrument reset, then
+/// on kit_support's flat Z80, screen 0, cleared): each instrument reset, then
 /// drawn with its value: digits the u16, a bar, light or tape the low
 /// byte (a tape reads `strip`, at most 256 bytes). The screen's 6,912
 /// bytes. `glyphs`: the 2,048 bytes of glyph planes (`glyph_planes`).
@@ -719,7 +719,7 @@ pub fn panel_screen(panel: &Panel, values: &[u16], glyphs: &[u8], strip: &[u8]) 
     const STRIP: u16 = 0xB900;
     static A: OnceLock<z80_asm::Assembly> = OnceLock::new();
     let a = A.get_or_init(|| {
-        kit2::assemble(
+        kit_support::assemble(
             "
 frames  equ $5B00
 scr_hi  equ $5B0D
@@ -973,7 +973,7 @@ const CRAFT: u16 = 0xBC40;
 fn assembly() -> &'static z80_asm::Assembly {
     static A: OnceLock<z80_asm::Assembly> = OnceLock::new();
     A.get_or_init(|| {
-        kit2::assemble(
+        kit_support::assemble(
             "
 frames  equ $5B00
 scr_hi  equ $5B0D
@@ -1093,7 +1093,7 @@ pub fn replay(craft: &Craft, rec: &Recording, x: u16, y: u16, max_steps: usize) 
 }
 
 // ---------------------------------------------------------------------
-// The f64 model (the same equations: FLIGHT.md §4.5; tests kit7_flight.rs)
+// The f64 model (the same equations: FLIGHT.md §4.5; tests flight_kit_flight.rs)
 
 pub const RIGHT: u8 = 1;
 pub const LEFT: u8 = 2;

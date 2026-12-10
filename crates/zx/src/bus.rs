@@ -569,6 +569,9 @@ impl Bus {
 
     // ------------------------------------------------------------ video
 
+    /// At normal speed, draw columns fetched before `t` using the current
+    /// display state. Call this before changing visible RAM, the displayed
+    /// bank or the border so earlier columns retain their original pixels.
     #[inline]
     pub fn catch_up_video(&mut self, t: u32) {
         if self.turbo != 1 {
@@ -1412,8 +1415,8 @@ impl Bus {
         self.write_mem(addr, value, slot);
     }
 
-    /// Store a CPU write in the slot's page (ROM is not written), drawing
-    /// the picture up to now first if it lands in the displayed screen.
+    /// A CPU slot can map the displayed bank at a second address. Compare
+    /// physical banks so writes through either address catch up the beam.
     #[inline(always)]
     fn write_mem(&mut self, addr: u16, value: u8, slot: usize) {
         if self.writable[slot] {

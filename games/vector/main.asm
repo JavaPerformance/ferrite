@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Vector: Kit 2's wireframe demo (games/kit/wire.asm). Fly
+; Ferrite Vector: Kit's wireframe demo (games/kit/wire.asm). Fly
 ; among rotating ships (the Kestrel, the Quill and the Tortoise, our own
 ; designs in models/*.toml) over a starfield, with a scanner and a speed
 ; bar below the 256 x 128 view; with EXTRAS a slowly turning mothership

@@ -1,6 +1,6 @@
 # Low Orbit
 
-Kit 6's demo: a planet-defence side scroller in C on the Ferrite Game
+A planet-defence side scroller in C on the Ferrite Game
 Kit, for the 48K and the 128K. All of its design and art are its own.
 
 **The world** is 2,048 pixels wide and wraps round. Along the bottom is
@@ -40,7 +40,7 @@ joystick, the mouse or redefined keys can be chosen from the menu (Kit
 
 **Speed:** 25 fps on both machines, drawn on the shown screen. The
 measurements, and why it isn't 50 fps, are in
-[docs/kit2/K6.md](../../docs/kit2/K6.md).
+[docs/kit/SCROLLING.md](../../docs/kit/SCROLLING.md).
 
 **Files:**
 

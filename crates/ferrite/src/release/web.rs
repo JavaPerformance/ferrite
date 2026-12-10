@@ -631,7 +631,7 @@ mod tests {
         eprintln!("{text}");
         assert!(out.status.success(), "{text}");
         assert!(text.contains("ok   the page's game reaches its entry point"), "{text}");
-        // For the browser test and the screenshots (docs/studio/ux/u41/scripts/run-u41.sh).
+        // For the offline browser test.
         if let Some(keep) = std::env::var_os("FERRITE_PLAY_RELEASE_OUT") {
             let keep = PathBuf::from(keep);
             let _ = std::fs::remove_dir_all(&keep);

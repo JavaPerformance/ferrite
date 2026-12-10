@@ -2,7 +2,7 @@
 //! and screens (tools, colours, wrap), undo and the History's visual
 //! diffs, the converter's worker, the loading preview, the views drawn
 //! headless and a scripted run through the harness. The demo file is
-//! original art made by docs/studio/ux/u51/demo/make-demo.py.
+//! original art made by crates/zx-assets/tests/fixtures/pixel/make-demo.py.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -17,7 +17,7 @@ use crate::config::{TabId, UiMode};
 use crate::script::Harness;
 
 fn demo_text() -> String {
-    std::fs::read_to_string(format!("{}/../../docs/studio/ux/u51/demo/u51.zxa", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    std::fs::read_to_string(format!("{}/../zx-assets/tests/fixtures/pixel/u51.zxa", env!("CARGO_MANIFEST_DIR"))).unwrap()
 }
 
 /// A scratch project with the demo file, removed when dropped (a failing
@@ -158,7 +158,7 @@ fn the_pixel_views_draw() {
     let mut host = Host::default();
     host.session.set_project(Some(&dir));
     host.open(&dir.join("gfx/u51.zxa"));
-    std::fs::copy(format!("{}/../../docs/studio/ux/u51/demo/sunset.png", env!("CARGO_MANIFEST_DIR")), dir.join("gfx/sunset.png")).unwrap();
+    std::fs::copy(format!("{}/../zx-assets/tests/fixtures/pixel/sunset.png", env!("CARGO_MANIFEST_DIR")), dir.join("gfx/sunset.png")).unwrap();
     let ctx = egui::Context::default();
     crate::ui::style(&ctx);
     let env = Env { project: Some(&dir), snapshot: None, live_reads: &|_| false };

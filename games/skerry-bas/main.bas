@@ -1,8 +1,8 @@
 ' Skerry Post in BASIC: the island mail by air, on the Ferrite Game Kit
-' (Kit 7). The same game as ../skerry/main.c, line for line, on the same
+' . The same game as ../skerry/main.c, line for line, on the same
 ' assets: ../skerry/mirror.asm (the Kit's cells, flight and world modules
 ' and data.asm: the Tern, the view, the world's records), ../skerry/cold.asm
-' (Kit 5's front end and its record, which names start, frame, auto_keys,
+' (Kit's front end and its record, which names start, frame, auto_keys,
 ' game_over and score) and the same [kit] modules. The Kit flies the plane
 ' (a fixed 25 Hz step whatever the frame rate), draws the view in whole
 ' cells and the panel; this program is the game's rules. Records are read

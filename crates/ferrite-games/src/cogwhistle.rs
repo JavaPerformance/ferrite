@@ -1,4 +1,4 @@
-//! Cogwhistle (games/cogwhistle): Kit 8's demo, an isometric game in C on
+//! Cogwhistle (games/cogwhistle): Kit's demo, an isometric game in C on
 //! the Kit's isometric rooms (iso.asm). Its four storerooms, block types
 //! and figures are games/cogwhistle/gfx/cogwhistle.zxa (an `iso` item and
 //! images: the graphics studio's isometric editor, U5.5); this module

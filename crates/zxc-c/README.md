@@ -70,9 +70,10 @@ pub mod fuzz { pub fn generate(seed: u64) -> String;
 | initialisers: nested braces, brace elision, strings for `char` arrays, `char *s = "..."`, address constants, designators (`.f`, `[i]`, nested) | yes |
 | struct assignment, struct parameters and returns | yes (memcpy, hidden pointers) |
 | unprototyped `f()` declarations and calls | yes (default promotions) |
-| `long long`, `float`/`double`, bit-fields, VLAs, variadic definitions and calls, `_Complex` | error: "... is not supported yet (planned: M6)" |
+| Bit-fields, variadic definitions and calls | Supported, including `<stdarg.h>` and formatted integer output. |
+| `long long`, `float`/`double`, VLAs, `_Complex` | Diagnosed as unsupported. |
 | compound literals, statement expressions, wide strings, K&R parameter lists | error |
-| `__attribute__((...))` | parsed and ignored |
+| `__attribute__((noinline))` | Keeps a routine out of line. |
 
 Integer rules with a 16-bit `int`:
 

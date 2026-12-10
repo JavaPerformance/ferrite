@@ -128,83 +128,83 @@ fn flag(cond: zxc_contract::Cond, on: bool) -> (u8, u8) {
     (mask, if on == set_when_true { mask } else { 0 })
 }
 
-/// Kit 2's modules (games/kit/README.md): built in a program of their
+/// Kit's modules (games/kit/README.md): built in a program of their
 /// own, with core.
-const KIT2: [&str; 6] = ["maths", "pixel", "frame", "sched", "bank", "wire"];
-/// Kit 3's arcade core: a third program (with what it uses).
-const KIT3: [&str; 3] = ["sprites2", "collide", "actor"];
+const KIT_SUPPORT: [&str; 6] = ["maths", "pixel", "frame", "sched", "bank", "wire"];
+/// Kit's arcade core: a third program (with what it uses).
+const SPRITE_ACTORS: [&str; 3] = ["sprite_frames", "collide", "actor"];
 
 #[test]
 fn every_kit_routine_from_c() {
     // Every module in the Kit, in three programs (all of it no longer
-    // fits below the fast blocks): Kit 1's modules, core with Kit 2's,
-    // Kit 3's with what they use.
+    // fits below the fast blocks): the base Kit's modules, core with Kit's,
+    // Kit's with what they use.
     let p = demo::project_c();
     let all = zxc::kit::find_modules("..", &|f| p.read(f), &|d| p.list(d)).unwrap_or_else(|e| panic!("{e:?}"));
     let names: Vec<String> = all.iter().map(|md| md.name.clone()).collect();
-    let kit1: Vec<String> =
-        names.iter().filter(|n| ![&KIT2[..], &KIT3, &KIT4, &KIT5, &KIT6, &KIT7, &KIT8, &KIT9, &KIT10].iter().any(|k| k.contains(&n.as_str()))).cloned().collect();
-    let kit2: Vec<String> = names.iter().filter(|n| *n == "core" || KIT2.contains(&n.as_str())).cloned().collect();
-    let kit3: Vec<String> = KIT3.iter().map(|n| n.to_string()).collect();
-    let kit4: Vec<String> = KIT4.iter().map(|n| n.to_string()).collect();
-    let kit5: Vec<String> = KIT5.iter().map(|n| n.to_string()).collect();
-    let kit6: Vec<String> = KIT6.iter().map(|n| n.to_string()).collect();
-    let kit7: Vec<String> = names.iter().filter(|n| KIT7.contains(&n.as_str())).cloned().collect();
-    let kit8: Vec<String> = names.iter().filter(|n| KIT8.contains(&n.as_str())).cloned().collect();
-    let kit9: Vec<String> = names.iter().filter(|n| KIT9.contains(&n.as_str())).cloned().collect();
-    let kit10: Vec<String> = names.iter().filter(|n| KIT10.contains(&n.as_str())).cloned().collect();
+    let base_kit: Vec<String> =
+        names.iter().filter(|n| ![&KIT_SUPPORT[..], &SPRITE_ACTORS, &TILE_MAPS, &FRONT_END, &SCROLLING, &FLIGHT_KIT, &ISOMETRIC, &PERIPHERALS, &ROAD_RENDER].iter().any(|k| k.contains(&n.as_str()))).cloned().collect();
+    let kit_support: Vec<String> = names.iter().filter(|n| *n == "core" || KIT_SUPPORT.contains(&n.as_str())).cloned().collect();
+    let sprite_actors: Vec<String> = SPRITE_ACTORS.iter().map(|n| n.to_string()).collect();
+    let tile_maps: Vec<String> = TILE_MAPS.iter().map(|n| n.to_string()).collect();
+    let front_end: Vec<String> = FRONT_END.iter().map(|n| n.to_string()).collect();
+    let scrolling: Vec<String> = SCROLLING.iter().map(|n| n.to_string()).collect();
+    let flight_kit: Vec<String> = names.iter().filter(|n| FLIGHT_KIT.contains(&n.as_str())).cloned().collect();
+    let isometric: Vec<String> = names.iter().filter(|n| ISOMETRIC.contains(&n.as_str())).cloned().collect();
+    let peripherals: Vec<String> = names.iter().filter(|n| PERIPHERALS.contains(&n.as_str())).cloned().collect();
+    let road_render: Vec<String> = names.iter().filter(|n| ROAD_RENDER.contains(&n.as_str())).cloned().collect();
     assert_eq!(
-        kit1.len() + kit2.len() + kit3.len() + kit4.len() + kit5.len() + kit6.len() + kit7.len() + kit8.len() + kit9.len() + kit10.len(),
+        base_kit.len() + kit_support.len() + sprite_actors.len() + tile_maps.len() + front_end.len() + scrolling.len() + flight_kit.len() + isometric.len() + peripherals.len() + road_render.len(),
         names.len() + 1,
         "{names:?}"
     );
-    // (Kit 10's road and scaled sprites: a program of their own, with
+    // (Kit's road and scaled sprites: a program of their own, with
     // what they use)
-    if !kit10.is_empty() {
-        from_c(kit10);
+    if !road_render.is_empty() {
+        from_c(road_render);
     }
-    // (Kit 9's add-ons first: two programs, all seven with what they use
+    // (Kit's add-ons first: two programs, all seven with what they use
     // do not fit)
-    if !kit9.is_empty() {
-        from_c(kit9[..4].to_vec());
-        from_c(kit9[4..].to_vec());
+    if !peripherals.is_empty() {
+        from_c(peripherals[..4].to_vec());
+        from_c(peripherals[4..].to_vec());
     }
-    from_c(kit1);
-    from_c(kit2);
-    from_c(kit3);
-    from_c(kit4);
-    from_c(kit5);
+    from_c(base_kit);
+    from_c(kit_support);
+    from_c(sprite_actors);
+    from_c(tile_maps);
+    from_c(front_end);
     // (two programs: all four with what they use do not fit)
-    from_c(kit6[..2].to_vec());
-    from_c(kit6[2..].to_vec());
-    if !kit8.is_empty() {
-        from_c(kit8);
+    from_c(scrolling[..2].to_vec());
+    from_c(scrolling[2..].to_vec());
+    if !isometric.is_empty() {
+        from_c(isometric);
     }
-    // (Kit 7's in four programs, each calling its own modules' routines
+    // (Kit's in four programs, each calling its own modules' routines
     // (with the code of what they use): solid and flight; cells; world;
     // panel; more together do not fit)
-    if !kit7.is_empty() {
+    if !flight_kit.is_empty() {
         for part in [&["solid", "flight"][..], &["cells"], &["world"], &["panel"]] {
-            from_c(kit7.iter().filter(|n| part.contains(&n.as_str())).cloned().collect());
+            from_c(flight_kit.iter().filter(|n| part.contains(&n.as_str())).cloned().collect());
         }
     }
 }
 
-/// Kit 4's maps and platforms (K4): a fourth program (with what they use).
-const KIT4: [&str; 3] = ["bankres", "map", "plat"];
-/// Kit 5's game framework (K5): a fifth program (with what it uses).
-const KIT5: [&str; 7] = ["input2", "replay", "hiscore", "scene", "ui", "save", "front"];
-/// Kit 6's scrolling, camera and bullets (K6): a sixth and a seventh
+/// Kit's maps and platforms (K4): a fourth program (with what they use).
+const TILE_MAPS: [&str; 3] = ["bankres", "map", "plat"];
+/// Kit's game framework (K5): a fifth program (with what it uses).
+const FRONT_END: [&str; 7] = ["input2", "replay", "hiscore", "scene", "ui", "save", "front"];
+/// Kit's scrolling, camera and bullets (K6): a sixth and a seventh
 /// program (scroll and stamp; camera and script; with what they use).
-const KIT6: [&str; 4] = ["scroll", "stamp", "camera", "script"];
-/// Kit 7's flight modules (K7; those there are): an eighth program.
-const KIT7: [&str; 5] = ["solid", "cells", "world", "flight", "panel"];
-/// Kit 8's isometric rooms (K8): a ninth program.
-const KIT8: [&str; 1] = ["iso"];
-/// Kit 9's trick add-ons (K9): a tenth program (with what they use).
-const KIT9: [&str; 7] = ["guard", "multi", "ulaplus", "mouse", "tsound", "drums", "b2slice"];
-/// Kit 10's road and scaled sprites (K10): an eleventh program.
-const KIT10: [&str; 2] = ["road", "scale"];
+const SCROLLING: [&str; 4] = ["scroll", "stamp", "camera", "script"];
+/// Kit's flight modules (K7; those there are): an eighth program.
+const FLIGHT_KIT: [&str; 5] = ["solid", "cells", "world", "flight", "panel"];
+/// Kit's isometric rooms (K8): a ninth program.
+const ISOMETRIC: [&str; 1] = ["iso"];
+/// Kit's trick add-ons (K9): a tenth program (with what they use).
+const PERIPHERALS: [&str; 7] = ["guard", "multi", "ulaplus", "mouse", "tsound", "drums", "b2slice"];
+/// Kit's road and scaled sprites (K10): an eleventh program.
+const ROAD_RENDER: [&str; 2] = ["road", "scale"];
 
 /// `modules` and every module they use (what the build selects).
 fn with_uses(all: &[zxc::kit::Module], modules: &[String]) -> HashSet<String> {
@@ -247,8 +247,8 @@ fn from_c(modules: Vec<String>) {
     // blocks (timing does not matter here).
     m.compile.heap = Some(0);
     m.compile.org = Some(0x6600);
-    // (demo-c's own main.c and asm sources need Kit 1's modules: an
-    // empty main.c first, and the sources only with Kit 1.)
+    // (demo-c's own main.c and asm sources need the base Kit's modules: an
+    // empty main.c first, and the sources only with the base Kit.)
     if !modules.iter().any(|n| n == "sound") {
         m.sources.clear();
     }
@@ -257,9 +257,9 @@ fn from_c(modules: Vec<String>) {
     assert!(kit.binding_errors.is_empty(), "kit.h: {:?}", kit.binding_errors);
     let records: HashSet<String> = kit.modules.iter().flat_map(|m| m.decls.structs.iter().map(|s| s.name.clone())).collect();
     let st = Style::kit();
-    // (Kit 7's programs call their own modules' routines only: those of
+    // (Kit's programs call their own modules' routines only: those of
     // the modules they use are called in those modules' programs)
-    let own = modules.iter().all(|n| KIT7.contains(&n.as_str()));
+    let own = modules.iter().all(|n| FLIGHT_KIT.contains(&n.as_str()));
     let contracts: Vec<Contract> = kit
         .modules
         .iter()
@@ -447,37 +447,37 @@ fn from_c(modules: Vec<String>) {
 /// contract text the same contract.
 #[test]
 fn kit_bas_matches_the_contracts() {
-    // (Kit 7's flight modules in a build of their own: with the rest
+    // (Kit's flight modules in a build of their own: with the rest
     // they do not fit)
     let p = demo::project_c();
     let all = zxc::kit::find_modules("..", &|f| p.read(f), &|d| p.list(d)).unwrap();
     let names: Vec<String> = all.iter().map(|md| md.name.clone()).collect();
-    // (Kit 9's add-ons in two builds, as from_c; with maths, which every
+    // (Kit's add-ons in two builds, as from_c; with maths, which every
     // build here configures)
-    let kit9: Vec<String> = names.iter().filter(|n| KIT9.contains(&n.as_str())).cloned().collect();
-    if !kit9.is_empty() {
-        bas_matches(["screen".to_string(), "maths".to_string()].into_iter().chain(kit9[..4].iter().cloned()).collect());
-        bas_matches(["screen".to_string(), "maths".to_string()].into_iter().chain(kit9[4..].iter().cloned()).collect());
+    let peripherals: Vec<String> = names.iter().filter(|n| PERIPHERALS.contains(&n.as_str())).cloned().collect();
+    if !peripherals.is_empty() {
+        bas_matches(["screen".to_string(), "maths".to_string()].into_iter().chain(peripherals[..4].iter().cloned()).collect());
+        bas_matches(["screen".to_string(), "maths".to_string()].into_iter().chain(peripherals[4..].iter().cloned()).collect());
     }
     bas_matches(
         names
             .iter()
-            .filter(|n| !KIT7.contains(&n.as_str()) && !KIT8.contains(&n.as_str()) && !KIT9.contains(&n.as_str()) && !KIT10.contains(&n.as_str()))
+            .filter(|n| !FLIGHT_KIT.contains(&n.as_str()) && !ISOMETRIC.contains(&n.as_str()) && !PERIPHERALS.contains(&n.as_str()) && !ROAD_RENDER.contains(&n.as_str()))
             .cloned()
             .collect(),
     );
-    // (Kit 10's in a build of its own, with maths)
-    let kit10: Vec<String> = names.iter().filter(|n| KIT10.contains(&n.as_str())).cloned().collect();
-    if !kit10.is_empty() {
-        bas_matches(["screen".to_string(), "maths".to_string()].into_iter().chain(kit10).collect());
+    // (Kit's in a build of its own, with maths)
+    let road_render: Vec<String> = names.iter().filter(|n| ROAD_RENDER.contains(&n.as_str())).cloned().collect();
+    if !road_render.is_empty() {
+        bas_matches(["screen".to_string(), "maths".to_string()].into_iter().chain(road_render).collect());
     }
-    let kit7: Vec<String> = names.iter().filter(|n| KIT7.contains(&n.as_str())).cloned().collect();
-    let kit8: Vec<String> = names.iter().filter(|n| KIT8.contains(&n.as_str())).cloned().collect();
-    if !kit8.is_empty() {
-        bas_matches(["screen".to_string()].into_iter().chain(kit8).collect());
+    let flight_kit: Vec<String> = names.iter().filter(|n| FLIGHT_KIT.contains(&n.as_str())).cloned().collect();
+    let isometric: Vec<String> = names.iter().filter(|n| ISOMETRIC.contains(&n.as_str())).cloned().collect();
+    if !isometric.is_empty() {
+        bas_matches(["screen".to_string()].into_iter().chain(isometric).collect());
     }
-    if !kit7.is_empty() {
-        bas_matches(["screen".to_string()].into_iter().chain(kit7).collect());
+    if !flight_kit.is_empty() {
+        bas_matches(["screen".to_string()].into_iter().chain(flight_kit).collect());
     }
 }
 
@@ -491,7 +491,7 @@ fn bas_matches(modules: Vec<String>) {
     };
     let every = modules.iter().any(|n| n == "actor");
     if !every {
-        // (Kit 7's build: only its own settings and no demo sources)
+        // (Kit's build: only its own settings and no demo sources)
         let kit = zxc::kit::find_modules("..", &|f| p.read(f), &|d| p.list(d)).unwrap();
         let sel = with_uses(&kit, &modules);
         let configs: HashSet<String> =

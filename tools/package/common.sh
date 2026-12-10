@@ -33,10 +33,10 @@ build_package() {
             return 1
         fi
     elif [[ -n "${FERRITE_WINDOWS_RESOURCE:-}" && "$target" == x86_64-pc-windows-gnu ]]; then
-        (cd "$APP" && "${cargo[@]}" rustc --locked --release "${platform[@]}" --bin ferrite "$@" \
+        (cd "$APP" && "${cargo[@]}" rustc --locked --release "${platform[@]}" --bin ferrite --features llvm-static "$@" \
             -- -C "link-arg=$FERRITE_WINDOWS_RESOURCE")
     else
-        (cd "$APP" && "${cargo[@]}" build --locked --release "${platform[@]}" "$@")
+        (cd "$APP" && "${cargo[@]}" build --locked --release --features llvm-static "${platform[@]}" "$@")
     fi
     local -a link=()
     # Some cross GCC builds keep the unwinder in libgcc.a. Rust also asks
@@ -71,6 +71,10 @@ install_tools() {
             "$strip_tool" -S "$bin/$tool$suffix"
         fi
     done
+    python3 "$ROOT/tools/package/llvm_sdk.py" --check-studio "$bin/ferrite$suffix"
+    if [[ -z "$suffix" && "$(uname -s)" == Linux ]]; then
+        "$bin/ferrite" --test-llvm
+    fi
 }
 
 install_resources() {
@@ -85,6 +89,12 @@ install_resources() {
         install -m 644 "$FERRITE_PROGRAMMERS_GUIDE" "$dest/Programmers-Guide.html"
     else
         python3 "$ROOT/tools/package/guide.py" "$dest"
+    fi
+    if [[ -n "${FERRITE_PROGRAMMING_GUIDES:-}" ]]; then
+        install -d "$dest/Programming-Guides"
+        install -m 644 "$FERRITE_PROGRAMMING_GUIDES"/Ferrite-{C,BASIC,Game-Kit}-Guide.pdf "$dest/Programming-Guides/"
+    else
+        "${FERRITE_PDF_PYTHON:-python3}" "$ROOT/tools/package/programming.py" "$dest/Programming-Guides"
     fi
     install -m 644 "$ROOT/docs/studio/AI-REFERENCE.md" "$dest/AI-REFERENCE.md"
     install -m 644 "$ROOT/tools/package/AGENTS.md" "$dest/AGENTS.md"
@@ -108,7 +118,8 @@ install_resources() {
     if [[ -z "${FERRITE_HOST_ZXC:-}" ]]; then
         (cd "$ROOT" && cargo build --locked --release -p zxc --bin zxc)
     fi
-    python3 "$ROOT/tools/package/anthology.py" "$ROOT/games/anthology" "$dest/games/anthology" "$host_zxc" --bonus "$ROOT/games/cinder-convoy"
+    python3 "$ROOT/tools/package/anthology.py" "$ROOT/games/anthology" "$dest/games/anthology" "$host_zxc" \
+        --bonus "$ROOT/games/cinder-convoy" --examples "$ROOT/games/examples"
 
     local showcase="$dest/games/showcase"
     mkdir -p "$showcase"
@@ -138,6 +149,16 @@ SHOWCASE
 notices() {
     local out="$1" target="${2:-}"
     mkdir -p "$out"
+    local llvm_notice
+    if [[ -n "${FERRITE_NATIVE_BIN_DIR:-}" ]]; then
+        llvm_notice="$FERRITE_NATIVE_BIN_DIR/LLVM-NOTICES.txt"
+    else
+        llvm_notice="${LLVM_SYS_221_PREFIX:?Set LLVM_SYS_221_PREFIX to the release SDK}/share/ferrite/LLVM-NOTICES.txt"
+    fi
+    install -m 644 "$llvm_notice" "$out/LLVM-NOTICES.txt"
+    install -d "$out/licenses/boriel"
+    install -m 644 "$ROOT"/licenses/boriel/{README.md,AGPL-3.0.txt} "$out/licenses/boriel/"
+    install -m 644 "$ROOT/LICENSE" "$out/LICENSE"
     cp "$ROOT/roms/README.copyright" "$out/ROMS-COPYRIGHT.txt"
     cp "$ROOT/tools/package/PACKAGE-README.md" "$out/README.md"
     cp "$ROOT/RELEASE-NOTES.md" "$out/RELEASE-NOTES.md"
@@ -147,7 +168,7 @@ notices() {
         if [[ -z "${FERRITE_NATIVE_BIN_DIR:-}" ]]; then cargo+=(+stable); fi
     fi
     {
-        (cd "$APP" && "${cargo[@]}" tree --locked -e normal --prefix none --format '{p} {l}' "${platform[@]}") || return 1
+        (cd "$APP" && "${cargo[@]}" tree --features llvm-static --locked -e normal --prefix none --format '{p} {l}' "${platform[@]}") || return 1
         (cd "$ROOT" && "${cargo[@]}" tree --locked -e normal --prefix none --format '{p} {l}' "${platform[@]}" -p ferrite-ai -p zxc -p zx-lang-lsp) || return 1
     } | sed -E 's/ \(\*\)$//; s@ \(/[^)]*\)@@g' | sort -u > "$out/THIRD-PARTY-LICENSES.txt"
     local triple="${target:-$(rustc -vV | sed -n 's/^host: //p')}"

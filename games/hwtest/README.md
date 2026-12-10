@@ -57,7 +57,7 @@ included.
 
 ```
 FERRITE HARDWARE TEST
-KIT 2 #5783  BUILD #9B66          the Kit's code CRC, the program's
+KIT ID F6E6  BUILD #11CE           the Kit's code CRC, the program's
 
 MODEL PASS 48K                     fr_detect's answer
  no paging, port FF: FF            its evidence
@@ -129,9 +129,8 @@ same on every run.
   before the interrupt, one T-state apart (256 times), while the Kit's
   ISR hook pages bank 3 in and out. PASS: one interrupt every time, and
   `bank_port` and the RAM at $C000 (a signature in each bank) are the
-  bank asked for. The range covers the window where Kit 1's `page_c000`
-  lost the interrupt in Ferrite (called 97-121 T before it;
-  docs/kit2/PLAN.md). SKIP on the 48K and TC2048.
+  bank asked for. The range covers the window where the base Kit’s `page_c000`
+  lost the interrupt in Ferrite when called 97–121 T before it. SKIP on the 48K and TC2048.
 * **SOUND**: a falling beeper sweep, then an AY tone sweep where there is
   one. Listen: no result on screen.
 * **BEAM**: eight bars in the top border, yellow and cyan, each switched
@@ -305,7 +304,7 @@ From docs/studio/HWTEST.md, section 3:
   the raster: on a real Pentagon each sweep keeps one phase but different
   runs may start 1-3 T-states apart (the "INT to ISR" line), which can
   move the BEAM staircase by a bar.
-* The Kit's variables are at $5B00, as in the Kit 2 demos: `fr_detect`
+* The Kit's variables are at $5B00, as in the Kit demos: `fr_detect`
   takes a 128K for a Pentagon when they are in uncontended RAM (found by
   this tape; reported in docs/studio/HWTEST.md).
 * `cargo test -p ferrite-games --test hwtest` runs the tape on every

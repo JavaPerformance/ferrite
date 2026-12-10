@@ -9,7 +9,7 @@
 //!
 //! The checker runs on two builds: the demo as it is, and the demo with
 //! every sprite option on (`SPR_PAINT`, `SPR_STILL`, `SPR_INTERLEAVE`,
-//! `SPR_CELLS`), so all conditionally assembled Kit code is covered. Kit 2's modules (maths,
+//! `SPR_CELLS`), so all conditionally assembled Kit code is covered. Kit's modules (maths,
 //! pixel, frame, sched, bank) get the same contract checks on Gauges,
 //! which includes them all; their runs and costs are tested in maths.rs,
 //! pixel.rs, frame.rs, sched.rs and bank.rs. The wireframe module (wire)
@@ -25,9 +25,9 @@ use zxc_contract::{CheckOptions, CheckResult, Contract, Cost, RegSet};
 /// The Kit's sources (the demo includes all of them).
 const KIT: [&str; 7] = ["core.asm", "screen.asm", "bg.asm", "sprites.asm", "input.asm", "sound.asm", "util.asm"];
 
-/// Kit 2's modules (Gauges includes them all), with core.asm: they call
+/// Kit's modules (Gauges includes them all), with core.asm: they call
 /// its routines.
-const KIT2: [&str; 6] = ["core.asm", "maths.asm", "pixel.asm", "frame.asm", "sched.asm", "bank.asm"];
+const KIT_SUPPORT: [&str; 6] = ["core.asm", "maths.asm", "pixel.asm", "frame.asm", "sched.asm", "bank.asm"];
 
 /// Hooks are contracts on variables (a JP or RET in the Kit's variables
 /// that a game may point at its own routine): what the Kit assumes of any
@@ -50,11 +50,14 @@ struct Built {
     entry: u16,
 }
 
+#[path = "support/classic_renderer.rs"]
+mod classic_renderer;
+
 fn build(options: &str) -> Built {
-    build_project(demo::project(), options)
+    build_project(classic_renderer::project(demo::project()).0, options)
 }
 
-/// Gauges, Kit 2's demo.
+/// Gauges, Kit's demo.
 fn build_gauges() -> Built {
     build_project(gauges::project(), "")
 }
@@ -86,9 +89,9 @@ fn kit_sources() -> Vec<(&'static str, String)> {
         .collect()
 }
 
-/// Kit 2's sources (and core.asm), from games/kit.
-fn kit2_sources() -> Vec<(&'static str, String)> {
-    KIT2.iter()
+/// Kit's sources (and core.asm), from games/kit.
+fn kit_support_sources() -> Vec<(&'static str, String)> {
+    KIT_SUPPORT.iter()
         .map(|f| (*f, std::fs::read_to_string(games_dir().join("kit").join(f)).unwrap_or_else(|e| panic!("{f}: {e}"))))
         .collect()
 }
@@ -128,7 +131,7 @@ fn build_wire(erase: u8, stars: u8) -> Built {
          org $8000\nstart: ret\n include \"maths.asm\"\n include \"pixel.asm\"\n include \"wire.asm\"\n",
         4 * more
     );
-    let a = ferrite_games::kit2::assemble(&text);
+    let a = ferrite_games::kit_support::assemble(&text);
     let mut mem = vec![0u8; 65536];
     for (at, bytes) in &a.chunks {
         mem[*at as usize..*at as usize + bytes.len()].copy_from_slice(bytes);
@@ -159,7 +162,7 @@ fn wire_contracts_hold_statically() {
 /// pictures are checked against the studio's replay in Ferrite's
 /// ui::gfx::vector_engine tests).
 fn build_vecpic() -> Built {
-    let a = ferrite_games::kit2::assemble("scr_hi equ $5B0D\nGX_TAB equ $C800\nVP_VARS equ $CE00\n org $8000\nstart: ret\n include \"pixel.asm\"\n include \"vecpic.asm\"\n");
+    let a = ferrite_games::kit_support::assemble("scr_hi equ $5B0D\nGX_TAB equ $C800\nVP_VARS equ $CE00\n org $8000\nstart: ret\n include \"pixel.asm\"\n include \"vecpic.asm\"\n");
     let mut mem = vec![0u8; 65536];
     for (at, bytes) in &a.chunks {
         mem[*at as usize..*at as usize + bytes.len()].copy_from_slice(bytes);
@@ -182,13 +185,13 @@ fn vecpic_contracts_hold_statically() {
     hold_statically(&[build_vecpic()], vecpic_sources());
 }
 
-/// Kit 3's modules (sprites2, collide, actor) with every file they build
-/// on, SPR_EXT on: flat programs (kit2::kit3_program) with and without
-/// SPR_MIRROR, so the run-time mirroring is checked too, and the Kit 1
-/// routines that take the Sprites 2 path (kit_isr, spr_clear, spr_set,
-/// spr_render) are checked as assembled with it. tests/sprites2.rs and
-/// tests/kit3.rs run them.
-const KIT3: [&str; 11] = [
+/// Kit's modules (sprite_frames, collide, actor) with every file they build
+/// on, SPR_EXT on: flat programs (kit_support::sprite_actors_program) with and without
+/// SPR_MIRROR, so the run-time mirroring is checked too, and the base Kit
+/// routines that take the Sprites path (kit_isr, spr_clear, spr_set,
+/// spr_render) are checked as assembled with it. tests/sprite_frames.rs and
+/// tests/sprite_actors.rs run them.
+const SPRITE_ACTORS: [&str; 11] = [
     "core.asm",
     "screen.asm",
     "bg.asm",
@@ -197,13 +200,13 @@ const KIT3: [&str; 11] = [
     "sound.asm",
     "util.asm",
     "frame.asm",
-    "sprites2.asm",
+    "sprite_frames.asm",
     "collide.asm",
     "actor.asm",
 ];
 
-fn build_kit3(defs: &str) -> Built {
-    let a = ferrite_games::kit2::assemble(&ferrite_games::kit2::kit3_program(defs, "start: ret\n"));
+fn build_sprite_actors(defs: &str) -> Built {
+    let a = ferrite_games::kit_support::assemble(&ferrite_games::kit_support::sprite_actors_program(defs, "start: ret\n"));
     let mut mem = vec![0u8; 65536];
     for (at, bytes) in &a.chunks {
         mem[*at as usize..*at as usize + bytes.len()].copy_from_slice(bytes);
@@ -212,38 +215,43 @@ fn build_kit3(defs: &str) -> Built {
     Built { mem, entry: symbols["start"], symbols }
 }
 
-fn kit3_sources() -> Vec<(&'static str, String)> {
-    KIT3.iter()
+fn sprite_actors_sources() -> Vec<(&'static str, String)> {
+    SPRITE_ACTORS.iter()
         .map(|f| (*f, std::fs::read_to_string(games_dir().join("kit").join(f)).unwrap_or_else(|e| panic!("{f}: {e}"))))
         .collect()
 }
 
 #[test]
-fn kit3_every_routine_has_a_contract() {
-    covered(&build_kit3("SPR_MIRROR equ 1\nSPR_CELLS equ 1\n"), kit3_sources());
+fn sprite_actors_every_routine_has_a_contract() {
+    let mut variants = build_sprite_actors("SPR_MIRROR equ 1\n");
+    // Symbol coverage includes the alternative fixed-size single-screen build.
+    for (name, addr) in build("SPR_CELLS equ 1\nSPR_BACKDROP equ $E000\n").symbols {
+        variants.symbols.entry(name).or_insert(addr);
+    }
+    covered(&variants, sprite_actors_sources());
 }
 
-/// Kit 3's files exactly; the files of Kit 1 and frame.asm as bounds:
+/// Kit's files exactly; the files of the base Kit and frame.asm as bounds:
 /// they are checked exactly on their own builds above, and with SPR_EXT
-/// (spr_render, spr_clear, spr_set and kit_isr take the Sprites 2 path)
+/// (spr_render, spr_clear, spr_set and kit_isr take the Sprites path)
 /// may only do less (nothing undeclared, no more stack). With SPR_EXT
 /// the ISR (kit_isr) runs on its own stack (SPR_ISTACK), which the static
-/// checker cannot follow: sprites2.rs runs it on the machine instead, an
+/// checker cannot follow: sprite_frames.rs runs it on the machine instead, an
 /// interrupt at every T-state of the blits.
 #[test]
-fn kit3_contracts_hold_statically() {
-    let builds = [build_kit3(""), build_kit3("SPR_MIRROR equ 1\n")];
-    hold_statically_except(&builds, kit3_sources(), &["kit_isr"], &KIT3[..8]);
+fn sprite_actors_contracts_hold_statically() {
+    let builds = [build_sprite_actors(""), build_sprite_actors("SPR_MIRROR equ 1\n")];
+    hold_statically_except(&builds, sprite_actors_sources(), &["kit_isr"], &SPRITE_ACTORS[..8]);
 }
 
-/// Kit 4's modules (bank, bankres, map, plat) on Kit 3's flat
-/// program (ferrite_games::kit4), the glyph planes above $C000 (so the
-/// 128K's second copy is assembled) and below; Kit 3's files are bounds.
-/// tests/kit4.rs runs them.
-const KIT4: [&str; 4] = ["bank.asm", "bankres.asm", "map.asm", "plat.asm"];
+/// Kit's modules (bank, bankres, map, plat) on Kit's flat
+/// program (ferrite_games::tile_maps), the glyph planes above $C000 (so the
+/// 128K's second copy is assembled) and below; Kit's files are bounds.
+/// tests/tile_maps.rs runs them.
+const TILE_MAPS: [&str; 4] = ["bank.asm", "bankres.asm", "map.asm", "plat.asm"];
 
-fn build_kit4(defs: &str) -> Built {
-    let a = ferrite_games::kit2::assemble(&ferrite_games::kit4::kit4_program(defs, "start: ret\n"));
+fn build_tile_maps(defs: &str) -> Built {
+    let a = ferrite_games::kit_support::assemble(&ferrite_games::tile_maps::tile_maps_program(defs, "start: ret\n"));
     let mut mem = vec![0u8; 65536];
     for (at, bytes) in &a.chunks {
         mem[*at as usize..*at as usize + bytes.len()].copy_from_slice(bytes);
@@ -252,31 +260,31 @@ fn build_kit4(defs: &str) -> Built {
     Built { mem, entry: symbols["start"], symbols }
 }
 
-fn kit4_sources(with_kit3: bool) -> Vec<(&'static str, String)> {
-    let kit3 = if with_kit3 { &KIT3[..] } else { &[][..] };
-    kit3.iter()
-        .chain(KIT4.iter())
+fn tile_maps_sources(with_sprite_actors: bool) -> Vec<(&'static str, String)> {
+    let sprite_actors = if with_sprite_actors { &SPRITE_ACTORS[..] } else { &[][..] };
+    sprite_actors.iter()
+        .chain(TILE_MAPS.iter())
         .map(|f| (*f, std::fs::read_to_string(games_dir().join("kit").join(f)).unwrap_or_else(|e| panic!("{f}: {e}"))))
         .collect()
 }
 
 #[test]
-fn kit4_every_routine_has_a_contract() {
-    covered(&build_kit4(""), kit4_sources(false));
+fn tile_maps_every_routine_has_a_contract() {
+    covered(&build_tile_maps(""), tile_maps_sources(false));
 }
 
 #[test]
-fn kit4_contracts_hold_statically() {
-    let builds = [build_kit4(""), build_kit4("SPR_MIRROR equ 1\n")];
-    hold_statically_except(&builds, kit4_sources(true), &["kit_isr"], &KIT3);
+fn tile_maps_contracts_hold_statically() {
+    let builds = [build_tile_maps(""), build_tile_maps("SPR_MIRROR equ 1\n")];
+    hold_statically_except(&builds, tile_maps_sources(true), &["kit_isr"], &SPRITE_ACTORS);
 }
 
-/// Kit 5's modules (input2, replay, hiscore, scene, ui, save, front) on
-/// Kit 3's flat program (ferrite_games::kit5), with IN_EXT (input.asm's
-/// read_input passes Fuller and mouse to input2); Kit 3's files are
-/// bounds. tests/kit5.rs runs them.
-fn build_kit5(defs: &str) -> Built {
-    let a = ferrite_games::kit2::assemble(&ferrite_games::kit5::kit5_program(defs, "start: ret\n"));
+/// Kit's modules (input2, replay, hiscore, scene, ui, save, front) on
+/// Kit's flat program (ferrite_games::front_end), with IN_EXT (input.asm's
+/// read_input passes Fuller and mouse to input2); Kit's files are
+/// bounds. tests/front_end.rs runs them.
+fn build_front_end(defs: &str) -> Built {
+    let a = ferrite_games::kit_support::assemble(&ferrite_games::front_end::front_end_program(defs, "start: ret\n"));
     let mut mem = vec![0u8; 65536];
     for (at, bytes) in &a.chunks {
         mem[*at as usize..*at as usize + bytes.len()].copy_from_slice(bytes);
@@ -285,38 +293,38 @@ fn build_kit5(defs: &str) -> Built {
     Built { mem, entry: symbols["start"], symbols }
 }
 
-fn kit5_sources(with_kit3: bool) -> Vec<(&'static str, String)> {
-    let kit3 = if with_kit3 { &KIT3[..] } else { &[][..] };
-    kit3.iter()
-        .chain(ferrite_games::kit5::KIT5_MODULES.iter())
+fn front_end_sources(with_sprite_actors: bool) -> Vec<(&'static str, String)> {
+    let sprite_actors = if with_sprite_actors { &SPRITE_ACTORS[..] } else { &[][..] };
+    sprite_actors.iter()
+        .chain(ferrite_games::front_end::FRONT_END_MODULES.iter())
         .map(|f| (*f, std::fs::read_to_string(games_dir().join("kit").join(f)).unwrap_or_else(|e| panic!("{f}: {e}"))))
         .collect()
 }
 
 #[test]
-fn kit5_every_routine_has_a_contract() {
-    covered(&build_kit5(""), kit5_sources(false));
+fn front_end_every_routine_has_a_contract() {
+    covered(&build_front_end(""), front_end_sources(false));
 }
 
 #[test]
-fn kit5_contracts_hold_statically() {
-    let builds = [build_kit5(""), build_kit5("HS_N equ 10\nHS_BYTES equ 1\nHS_NAME equ 8\n")];
+fn front_end_contracts_hold_statically() {
+    let builds = [build_front_end(""), build_front_end("HS_N equ 10\nHS_BYTES equ 1\nHS_NAME equ 8\n")];
     // The routines that call the ROM, esxDOS or TR-DOS (through the
-    // guard) are run on the machines instead (tests/kit5.rs).
+    // guard) are run on the machines instead (tests/front_end.rs).
     let rom = [
         "kit_isr", "sav_init", "sav_save", "sav_load", "sav_tape", "sav_tape_load", "sav_esx_save", "sav_esx_load", "sav_trd_save",
         "sav_trd_load", "sav2_call", "sav2_go", "sav2_esx_ver", "sav2_esx_rw", "sav2_tape_run", "sav2_tape_load_run", "sav2_trd_hook",
         "sav2_trd_rd", "sav2_trd_wr", "sav2_trd_find", "sav2_trd_where", "sav2_trd_load_run", "sav2_trd_save_run", "sav2_trd_info",
         "fe_run", "fe2_save", "fe2_load", "fe2_title_frame", "fe2_load_menu", "fe2_name",
     ];
-    hold_statically_except(&builds, kit5_sources(true), &rom, &KIT3);
+    hold_statically_except(&builds, front_end_sources(true), &rom, &SPRITE_ACTORS);
 }
 
-/// Kit 6's modules (scroll, stamp, camera, script) on Kit 3's flat
-/// program with maths (ferrite_games::kit6); Kit 3's files and maths are
-/// bounds. tests/kit6.rs runs them.
-fn build_kit6(defs: &str) -> Built {
-    let a = ferrite_games::kit2::assemble(&ferrite_games::kit6::kit6_program(defs, "start: ret\n"));
+/// Kit's modules (scroll, stamp, camera, script) on Kit's flat
+/// program with maths (ferrite_games::scrolling); Kit's files and maths are
+/// bounds. tests/scrolling.rs runs them.
+fn build_scrolling(defs: &str) -> Built {
+    let a = ferrite_games::kit_support::assemble(&ferrite_games::scrolling::scrolling_program(defs, "start: ret\n"));
     let mut mem = vec![0u8; 65536];
     for (at, bytes) in &a.chunks {
         mem[*at as usize..*at as usize + bytes.len()].copy_from_slice(bytes);
@@ -325,32 +333,32 @@ fn build_kit6(defs: &str) -> Built {
     Built { mem, entry: symbols["start"], symbols }
 }
 
-fn kit6_sources(with_bounds: bool) -> Vec<(&'static str, String)> {
-    let bounds: Vec<&str> = if with_bounds { KIT3.iter().copied().chain(["maths.asm"]).collect() } else { Vec::new() };
+fn scrolling_sources(with_bounds: bool) -> Vec<(&'static str, String)> {
+    let bounds: Vec<&str> = if with_bounds { SPRITE_ACTORS.iter().copied().chain(["maths.asm"]).collect() } else { Vec::new() };
     bounds
         .into_iter()
-        .chain(ferrite_games::kit6::KIT6_MODULES.iter().copied())
+        .chain(ferrite_games::scrolling::SCROLLING_MODULES.iter().copied())
         .map(|f| (f, std::fs::read_to_string(games_dir().join("kit").join(f)).unwrap_or_else(|e| panic!("{f}: {e}"))))
         .collect()
 }
 
 #[test]
-fn kit6_every_routine_has_a_contract() {
-    covered(&build_kit6(""), kit6_sources(false));
+fn scrolling_every_routine_has_a_contract() {
+    covered(&build_scrolling(""), scrolling_sources(false));
 }
 
 #[test]
-fn kit6_contracts_hold_statically() {
-    let builds = [build_kit6(""), build_kit6("SPR_MIRROR equ 1\n")];
-    // scl_guard and scl_init wait for interrupts (HALT): tests/kit6.rs
+fn scrolling_contracts_hold_statically() {
+    let builds = [build_scrolling(""), build_scrolling("SPR_MIRROR equ 1\n")];
+    // scl_guard and scl_init wait for interrupts (HALT): tests/scrolling.rs
     // runs them on the machines.
-    let bounds: Vec<&str> = KIT3.iter().copied().chain(["maths.asm"]).collect();
-    hold_statically_except(&builds, kit6_sources(true), &["kit_isr"], &bounds);
+    let bounds: Vec<&str> = SPRITE_ACTORS.iter().copied().chain(["maths.asm"]).collect();
+    hold_statically_except(&builds, scrolling_sources(true), &["kit_isr"], &bounds);
 }
 
-/// Kit 10's road and scaled sprites (road, scale) in a flat program with
-/// maths (as tests/kit10.rs builds them); maths is a bound.
-fn build_kit10() -> Built {
+/// Kit's road and scaled sprites (road, scale) in a flat program with
+/// maths (as tests/road_render.rs builds them); maths is a bound.
+fn build_road_render() -> Built {
     let src = "
 scr_hi  equ $5B0D
 db_on   equ $5B0F
@@ -367,7 +375,7 @@ start:  call mx_init
         include \"road.asm\"
         include \"scale.asm\"
 ";
-    let a = ferrite_games::kit2::assemble(src);
+    let a = ferrite_games::kit_support::assemble(src);
     let mut mem = vec![0u8; 65536];
     for (at, bytes) in &a.chunks {
         mem[*at as usize..*at as usize + bytes.len()].copy_from_slice(bytes);
@@ -376,36 +384,36 @@ start:  call mx_init
     Built { mem, entry: symbols["start"], symbols }
 }
 
-fn kit10_sources(with_bounds: bool) -> Vec<(&'static str, String)> {
+fn road_render_sources(with_bounds: bool) -> Vec<(&'static str, String)> {
     let files: &[&'static str] = if with_bounds { &["maths.asm", "road.asm", "scale.asm"] } else { &["road.asm", "scale.asm"] };
     files.iter().map(|f| (*f, std::fs::read_to_string(games_dir().join("kit").join(f)).unwrap_or_else(|e| panic!("{f}: {e}")))).collect()
 }
 
 #[test]
-fn kit10_every_routine_has_a_contract() {
-    covered(&build_kit10(), kit10_sources(false));
+fn road_render_every_routine_has_a_contract() {
+    covered(&build_road_render(), road_render_sources(false));
 }
 
 #[test]
-fn kit10_contracts_hold_statically() {
+fn road_render_contracts_hold_statically() {
     // The row writers move SP (the runs pushed and popped) and return
-    // through the fill chains (JP (IX)), as road_sky does: tests/kit10.rs
+    // through the fill chains (JP (IX)), as road_sky does: tests/road_render.rs
     // runs them against the model.
     let except = ["rd_row", "rd_write", "rd_write2", "road_draw", "road_sky", "rd_fill", "rd_fend", "rd_fill2", "rd_fend2", "rd_fkr", "rd_fkl"];
-    hold_statically_except(&[build_kit10()], kit10_sources(true), &except, &["maths.asm"]);
+    hold_statically_except(&[build_road_render()], road_render_sources(true), &except, &["maths.asm"]);
 }
 
 /// Every routine has a contract; each contract names a routine (or a
 /// hook); the `;@ var` / `;@ const` exports name symbols.
 #[test]
 fn every_routine_has_a_contract() {
-    covered(&build(OPTIONS), kit_sources());
+    covered(&build(&format!("{OPTIONS}SPR_BACKDROP equ $E000\n")), kit_sources());
 }
 
-/// The same for Kit 2's modules, on Gauges.
+/// The same for Kit's modules, on Gauges.
 #[test]
-fn kit2_every_routine_has_a_contract() {
-    covered(&build_gauges(), kit2_sources());
+fn kit_support_every_routine_has_a_contract() {
+    covered(&build_gauges(), kit_support_sources());
 }
 
 fn covered(b: &Built, sources: Vec<(&'static str, String)>) {
@@ -496,13 +504,13 @@ fn check_build(b: &Built, sources: &[(&'static str, String)], all: &BTreeMap<Str
 #[test]
 fn contracts_hold_statically() {
     // SPR_CELLS alone too: its colour path without SPR_PAINT.
-    hold_statically(&[build(""), build(OPTIONS), build("SPR_CELLS   equ 1\n")], kit_sources());
+    hold_statically(&[build(""), build(OPTIONS), build("SPR_CELLS   equ 1\n"), build("SPR_CELLS equ 1\nSPR_BACKDROP equ $E000\n")], kit_sources());
 }
 
-/// The same for Kit 2's modules, on Gauges.
+/// The same for Kit's modules, on Gauges.
 #[test]
-fn kit2_contracts_hold_statically() {
-    hold_statically(&[build_gauges()], kit2_sources());
+fn kit_support_contracts_hold_statically() {
+    hold_statically(&[build_gauges()], kit_support_sources());
 }
 
 fn hold_statically(builds: &[Built], sources: Vec<(&'static str, String)>) {

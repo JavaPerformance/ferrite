@@ -62,7 +62,7 @@ fn studio_manual_lists_bundled_topics_and_pages_the_real_reference() {
     let r = Registry::new();
     let mut ws = Workspace::new(tmp("manual")).unwrap();
     let list = ok(&r, &mut ws, "read_manual", json!({}));
-    for topic in ["studio", "music", "graphics", "project", "compiler", "debugger"] {
+    for topic in ["studio", "music", "graphics", "project", "compiler", "debugger", "c-user", "c-reference", "basic-user", "basic-reference", "kit-user", "kit-reference"] {
         assert!(list.contains(topic));
     }
     let page = ok(&r, &mut ws, "read_manual", json!({"topic":"music", "start_line":1, "line_count":1}));
@@ -741,4 +741,63 @@ expect_screen = { x = 0, y = 0, w = 1, h = 1, png = "tests/shots/a.png" }
     assert!(t.contains("wrote tests/shots/a.png") && dir.join("tests/shots/a.png").is_file(), "{t}");
     let t = ok(&r, &mut ws, "run_tests", json!({"filter": "picture"}));
     assert!(t.contains("1 passed, 0 failed"), "{t}");
+}
+
+#[test]
+fn designer_discovers_and_plays_a_basic_kit_starter() {
+    let r = Registry::designer();
+    let dir = tmp("designer-kit");
+    let mut ws = Workspace::new(&dir).unwrap();
+    ws.kit_dir = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../games/kit"));
+    let names: Vec<_> = r.advertised_tools().map(|t| t.name).collect();
+    assert!(names.len() <= 12 && !names.contains(&"new_project"));
+    let docs = ok(&r, &mut ws, "read_manual", json!({"topic":"kit-user","query":"kit_spr_set"}));
+    assert!(docs.contains("kit-user:"), "{docs}");
+    let hit = ok(&r, &mut ws, "find_tools", json!({"query":"new_project"}));
+    assert!(hit.contains("input_schema") && hit.contains("basic"));
+    let (name, args) = r
+        .resolve_call(
+            "use_tool".into(),
+            json!({"name":"new_project","arguments":{
+                "language":"basic","model":"48k","template":"kit","name":"orbit"
+            }}),
+        )
+        .unwrap();
+    assert_eq!(r.approvals(&ws, &name, &args)[0].tool, "new_project");
+    ok(&r, &mut ws, &name, args);
+    let info = ok(&r, &mut ws, "project_info", json!({}));
+    assert!(info.contains("BASIC, Z80 assembly") && info.contains("sprites"));
+    ok(&r, &mut ws, "build", json!({}));
+    assert!(ws.read_text("build/include/kit.bas").unwrap().to_lowercase().contains("kit_spr_set"));
+    let decl = ok(&r, &mut ws, "routines", json!({"kit":true,"filter":"kit_spr_set"}));
+    assert!(decl.contains("BASIC (kit.bas)"), "{decl}");
+    let shot = call(&r, &mut ws, "run_build", json!({"frames_after":80,"screenshot":true}));
+    assert!(!shot.is_error && shot.images().count() == 1, "{}", shot.text_content());
+    let x = ws.address("_shipX").unwrap();
+    let start = ws.machine.peek(x);
+    assert_eq!(start, 120);
+    let before: Vec<_> = (0x4000..0x5800).map(|a| ws.machine.peek(a)).collect();
+    ok(&r, &mut ws, "run_frames", json!({"frames":10,"inputs":[{"keys":["P"],"frames":10}]}));
+    assert!(ws.machine.peek(x) > start, "P moves the ship right");
+    assert!((0x4000..0x5800).zip(before).any(|(a, b)| ws.machine.peek(a) != b), "ship moves on the visible 48K screen");
+}
+
+#[test]
+fn compiled_template_choices_and_collision_preflight() {
+    let r = Registry::new();
+    for (lang, template) in [("basic", "minimal"), ("c", "minimal"), ("c", "kit")] {
+        let mut ws = Workspace::new(tmp(&format!("{lang}-{template}"))).unwrap();
+        ws.kit_dir = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../games/kit"));
+        let args = json!({"name":"starter","language":lang,"template":template,"model":"128k"});
+        let src = if lang == "basic" { "main.bas" } else { "main.c" };
+        ws.write(src, b"original").unwrap();
+        assert!(r.call(&mut ws, "new_project", &args).is_error);
+        assert_eq!(ws.read(src).unwrap(), b"original");
+        assert!(!ws.exists("ferrite-game.toml"));
+        let mut replace = args;
+        replace["overwrite"] = json!(true);
+        ok(&r, &mut ws, "new_project", replace);
+        assert!(ws.read_text("ferrite-game.toml").unwrap().contains("128k"));
+        assert!(ws.exists(src));
+    }
 }

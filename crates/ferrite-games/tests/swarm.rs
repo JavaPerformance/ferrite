@@ -1,9 +1,9 @@
-//! Swarm (games/swarm), Kit 3's demo, on the emulated 48K and 128K: it
+//! Swarm (games/swarm), Kit's demo, on the emulated 48K and 128K: it
 //! keeps 50 fps in play (one update a frame: the Kit's fr_updates keep
 //! pace with the frame counter), the frame budget it leaves (fr_spare),
 //! its sprites half off every edge of the view while it plays, budding
 //! (the twist), and screenshots in play. The attract mode plays itself
-//! (no keys pressed), deterministically: Kit 5's front end (fe_run) shows
+//! (no keys pressed), deterministically: Kit's front end (fe_run) shows
 //! the title, then the hi-scores, then the pilot's game, the autoplay
 //! game of before (the same seed); the measures are taken in it.
 //!
@@ -12,7 +12,7 @@
 //! report, to `harness::shots_dir()`.
 
 use ferrite_games::harness::{loop_costs, png, shots_dir, word, Game};
-use ferrite_games::kit5::{until_scene, FE_ATTRACT};
+use ferrite_games::front_end::{until_scene, FE_ATTRACT};
 use ferrite_games::swarm;
 use zx::{Machine, Model, Options};
 
@@ -41,7 +41,7 @@ fn boot(out: &zx_pack::BuildOutput, model: Model) -> Game {
     g
 }
 
-/// Which edges of the view (left, right, top, bottom) a shown Sprites 2
+/// Which edges of the view (left, right, top, bottom) a shown Sprites
 /// sprite straddles now.
 fn edges(g: &Game) -> [bool; 4] {
     let (tab, xt, gfx) = (g.sym("SPR_TAB"), g.sym("SPR_XTAB"), g.sym("S_GFX"));
@@ -107,7 +107,7 @@ fn swarm_plays_at_50fps_with_sprites_off_every_edge() {
         g.run(50);
         assert_eq!(g.peek("db_on"), (model == Model::Spectrum128k) as u8, "{model:?}: double buffering");
         let (u0, f0) = (g.word("fr_updates"), g.word("frames"));
-        // The picture: the goldens' moment of the game (made before Kit 5
+        // The picture: the goldens' moment of the game (made before Kit
         // at frame 750 of the autoplay, after its start-up), by the
         // pilot's updates now: the front end's pages do not move it.
         let shot_at = if model == Model::Spectrum48k { 739 } else { 728 };

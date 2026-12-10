@@ -1,9 +1,0 @@
-# U1-12: the saved UI text size (View > Text size, 90-150 %; egui's hidden
-# Ctrl+= zoom is off). Run with --ui-mode studio --size 1600x1000 and a
-# config with [ui] text_size = 150 (u1-12-text-size.toml).
-wait 30
-click "View"
-wait 5
-expect text "Text size:"
-expect text "150 %"
-shot u1-12-text-size window

@@ -12,3 +12,9 @@ compress = true
 
 [compile]
 opt = "speed"
+
+[controls]
+start = "Space for keyboard or K for Kempston"
+select = "O/P select a pane"
+action = "Q changes its filter, A turns the frame / Space submits the planting"
+replay = "Space or joystick fire on the result screen"

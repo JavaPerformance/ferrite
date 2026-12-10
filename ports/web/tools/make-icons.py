@@ -19,7 +19,7 @@ from PIL import Image
 HERE = pathlib.Path(__file__).resolve().parent
 SRC = HERE.parent.parent.parent / "tools" / "package" / "assets" / "ferrite-512.png"
 OUT = HERE.parent / "web" / "icons"
-BG = (24, 24, 32, 255)
+BG = (32, 35, 46, 255)
 
 
 def full_bleed(icon: Image.Image) -> Image.Image:

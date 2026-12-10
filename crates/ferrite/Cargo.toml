@@ -1,6 +1,8 @@
 [package]
+authors = ["Paul Anderson"]
+license = "MIT"
 name = "ferrite"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 edition = "2024"
 rust-version = "1.95"
 publish = false
@@ -46,7 +48,7 @@ zx-gfx = { path = "../zx-gfx" }
 # per-machine previews, cost and critique (ui/gfx/).
 zx-assets = { path = "../zx-assets" }
 # Music studio: AY tracker (PT3), Z80 player, beeper effects.
-zx-music = { path = "../zx-music", features = ["serde"] }
+zx-music = { path = "../zx-music", features = ["cue-bank"] }
 # Game project: build pipeline (ZX0, TAP/TZX, turbo loader).
 zx-pack = { path = "../zx-pack" }
 # Tapes as audio: File > Export > Tape as audio (WAV), --to-wav.
@@ -112,6 +114,11 @@ library = ["dep:zx-library", "dep:zx-sweep"]
 ai = ["dep:ferrite-ai", "dep:keyring"]
 # "Engine: LLVM (warp)" in the CPU speed menu.
 llvm = ["dep:z80-jit", "dep:zx-basic"]
+llvm-static = ["llvm", "z80-jit/llvm-static", "zx-basic/llvm-static"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-client = { version = "0.31", features = ["system", "dlopen"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 
 [target.'cfg(windows)'.dependencies]
 # AttachConsole for release builds (already in the tree via winit/cpal).

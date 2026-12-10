@@ -6,6 +6,7 @@
 
 pub mod art;
 pub mod assets;
+pub mod template_assets;
 pub mod demo;
 pub mod flight;
 pub mod font;
@@ -13,11 +14,11 @@ pub mod gauges;
 pub mod glimmerwood2;
 pub mod harness;
 pub mod hwtest;
-pub mod kit2;
-pub mod kit4;
-pub mod kit5;
-pub mod kit6;
-pub mod kit7;
+pub mod kit_support;
+pub mod tile_maps;
+pub mod front_end;
+pub mod scrolling;
+pub mod flight_kit;
 pub mod loworbit;
 pub mod rooms;
 pub mod saltglass;

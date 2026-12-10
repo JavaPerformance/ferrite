@@ -1,8 +1,8 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - the solid view (sd_): a banked horizon with
+; Ferrite Game Kit - the solid view (sd_): a banked horizon with
 ; ground bands, filled convex polygons, ground polygons, ground dots
 ; and row marks, for flight simulators and anything with a horizon
-; (docs/kit2/FLIGHT.md section 4.3).
+; (docs/kit/FLIGHT.md section 4.3).
 ;
 ;       call mx_init            ; sines (sd_init's tables use them)
 ;       call gx_init
@@ -41,8 +41,8 @@
 ; lowest row are kept and put back if an interrupt came while it was
 ; written (ISR stack at most 30 bytes).
 ;
-; Exact model: ferrite_games::kit7::solid (equal byte for byte, tests
-; kit7.rs).
+; Exact model: ferrite_games::flight_kit::solid (equal byte for byte, tests
+; flight_kit.rs).
 ;
 ;@ module solid uses core maths pixel
 ;@ reserve SD_VARS 256 page fast

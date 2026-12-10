@@ -1,5 +1,5 @@
 ;
-; Ferrite Game Kit - bankres: resources by number (K4).
+; Ferrite Game Kit - bankres: resources by number.
 ;
 ; zx-pack's resource table (zx_pack::banks, label BK_RES: 6 bytes a
 ; resource: the bank or $FF for main RAM, the address, the stored length,

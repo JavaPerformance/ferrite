@@ -1,16 +1,16 @@
-//! Kit 2's frame module (games/kit/frame.asm) on the emulated machines:
+//! Kit's frame module (games/kit/frame.asm) on the emulated machines:
 //!
 //! * `fr_detect` names all eight models (16K, 48K, 128K, +2, +2A, +3,
 //!   Pentagon 128, TC2048);
 //! * `fr_page` entered at every T-state in the 240 T before the frame
 //!   interrupt, with `fr_isr` flipping the screen in that interrupt: no
 //!   interrupt lost, the port as the variables say, the flip kept, the
-//!   old bank returned (as tests/paging.rs does for Kit 1's paging);
+//!   old bank returned (as tests/paging.rs does for the base Kit's paging);
 //! * `fr_update`: the elapsed frames at 50 and 25 fps, late loops counted
 //!   in `overruns` and capped, and the idle spins in `fr_spare`.
 
 use ferrite_games::harness::word;
-use ferrite_games::kit2::{self, Map};
+use ferrite_games::kit_support::{self, Map};
 use zx::{Machine, Model};
 
 /// The test program: kit_init, fr_init(1), then HALT in a loop; tests
@@ -51,7 +51,7 @@ sled:   ds 40
 ";
 
 fn build(map: Map, modules: &[&str]) -> z80_asm::Assembly {
-    kit2::assemble(&kit2::program(map, modules, CODE))
+    kit_support::assemble(&kit_support::program(map, modules, CODE))
 }
 
 fn sym(a: &z80_asm::Assembly, n: &str) -> u16 {
@@ -70,7 +70,7 @@ fn call(mc: &mut Machine, a: &z80_asm::Assembly, routine: &str, reg_a: u8, frame
         let c = mc.cpu_mut();
         (c.pc, c.iff1, c.iff2, c.halted) = (sled, true, true, false);
     }
-    kit2::run_to(mc, sled + 5, frames);
+    kit_support::run_to(mc, sled + 5, frames);
     (mc.cpu().af >> 8) as u8
 }
 
@@ -81,14 +81,14 @@ fn call(mc: &mut Machine, a: &z80_asm::Assembly, routine: &str, reg_a: u8, frame
 #[test]
 fn fr_detect_names_every_model() {
     let mut spins_by_place = Vec::new();
-    for kit_vars in [0x5B00u16, kit2::TEST_DATA] {
+    for kit_vars in [0x5B00u16, kit_support::TEST_DATA] {
         spins_by_place.push(detect_every_model(kit_vars));
     }
     assert_eq!(spins_by_place[0], spins_by_place[1], "the spins depend on where KIT_VARS is");
 }
 
 fn detect_every_model(kit_vars: u16) -> Vec<Vec<u16>> {
-    let high = kit2::assemble(&kit2::program_vars(Map::High, &["frame.asm"], CODE, kit_vars));
+    let high = kit_support::assemble(&kit_support::program_vars(Map::High, &["frame.asm"], CODE, kit_vars));
     let low = build(Map::Low, &["frame.asm"]);
     let mut report = Vec::new();
     let mut all_spins = Vec::new();
@@ -103,7 +103,7 @@ fn detect_every_model(kit_vars: u16) -> Vec<Vec<u16>> {
         (Model::TimexTc2048, 4),
     ] {
         let a = if model == Model::Spectrum16k { &low } else { &high };
-        let mut mc = kit2::start_machine(a, model, "main");
+        let mut mc = kit_support::start_machine(a, model, "main");
         let hook: Vec<u8> = (0..3).map(|i| mc.peek(sym(a, "isr_hook") + i)).collect();
         let bank_port = mc.peek(sym(a, "bank_port"));
         let f0 = word(&mc, sym(a, "frames"));
@@ -211,7 +211,7 @@ fn fr_page_keeps_every_interrupt_and_the_isr_flip() {
     let fr_page = sym(&a, "fr_page");
     let mut report = Vec::new();
     for model in [Model::Spectrum48k, Model::Spectrum128k, Model::SpectrumPlus2, Model::SpectrumPlus2A, Model::SpectrumPlus3, Model::Pentagon128] {
-        let mut mc = kit2::start_machine(&a, model, "main");
+        let mut mc = kit_support::start_machine(&a, model, "main");
         let is128 = model != Model::Spectrum48k;
         assert_eq!(mc.peek(sym(&a, "machine")), is128 as u8, "{model:?}");
         assert_eq!(mc.peek(sym(&a, "isr_hook") + 1) as u16 | (mc.peek(sym(&a, "isr_hook") + 2) as u16) << 8, sym(&a, "fr_isr"));
@@ -263,7 +263,7 @@ fn fr_update_paces_counts_and_caps() {
     let a = build(Map::High, &["frame.asm"]);
     let mut report = Vec::new();
     for model in [Model::Spectrum48k, Model::Spectrum128k] {
-        let mut mc = kit2::start_machine(&a, model, "main");
+        let mut mc = kit_support::start_machine(&a, model, "main");
         let len = model.frame_tstates();
         // 50 fps, nothing to do: every update 1 frame, the frame idle.
         let (log, frames, over) = updates(&mut mc, &a, 1, 20, 0);
@@ -304,7 +304,7 @@ fn fr_page_cost() {
     let text = std::fs::read_to_string(ferrite_games::games_dir().join("kit/frame.asm")).unwrap();
     let d = zxc_contract::parse_source(&text);
     let cost = d.contracts.iter().find(|c| c.name == "fr_page").and_then(|c| c.cost.clone()).unwrap();
-    let mut c = kit2::Cpu::new(&a);
+    let mut c = kit_support::Cpu::new(&a);
     let (mut lo, mut hi) = (u64::MAX, 0);
     for machine in [0u8, 1] {
         c.poke(c.sym("machine"), machine);

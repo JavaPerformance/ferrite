@@ -1,7 +1,0 @@
-# The Library on first run: no folders and no catalogue yet; two cards
-# say what each source does.
-wait 30
-tab library
-wait 60
-expect text "Add a folder of your games"
-shot library-04-first-run dock:bottom

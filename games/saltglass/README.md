@@ -16,7 +16,7 @@ among the glass shards and survey pylons, and you hunt them back.
 | Q / A | drive forward / reverse |
 | SPACE | fire (the GUN gauge shows the reload, about 1.3 s) |
 
-H pauses. The Kit 5 front end has the title page and its menu:
+H pauses. The Kit front end has the title page and its menu:
 
 1. START GAME
 2. CONTROLS: keyboard, Kempston, Sinclair 1 and 2, cursor, Fuller or
@@ -77,7 +77,7 @@ instead of running late.
 
 | where | what |
 |---|---|
-| $65C0-$7500 | Kit 5's front end and the input module (contended, not hot) |
+| $65C0-$7500 | Kit's front end and the input module (contended, not hot) |
 | $7600-$BAEF | the C game and the Kit's hot modules (16.4 KB, full to a byte), then the Kit's fast blocks |
 | $C000-$CFFF | the view's shadow buffer (W3_ERASE 3) |
 | $D000-$DEFF | the wireframe module's variables and vertex cache, the pixel and maths tables |
@@ -88,10 +88,9 @@ instead of running late.
 The tape holds 27.6 KB of code and data, packed into 17.2 KB.
 
 zxc fails on this game's update when it is compiled outside `main`
-("parallel copy deadlock"), and Kit 5's callbacks need it outside
+("parallel copy deadlock"), and Kit's callbacks need it outside
 `main`. So `update` calls its parts through function pointers, which
-keeps each part a function of its own. See docs/compilers/PROGRESS.md,
-M7.1.
+keeps each part a function of its own. The compiler regression test is [parallel-copy resolution](../../crates/zxc/tests/pcopy.rs).
 
 ## Building and tests
 
@@ -108,7 +107,7 @@ They check that:
 - a 6000-frame autopilot soak has 0 overruns, with kills and hits;
 - a staged close encounter gives a big machine, a hit and GAME OVER;
 - wave 3 brings all three kinds (staged dart and manta shots);
-- Kit 5's whole loop works: title, redefine, all seven controls, a
+- Kit's whole loop works: title, redefine, all seven controls, a
   recorded game, the hi-score entry, saving and loading scores on tape,
   and the attract replay of the same game; 0 overruns;
 - the robot playtester (zx-playtest, every policy) finds no errors;

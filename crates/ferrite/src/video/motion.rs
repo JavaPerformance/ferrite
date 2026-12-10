@@ -333,12 +333,12 @@ mod tests {
         let mut shot_of = |px: &[u32], motion: [f32; 4], f: u64| {
             let out = r
                 .render(FrameInput {
-                    framebuffer: &mut |sink: &mut dyn FnMut(&[u32], u32, u32)| sink(px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32),
+                    framebuffer: &mut |sink| sink(px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32, f),
                     display: &ds,
                     area: None,
                     egui: None,
                     readback: true,
-                    meta: FrameMeta { seq: Some(f), discontinuity: f == 0, time: Some(f as f64 * 0.02), motion },
+                    meta: FrameMeta { discontinuity: f == 0, time: Some(f as f64 * 0.02), motion },
                 })
                 .expect("render");
             match out {
@@ -384,7 +384,7 @@ mod tests {
         }
         assert!(worst <= 2.0, "worst {worst}/255 from the CPU reference");
         drop(shot);
-        // The pictures for docs/studio/ux/u41 (run-u41.sh): the refreshes
+        // Render the refreshes
         // of one frame side by side, at half size.
         if let Some(dir) = std::env::var_os("FERRITE_U41_SHOTS") {
             let bars = crate::screenshot::test_pattern();
@@ -438,12 +438,12 @@ mod tests {
                 };
                 for f in 0..240u64 {
                     r.render(FrameInput {
-                        framebuffer: &mut |sink: &mut dyn FnMut(&[u32], u32, u32)| sink(&px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32),
+                        framebuffer: &mut |sink| sink(&px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32, f / 4),
                         display: &ds,
                         area: None,
                         egui: None,
                         readback: false,
-                        meta: FrameMeta { seq: Some(f / 4), discontinuity: f == 0, time: Some(f as f64 * 0.005), motion: push(mode, i, 4, 0, 0.7) },
+                        meta: FrameMeta { discontinuity: f == 0, time: Some(f as f64 * 0.005), motion: push(mode, i, 4, 0, 0.7) },
                     })
                     .expect("render");
                 }

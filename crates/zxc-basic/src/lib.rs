@@ -1,5 +1,9 @@
-//! Ferrite's BASIC frontend: the Boriel ZX BASIC dialect, level B1
-//! (docs/compilers/DESIGN.md section 1). Preprocessor ([`pp`]), lexer
+//! Ferrite’s independent Rust implementation of the Boriel ZX BASIC dialect.
+//! José Manuel Rodríguez de la Rosa (“Boriel”) and contributors developed the
+//! upstream language and compiler. See `licenses/boriel/README.md` in the
+//! repository for credits and the upstream licence terms.
+//!
+//! Preprocessor ([`pp`]), lexer
 //! ([`lex`]), parser ([`parse`]), type checker and lowering to zxc-ir
 //! ([`lower`]), the inline-assembler adapter ([`asm`]), the table of
 //! features of later milestones ([`unsupported`]) and a generator of

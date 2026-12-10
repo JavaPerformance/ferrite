@@ -1,5 +1,5 @@
-/* Swarm: a formation shooter on the Ferrite Game Kit (Kit 3). The game
-   logic is C; the Kit draws (Sprites 2: clipped, mirrored, animated
+/* Swarm: a formation shooter on the Ferrite Game Kit. The game
+   logic is C; the Kit draws (Sprites: clipped, mirrored, animated
    sprites, XOR shots, particles), flies the divers along their paths
    (actor), tests the hits (collide) and keeps the 50 fps pace (frame).
    Design: README.md. */
@@ -619,7 +619,7 @@ static void setup(void)
    sprites, the hi-scores. sav_init comes before kit_mirror: it keeps
    the ROM's system variables, which the 128K's mirror copy overwrites.
    (Also the start-up of the Kit's unit tests on Swarm:
-   games/kit/tests/kit3.toml.) */
+   games/kit/tests/sprite_actors.toml.) */
 void swarm_init(void)
 {
     kit_init();

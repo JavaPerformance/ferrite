@@ -790,8 +790,8 @@ const SPECTRUM_KEYS: &[(&str, &str)] = &[
 pub fn keys_ui(ui: &mut egui::Ui) {
     use super::keys::{self, Section};
     ui.label(
-        "Who gets the keys: the Spectrum while the picture has the blue ring (click the picture, or press Esc \
-         in a tool); a tool after you click in it. F-keys work for both.",
+        "The status bar shows who has the keyboard. Running a tape or project gives the Spectrum the keys. \
+         Click the picture to play, or click a tool to edit. F-keys work in both.",
     );
     for section in Section::ALL {
         ui.add_space(super::theme::SPACE_M);

@@ -1,4 +1,4 @@
-//! Skerry Post (games/skerry): Kit 7's demo, a flight game in C. This
+//! Skerry Post (games/skerry): Kit's demo, a flight game in C. This
 //! module makes its generated sources: the glyph planes (the font, the
 //! title's wave and plane), the sound tables, and the world (gen/world.asm:
 //! the islands as hexagons and their strips as wd_poly records, the
@@ -242,7 +242,7 @@ pub fn flight_zxa() -> String {
     }
     let rec = Recording::from_updates(0x0000, &ups);
     let mut s = String::from(
-        "# Skerry Post (games/skerry): Kit 7's flight records for the studio's\n\
+        "# Skerry Post (games/skerry): the Kit's flight records for the studio's\n\
          # flight editors (K7 tools): the world, the Tern, the panel and a\n\
          # recording. Made by ferrite_games::skerry::flight_zxa from the game's\n\
          # gen/world.asm, data.asm and main.c; the game builds from those.\n",

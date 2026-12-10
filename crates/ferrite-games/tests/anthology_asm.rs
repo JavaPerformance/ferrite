@@ -39,6 +39,14 @@ impl Play {
             }
         }
         assert_eq!(m.cpu().pc, prompt, "{tap} never reached its title");
+        // The briefing starts at column one. An overlong line can wrap into
+        // another row or overwrite its own left margin on the Spectrum.
+        for line in &ferrite_games::harness::screen_text(&m)[5..21] {
+            assert!(
+                line.is_empty() || line.starts_with(' '),
+                "{tap}: briefing overflow: {line}"
+            );
+        }
         m.set_breakpoints(&[]);
         let mut play = Self { m, frames: 0 };
         play.start();

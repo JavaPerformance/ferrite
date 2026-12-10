@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - guard (tg_): is the CPU faster than a Spectrum's?
+; Ferrite Game Kit - guard (tg_): is the CPU faster than a Spectrum's?
 ; Beam-racing code (multi.asm's mc_ band, scroll.asm's SCL_CHASE, any
 ; raster trick) counts T-states from the interrupt, so it only works at
 ; 3.5 MHz. Accelerator boards, clones with a turbo switch and emulators
@@ -18,7 +18,7 @@
 ; Issue 2 keyboards: bit 6 of port $FE (EAR) reads differently on the
 ; early 48K boards. Every keyboard read in the Kit keeps bits 0-4 only
 ; (and #, `and $1F`, or one key's bit), so a key never shows on either
-; issue; tests/kit9.rs checks every IN of port $FE in games/kit and runs
+; issue; tests/peripherals.rs checks every IN of port $FE in games/kit and runs
 ; the Kit's key reads on an Issue 2 machine (docs/HARDWARE.md).
 ;
 ;@ module guard uses core

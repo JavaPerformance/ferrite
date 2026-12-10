@@ -1,5 +1,5 @@
-/* An arcade shooter on the Ferrite Game Kit (Kit 3), built the way Swarm
-   is (games/swarm): the game logic is C; the Kit draws (Sprites 2:
+/* An arcade shooter on the Ferrite Game Kit, built the way Swarm
+   is (games/swarm): the game logic is C; the Kit draws (Sprites:
    clipped, animated sprites, XOR shots, particles), flies the bugs along
    their paths (actor), finds the hits (collide) and keeps the 50 fps pace
    (frame). Keys: O P move, SPACE fires (or a joystick).

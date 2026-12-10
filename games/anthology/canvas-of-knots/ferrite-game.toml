@@ -7,3 +7,9 @@ source = "main.asm"
 entry = "start"
 formats = ["tap", "tzx"]
 compress = false
+
+[controls]
+start = "Space starts or retries"
+move = "Hold O/P to swing, release to drift back"
+action = "Space throws to the next hook"
+title = "R returns to the instructions"

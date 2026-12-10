@@ -1,6 +1,6 @@
 game_title: db "PINWHEEL FOUNDRY",0
 brief:
-        db "PINWHEEL FOUNDRY / CASTING FLOOR",0
+        db "THE CASTING FLOOR",0
         db "Two rings turn around the die.",0
         db "O/P select the glowing air",0
         db "jet. Q blows the casting one",0

@@ -4,7 +4,7 @@
 
 Open Ferrite and look for the machine model and speed in the status bar. The Spectrum display runs a whole machine. Clicking its picture sends input to the Spectrum. Clicking an editor puts your typing back in the tool. Try this distinction before typing anything you want to keep.
 
-![The Silkwing project beside its running 48K game.](docs/manual/figures/project-workspace.png)
+![The Silkwing project beside its running 48K game.](figures/project-workspace.png)
 
 1. Open the Project tab. Find the source list, Build and Build & Run. A successful build creates the game's output files. Build & Run also starts the result on the emulated target.
 2. Open Music Studio or Graphics Studio from Tools. The active editor takes the main working area. Use Workspace to place the Spectrum preview beside it. A flexible layout is especially helpful when the display is small.
@@ -18,7 +18,7 @@ Enter Music Studio, locate the tracker, and return to the source editor. Open it
 
 The 48K Spectrum has a 16 KiB ROM and 48 KiB of RAM. A 128K Spectrum keeps a 64 KiB logical address space and can page different RAM banks into it. A machine label therefore tells you something about storage, display and sound as well as memory size.
 
-![The 128K memory budget shows the program's regions and bank usage.](docs/manual/figures/memory-map.png)
+![The 128K memory budget shows the program's regions and bank usage.](figures/memory-map.png)
 
 1. Decide which model a player needs. Select that model before building or loading the game. Keep separate records if you also support another model.
 2. On the 48K, the Z80 shares a visible screen with the ULA. The bitmap starts at $4000 and occupies 6,144 bytes. The 768 colour bytes follow at $5800. A complete normal screen is 6,912 bytes.
@@ -32,7 +32,7 @@ Open Memory budget for a 48K build, then inspect a 128K project that uses banks.
 
 The collection ships playable tapes alongside their sources. Open the examples directory and find `games/anthology/README.md` to browse the twenty titles by language, machine and controls. For this exercise choose Wick and Wicker, a compiled BASIC game for the 48K Spectrum.
 
-![Wick and Wicker at its title screen and at the six lanterns on the first dusk.](docs/manual/figures/anthology-wick.png)
+![Wick and Wicker at its title screen and at the six lanterns on the first dusk.](figures/anthology-wick.png)
 
 1. Copy the games directory to a writable location so shared sources stay beside the projects. In Project choose Open and select `anthology/wick-and-wicker/ferrite-game.toml`. Choose Build & Run, click the Spectrum picture and press Space for keyboard control.
 2. Press Space to turn the first lantern. Press P twice and turn the third. Press P twice more and turn the fifth. Press Q to ring the bell. Eight moths should pass the six cottages and the round number should become two.
@@ -48,7 +48,7 @@ To explore a game that mixes C with assembly, open the bonus project `games/cind
 
 A tape contains a series of recorded blocks. A snapshot starts an existing machine state. A disk stays mounted and can accumulate writes from the running program. These three ways of opening a title give you different starting conditions.
 
-![Choose Add a folder in the Library to browse tapes and snapshots on disk.](docs/studio/ux/library/library-w1200-01-first-run.png)
+![Choose Add a folder in the Library to browse tapes and snapshots on disk.](figures/library-folders.png)
 
 1. Open Library and choose a local folder you are allowed to use. Find a title by its name. Use the detail pane to check its format and machine.
 2. Open a local tape. Watch the border and the tape position while it loads. Some games need the original timing of the recorded pulses. Use real-signal loading when an accelerated attempt misses the program.
@@ -62,7 +62,7 @@ Make a note of the local filename, model, start action and controls needed to re
 
 Start with an editable graphics asset. A sprite has a convention for what belongs to it and what the background should show through. Black ink can be part of the drawing. Treat transparency as a separate choice when defining the mask.
 
-![Silkwing in the pixel editor, with the current frame magnified.](docs/manual/figures/sprite-editor.png)
+![Silkwing in the pixel editor, with the current frame magnified.](figures/sprite-editor.png)
 
 1. In Graphics Studio select a sprite frame. Draw a small asymmetrical shape so that accidental mirroring or a shifted hotspot will be easy to see.
 2. Edit its mask and set the hotspot. Inspect one corner that should show the background through the sprite. Then inspect an opaque interior pixel that has the same ink as the background.
@@ -76,7 +76,7 @@ Compare outline, position and colour at native size. If every edge moves by the 
 
 An atlas packs frames together. Its PNG alone tells you the colours; the companion JSON identifies frame rectangles, timing, trim offsets and animation tags. Keep both files together when moving the export.
 
-![Silkwing’s tagged atlas in the import preview.](docs/manual/figures/atlas-import.png)
+![Silkwing’s tagged atlas in the import preview.](figures/atlas-import.png)
 
 1. Export a short tagged animation from Aseprite as PNG plus JSON. Use uneven frame times and a standing pose with a fixed foot. These make timing and alignment easy to check.
 2. In Graphics Studio open the Editor's Import menu and choose Aseprite animation. Select the JSON. Inspect the converted frames and the hotspot choice, including a slice pivot when present. Decide whether a new outline mask suits this sprite.
@@ -90,7 +90,7 @@ A trimmed drawing should stay at the corresponding position on its original canv
 
 Start with a repeated wall tile and a floor tile. Designing a small room makes it easier to see whether the same tile is reused and whether the player can reach a doorway.
 
-![The room editor combines an editable tile map with room tools.](docs/manual/figures/room-editor.png)
+![The room editor combines an editable tile map with room tools.](figures/room-editor.png)
 
 1. Paint a border and leave one deliberate opening. Place the start on walkable ground and check the direction of the exit.
 2. Examine collision separately from the drawing. A tile that looks solid only stops the player if the engine's flags or collision rules say so.
@@ -104,7 +104,7 @@ Move the start nearer the doorway so you can repeat the test quickly. Once the r
 
 A tile map contains identities and objects as well as pixels. Use the original map and tileset to keep repeated tiles and authored placements editable in Ferrite.
 
-![A Tiled room preview before creating its editable asset.](docs/manual/figures/tiled-import.png)
+![A Tiled room preview before creating its editable asset.](figures/tiled-import.png)
 
 1. Start with a finite orthogonal TMJ map, its TSJ tileset and the referenced PNG. Keep their relative paths valid. Use the supported 8×8 or 16×16 tile size. Include an identifiable tile and a named point spawn or exit.
 2. In Graphics Studio choose Editor, Import, Tiled room. Read the preview before importing. Check the canvas size, the tile corresponding to your landmark and where the point objects land. Resolve warnings about unsupported features before relying on the conversion.
@@ -118,7 +118,7 @@ A picture of the room can look right even when collision or placement is wrong. 
 
 In an AY tracker, time runs down the rows. Channels A, B and C each hold a voice. A blank row can leave the preceding note sounding. The order list chooses which pattern plays next.
 
-![The tracker lays out the three AY channels along the same time axis.](docs/studio/ux/u61/u61-tracker.png)
+![The tracker lays out the three AY channels along the same time axis.](figures/ay-tracker.png)
 
 1. Open Music Studio and choose Tracker. Click the note field in channel A, then choose a pitch in the picker. Click a later row and add a second pitch.
 2. Choose a bass sample and enter a lower note in channel B. Click Pattern to hear the current pattern. Try Song to include the order list. Stop before drawing a different phrase.
@@ -132,7 +132,7 @@ Make the first note sound longer in Piano roll. Watch which tracker cells change
 
 On an AY, a percussive sound can use short changes in noise, tone and volume. A drum in a tracker still consumes a channel while it plays. A stock 48K beeper has a different sound path and a different CPU cost.
 
-![The piano roll shows the time occupied by notes on each channel.](docs/manual/figures/piano-roll.png)
+![The piano roll shows the time occupied by notes on each channel.](figures/piano-roll.png)
 
 1. In Piano roll select the channel for percussion. Open Sound, choose a drum or add one of the available drum instruments, then place a short hit on a row you can recognise.
 2. Keep a melody running on another channel. Move the hit by one row. Listen for the change in timing while watching the playhead.
@@ -146,7 +146,7 @@ Hear the same phrase with the 48K beeper preview and the 128K AY. Write down whi
 
 A waveform shows amplitude across time. A spectrum groups energy by frequency. A spectrogram repeats that frequency analysis across many instants. Use the three together when a note sounds right in one arrangement and disappears in another.
 
-![AY channel scopes, spectrum, spectrogram and register readout.](docs/manual/figures/scopes.png)
+![AY channel scopes, spectrum, spectrogram and register readout.](figures/scopes.png)
 
 1. Put a sustained note in channel A and a shorter note in B. Start the song and open Scopes. Select the target you want to hear and enable playback following.
 2. Listen for the attack and watch which channel trace changes. Pause or use the frame control to inspect a particular moment. Consult the register display for tone, noise, mixer and envelope values.
@@ -160,7 +160,7 @@ Mute one voice for comparison in Machines. If the heard mix and the displayed an
 
 A cue bank keeps several arrangements with a common set of numbered AY samples and ornaments. The title screen can establish a bass sound. A short game-over sting can use that very instrument with a different note order.
 
-![The Cues view with a stage loop and game-over cue in the same bank.](docs/manual/figures/cue-bank.png)
+![The Cues view with a stage loop and game-over cue in the same bank.](figures/cue-bank.png)
 
 1. Choose Cues and Create bank from this song. Give the cue a title. In New cue name enter Stage loop, click Add cue, then create Game over. Add notes to each in Tracker or Piano roll.
 2. Enter a note using the same sample number in every cue. Change that sample in Samples. Select and audition each cue to hear how the common instrument changed while each melody stayed in place.
@@ -186,7 +186,7 @@ A remote provider needs its own configuration and can receive the material you c
 
 A CRT preset affects what you see without changing the game's screen bytes. Use the clean display when checking individual pixels. Switch to a period preset when evaluating the image a player might remember.
 
-![Picture controls and tube settings are part of the Video menu.](docs/studio/ux/u41/u41-bezel-settings.png)
+![Picture controls and tube settings are part of the Video menu.](figures/bezel-settings.png)
 
 1. Choose a clean modern preset. Inspect one sharp edge on your sprite, then change to a period TV preset and look at that same edge.
 2. Compare the bitmap and attribute cells if a coloured edge seems to bleed. On the Spectrum, eight pixels on a normal scan line can share a foreground and background colour. A composite display can also soften transitions.
@@ -200,7 +200,7 @@ Look at a one-pixel pattern both in motion and paused. A still image answers a q
 
 A standard screen has two possible causes for a wrong-looking point. The bitmap byte selects ink or paper for eight horizontal pixels, while the attribute byte selects the colours available in the whole 8×8 cell.
 
-![The history tab can identify writes to a chosen address.](docs/studio/ux/s4/s4-08-history-tab-who-wrote.png)
+![The history tab can identify writes to a chosen address.](figures/history-writes.png)
 
 1. Enable rewind history before reproducing the bad frame. Pause and right-click the point in the Spectrum picture. Choose Who coloured this cell? for the colour attribute when the shape is correct but the cell changes colour. Choose Who drew this pixel? when individual pixels are missing.
 2. Read the recorded instruction and choose Go to write to inspect the event. On a 128K also check the displayed bank at that frame. A write at the same logical address in another bank belongs to different data.
@@ -214,7 +214,7 @@ Write a bitmap byte from one routine and its colour from another. Confirm that t
 
 A routine-level test supplies an entry point, registers or typed arguments, initial memory, and expected results. It gives you a controlled way to explore a failure that may take minutes to reach during play.
 
-![The debugger can take you from a stopped instruction to its source.](docs/studio/ux/18-source-tab-breakpoint.png)
+![The debugger can take you from a stopped instruction to its source.](figures/source-breakpoint.png)
 
 1. In Project open Tests, run the routine tests and select a result. Read the failing expectation and the model, arguments and RAM setup used by its test file.
 2. Use Debug this test to enter the routine with the test's own setup. Inspect the program counter, stack and changed bank before stepping. A failure in a later assertion will be reached by running forward from here.
@@ -228,7 +228,7 @@ Write down the routine name, failing input, before-and-after value and T-state c
 
 A frame budget is a deadline. To test a change, use a scene whose inputs you can replay. Record the model, active sprites, motion and background changes alongside the result.
 
-![A frame timeline breaks down where the running game spent its time.](docs/studio/ux/21-frame-budget-and-timeline.png)
+![A frame timeline breaks down where the running game spent its time.](figures/frame-timeline.png)
 
 1. Capture a run through the busy part of the scene. Include player steering if that changes sprite overlap or how much of the background is redrawn.
 2. Compare at least typical and worst-frame costs. On the 48K the nominal budget is 69,888 T-states. Interrupts, contended accesses and work outside the drawing routine also consume that budget.
@@ -236,7 +236,7 @@ A frame budget is a deadline. To test a change, use a scene whose inputs you can
 
 ### Interpret a result
 
-Ferrite's lighter 48K example and the original five-ball-plus-ship workload exercise different scenes. A successful run qualifies the named workload. Keep the six-sprite run and its original steering as a separate target.
+Use the supplied five-ball-plus-ship demo as a reference. Hold P, A, O and Q for sixty frames each and repeat. Check both the frame counter and the display-fetch trace. A game with a different sprite size, background workload or update loop needs its own measurement.
 
 ## Save a disk with track information intact
 
@@ -254,7 +254,7 @@ A normal data sector and a deleted-data sector can contain identical payload byt
 
 A successful compile proves that there is a binary. A release test also checks that a player can open it, reach the game and use the advertised controls on every named target.
 
-![The release panel offers several forms of a game's output.](docs/manual/figures/release-options.png)
+![The release panel offers several forms of a game's output.](figures/release-options.png)
 
 1. Build from saved sources and inspect the output names and machine selection. Reset the target, load the tape you intend to distribute, reach the first interactive scene and test controls and sound.
 2. For a web output, open the generated playable page from a local HTTP server. Check its initial model, keyboard input, touch controls where relevant and the transition from loading to play.
@@ -268,7 +268,7 @@ Print the cassette inlay at actual size and check it against the case before cut
 
 Use Controls to find out which host input Ferrite sends to the machine. A Spectrum game may expect keyboard rows, Kempston joystick bits, a Sinclair joystick or a game-specific key arrangement. The game's own selection screen and Ferrite's input settings need to agree.
 
-![The Controls panel keeps the input mapping visible.](docs/studio/ux/10-controls-tab.png)
+![The Controls panel keeps the input mapping visible.](figures/controls.png)
 
 1. Start a game and check its printed controls. If it offers an input menu, select a keyboard or joystick mode explicitly.
 2. Click the Spectrum picture and test one direction and fire separately. A host key that works in the source editor may be sent to the Spectrum only while its picture owns focus.
@@ -282,7 +282,7 @@ Move left, release, then move right while holding fire. Checking the release bet
 
 Use rewind to answer when a failure started. Use source stepping to answer which instruction caused it. A long play session may contain many later symptoms of a single bad update.
 
-![The history timeline lets you scrub through the captured session.](docs/studio/ux/s4/s4-06-scrubbed-back.png)
+![The history timeline lets you scrub through the captured session.](figures/rewind.png)
 
 1. Play until the defect is visible. Pause or rewind promptly so that the preceding action stays inside the history available to this session.
 2. Scrub backwards across the transition. Find the last good frame and the first one that looks wrong. Compare the game input, active room, sprite coordinates and displayed bank.
@@ -296,7 +296,7 @@ Reproduce the same failure twice. If the two runs disagree, compare starting sta
 
 The robot playtester can repeat actions and record observations on the emulator. A finding points to a moment worth inspecting. A game that deliberately pauses or changes the screen slowly can also trigger detection intended for a stalled scene.
 
-![A recorded finding in the Playtest tab.](docs/studio/ux/s5/s5-03-findings.png)
+![A recorded finding in the Playtest tab.](figures/playtest-findings.png)
 
 1. Select a known project or tape and use a short reproducible run. Keep a record of the starting state, model, controls and inputs.
 2. Open the findings for that run. Replay the moment in context. Check whether the game was waiting for a key, a timer or a loading block, or should have continued by itself.
@@ -310,7 +310,7 @@ Compare a run through a menu with one that enters active play. Pick an observati
 
 Start with the player's symptom and the last known good event. The instruction that finally failed might be acting on a pointer or return address corrupted much earlier.
 
-![The crash report collects the recent execution context.](docs/manual/figures/crash-report.png)
+![The crash report collects the recent execution context.](figures/crash-report.png)
 
 1. Pause at the reported incident. Read its reason, program counter and evidence. Inspect the instructions immediately before the event and the active memory bank.
 2. Open the source line, where available. Check the current stack pointer and any address read by the suspect instruction. Look for an earlier write to that address.
@@ -324,7 +324,7 @@ Use a small copy of a project while practising. Compare a routine with a normal 
 
 A Spectrum colour cell covers eight columns by eight rows. Changing ink, paper, bright or flash affects the cell. Editing the bitmap chooses which of the cell's two colours a pixel uses.
 
-![The converter displays the colour decisions for a Spectrum image.](docs/studio/ux/u51/u51-converter.png)
+![The converter displays the colour decisions for a Spectrum image.](figures/image-converter.png)
 
 1. Draw two shapes that share one cell. Give one shape a contrasting ink and inspect what happens to the other pixels in that same cell.
 2. Compare the conversion preview with the unconverted art. Set the background deliberately and examine cells along the sprite outline. An outline that looks clean enlarged can disappear against a game's actual paper colour.
@@ -386,7 +386,7 @@ Record the machine, interface firmware, device slot and image filename. Restore 
 
 Large games usually put the code that draws an object in a different file from the state that describes it. Use project-wide search to find the symbol, then open the definition and a call site side by side.
 
-![Find in files returns locations across the project.](docs/studio/ux/editor/editor-05-find-in-files-1920.png)
+![Find in files returns locations across the project.](figures/find-in-files.png)
 
 1. Open a project and select its main source. Search for the name of the failing routine, asset label or message. Check the pathname of each result when names recur across languages.
 2. Open the definition and inspect its generated declaration or assembly register contract where applicable. Use Go to symbol or the editor's split view to keep the call site available.
@@ -400,7 +400,7 @@ Find the same Kit call in the C and BASIC demo sources. Compare the public name,
 
 The easiest report for a teammate to reproduce names one exact scene and one observation. A screenshot explains the appearance. A trace, runnable test or short replay makes the timing claim repeatable.
 
-![The performance panel can compare two captured runs.](docs/studio/ux/s1/s1-01-ab-compare.png)
+![The performance panel can compare two captured runs.](figures/performance-comparison.png)
 
 1. Pick a fixed start and repeat the input that makes the problem appear. Keep the machine model, build profile, clock and attached peripherals fixed.
 2. Compare two builds at the same point. Read the update or routine time, frame deadline and RAM cost. A 128K bank copy or a 48K contended screen write may affect the whole frame beyond the named routine.

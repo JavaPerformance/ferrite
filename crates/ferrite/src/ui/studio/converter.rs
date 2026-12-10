@@ -295,6 +295,12 @@ impl Converter {
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>, requests: &mut Vec<Request>) {
+        if ui.available_width() < 560.0 {
+            ui.menu_button("Image and conversion settings", |ui| self.options(ui, requests));
+            self.preview(ui, actions, requests);
+            self.update();
+            return;
+        }
         egui::Panel::left("conv-options").resizable(false).exact_size(290.0).show(ui, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.options(ui, requests));
         });
@@ -582,6 +588,10 @@ impl Converter {
         ui.horizontal_wrapped(|ui| {
             if ui.button("➡ Send to the emulator").on_hover_text("Put it on the Spectrum's screen").clicked() {
                 actions.push(Action::PutScreen(d.out.put()));
+            }
+            if ui.button("Use in game…").on_hover_text("Save the converted screen in the project").clicked() {
+                let ext = if matches!(d.out, Out::Standard(_)) { "scr" } else { "bin" };
+                actions.push(Action::UseExportAsset { name: format!("{stem}.{ext}"), data: d.out.bytes() });
             }
             if ui.button("💾 Save .scr…").clicked() {
                 actions.push(Action::SaveBytes { name: format!("{stem}.scr"), data: d.out.bytes() });

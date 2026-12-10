@@ -1,9 +1,14 @@
 [package]
+authors.workspace = true
+license.workspace = true
 name = "z80-jit"
 version = "0.1.0"
 edition = "2024"
 publish = false
 description = "LLVM recompiler for the Z80: a fast engine (z80::fast::Engine) for warp mode"
+
+[features]
+llvm-static = ["inkwell/llvm22-1-force-static"]
 
 [dependencies]
 z80 = { path = "../z80" }

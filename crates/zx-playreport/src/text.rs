@@ -220,7 +220,7 @@ pub(crate) fn markdown(r: &Report) -> String {
     let _ = writeln!(s, "## Rooms\n");
     match r.session.coverage.first() {
         None => {
-            let _ = writeln!(s, "The game has no room map (`room_cur` and a K4 map named \"world\"): unreached rooms are not tracked.\n");
+            let _ = writeln!(s, "The game has no room map (`room_cur` and a Kit map named \"world\"): unreached rooms are not tracked.\n");
         }
         Some(c) => {
             let never: Vec<&str> = c.names.iter().zip(&c.runs).filter(|(_, n)| **n == 0).map(|(x, _)| x.as_str()).collect();

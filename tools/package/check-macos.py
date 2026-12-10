@@ -3,12 +3,16 @@
 import ctypes
 import hashlib
 import json
+import plistlib
+import tempfile
 from pathlib import Path
 import platform
 import re
 import subprocess
 import sys
 import zipfile
+
+import llvm_sdk
 
 
 def digest(file):
@@ -22,7 +26,7 @@ def main(app, native, shared, output):
     cpu, target = {"arm64": ("apple-m1", "aarch64-apple-darwin"),
                    "x86_64": ("x86-64-v2", "x86_64-apple-darwin")}[arch]
     info = json.loads((native / "build-info.json").read_text())
-    expected = dict(target=target, target_cpu=cpu, opt_level=2, lto="fat", codegen_units=1, strip="symbols")
+    expected = dict(target=target, target_cpu=cpu, opt_level=3, lto="fat", codegen_units=1, strip="symbols")
     if any(info[key] != value for key, value in expected.items()):
         raise ValueError("Unexpected native macOS compiler settings")
     for path, expected_hash in info["lock_sha256"].items():
@@ -43,6 +47,24 @@ def main(app, native, shared, output):
     driver = app / "Contents/Frameworks/libMoltenVK.dylib"
     ctypes.CDLL(str(driver)).vkGetInstanceProcAddr
     resources = app / "Contents/Resources"
+    with (app / "Contents/Info.plist").open("rb") as stream:
+        icon_name = plistlib.load(stream)["CFBundleIconFile"]
+    with tempfile.TemporaryDirectory() as temp:
+        iconset = Path(temp) / "Ferrite.iconset"
+        subprocess.run(["iconutil", "-c", "iconset", resources / Path(icon_name).with_suffix(".icns"),
+                        "-o", iconset], check=True)
+        for name in ("icon_16x16.png", "icon_256x256.png", "icon_512x512@2x.png"):
+            if not (iconset / name).is_file():
+                raise ValueError(f"Missing macOS icon representation: {name}")
+    if (resources / "LICENSE").read_bytes() != (root / "LICENSE").read_bytes():
+        raise ValueError("Ferrite licence differs in the app bundle")
+    for file in ("licenses/boriel/README.md", "licenses/boriel/AGPL-3.0.txt"):
+        if (resources / file).read_bytes() != (root / file).read_bytes():
+            raise ValueError(f"Stale Boriel notice in the app bundle: {file}")
+    llvm_sdk.verify_notice(info, resources)
+    studio = app / "Contents/MacOS/ferrite"
+    llvm_sdk.check_studio(studio)
+    subprocess.run([studio, "--test-llvm"], check=True, timeout=120)
     with zipfile.ZipFile(shared / "documents/Ferrite-Spectrum-Games.zip") as collection:
         tapes = [name for name in collection.namelist() if name.endswith(".tap")]
         if len(tapes) != 22:

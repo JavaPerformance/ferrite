@@ -358,7 +358,7 @@ impl Scene {
 }
 
 /// Measured drawing costs (T-states, uncontended; the K8 spike on the
-/// 48K: docs/kit2/PROGRESS.md "K8"; ROOM and FRAME set by kit8.toml's
+/// 48K: ROOM and FRAME set by isometric.toml's
 /// iso_room and iso_frame on Cogwhistle). Estimates from them, for the
 /// studio's cost bar.
 pub mod cost {

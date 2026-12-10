@@ -12,7 +12,7 @@
 //!   "present".
 
 use ferrite_games::games_dir;
-use ferrite_games::kit2;
+use ferrite_games::kit_support;
 use zx::z80::{Bus, Z80};
 use zx::{Machine, Model, Options};
 use zxc_contract::{CheckOptions, Contract};
@@ -36,7 +36,7 @@ fn the_contract_holds_statically() {
     let rs = zx_unit::routines::parse(&text);
     assert_eq!(rs.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["snd_ay48"]);
     assert!(rs[0].contract.is_some());
-    let a = kit2::assemble(" org $8000\n include \"ay48.asm\"\n");
+    let a = kit_support::assemble(" org $8000\n include \"ay48.asm\"\n");
     let mut mem = vec![0u8; 65536];
     for (at, bytes) in &a.chunks {
         mem[*at as usize..*at as usize + bytes.len()].copy_from_slice(bytes);
@@ -102,7 +102,7 @@ impl Bus for Flat {
 
 #[test]
 fn the_declared_cost_holds() {
-    let a = kit2::assemble(" org $8000\n include \"ay48.asm\"\n");
+    let a = kit_support::assemble(" org $8000\n include \"ay48.asm\"\n");
     let c = contract();
     let cost = c.cost.clone().unwrap();
     for present in [false, true] {
@@ -137,7 +137,7 @@ fn the_declared_cost_holds() {
 /// the frame (a delay of `delay` loops of 26 T, `step` more each frame,
 /// to `last`), counting the calls and the "present" answers.
 fn program(lock: bool, step: u16, last: u16) -> z80_asm::Assembly {
-    kit2::assemble(&format!(
+    kit_support::assemble(&format!(
         " org $6000
 start:  di
         ld sp,$7F00

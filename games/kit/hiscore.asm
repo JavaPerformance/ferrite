@@ -1,7 +1,7 @@
 ; =====================================================================
-; Ferrite Game Kit 5 - hiscore (hs_): a hi-score table of HS_N entries,
+; Ferrite Game Kit - hiscore (hs_): a hi-score table of HS_N entries,
 ; each a packed BCD score (HS_BYTES bytes, most significant first, as
-; Kit 1's bcd_add and print_bcd keep them) and a name of HS_NAME
+; the base Kit's bcd_add and print_bcd keep them) and a name of HS_NAME
 ; letters, best first.
 ;
 ;       ld hl,my_scores         ; HS_N entries to start with

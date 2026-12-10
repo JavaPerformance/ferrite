@@ -51,7 +51,7 @@ border      equ KIT_VARS+17     ; border colour (bits 0-2) for port $FE
 isr_time    equ KIT_VARS+18     ; scratch for the ISR
 bank_scr    equ KIT_VARS+19     ; $7FFD's screen bit: 0 = bank 5, 8 = bank 7
         IFDEF SPR_EXT
-isr_sp      equ KIT_VARS+20     ; word: SP the interrupt found (Sprites 2)
+isr_sp      equ KIT_VARS+20     ; word: SP the interrupt found (Sprites)
         ENDIF
 ; KIT_VARS+32.. is used by the other kit modules (see their headers).
 ;
@@ -165,7 +165,7 @@ kit_detect:
 ; the frame and calls isr_hook (music / sound). 325 T to the RETI with
 ; isr_hook = RET (the IM 2 acknowledge and the JP to it add 29 T), plus
 ; the hook's. Stack: 22 bytes plus the hook's.
-; With SPR_EXT (Sprites 2, sprites2.asm) it runs on its own stack
+; With SPR_EXT (Sprites, sprite_frames.asm) it runs on its own stack
 ; (SPR_ISTACK) instead: the CPU's push of the return address is the
 ; only write below the interrupted SP, and that word is put back as DE
 ; holds it. A POP-reading blit that keeps DE = the word it popped last
@@ -283,7 +283,7 @@ wait_frames:
 ; Interrupts stay on. A DI longer than the interrupt pulse (36 T on the
 ; 128K, 32 T on the +2A/+3) can swallow the frame interrupt; the Kit's
 ; old DI ... EI here lost it when entered 68-88 T before it on the 128K
-; (21 entry points; 68-92 T, 25, on the +2A/+3: docs/kit2/PLAN.md, E4,
+; (21 entry points; 68-92 T, 25, on the +2A/+3,
 ; and tests/paging.rs in ferrite-games). Instead page_c000 and
 ; show_screen change their variable with one store, then page_out
 ; writes the port from both and writes it again if bank_scr changed
@@ -486,6 +486,13 @@ db_other:
 kit_copy_screen:
         ld a,(machine)
         or a
+        IFNDEF SPR_EXT
+        IFDEF SPR_BACKDROP
+        IFDEF SPR_CELLS
+        jp z,spr_cstart         ; snapshot before the first timed update
+        ENDIF
+        ENDIF
+        ENDIF
         ret z
         ld a,7
         call page_c000

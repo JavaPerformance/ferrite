@@ -1,14 +1,14 @@
 ; =====================================================================
-; K6's full-window test (docs/kit2/K6.md): the scroll module (scl_) in
+; K6's full-window test (docs/kit/SCROLLING.md): the scroll module (scl_) in
 ; each of its modes on the machines, a mode at a time, UPDATES updates
-; each at the mode's rate. Built by ferrite_games::kit6::scroll_program
+; each at the mode's rate. Built by ferrite_games::scrolling::scroll_program
 ; (core, util, frame, scroll; code from $6000), run and timed by
-; tests/kit6_window.rs: win_call .. win_back is one scl_draw; the test
+; tests/scrolling_window.rs: win_call .. win_back is one scl_draw; the test
 ; checks the picture drawn there against a model and, on the 48K,
 ; every frame the beam showed (no tear). 128K: double buffered, the
 ; interrupt flips (frame.asm).
 ;
-; Memory (ferrite_games::kit6::window_program defines GLY, MAP, RING):
+; Memory (ferrite_games::scrolling::window_program defines GLY, MAP, RING):
 ; the 48K's code at $8000, uncontended, the rings $9000-$CFFF; the
 ; 128K's code at $6000 (contended), the rings $8000-$BFFF (below the
 ; second screen, which pages in at $C000).

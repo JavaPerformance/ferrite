@@ -3,7 +3,7 @@
 //! Images are the core 2D asset: one or more pixel layers (layer 0 is the
 //! base, what K3's format 1 stores), each with an optional ink colour, a
 //! paper colour, an optional explicit attribute plane (8x8, 8x2 or 8x1
-//! cells), the Sprites 2 geometry (hotspot, hitbox, pre-shifts, mirror,
+//! cells), the Sprites geometry (hotspot, hitbox, pre-shifts, mirror,
 //! outline mask) and reference images that are never exported.
 //!
 //! The source is authored once; [`crate::target`] derives what each
@@ -28,10 +28,10 @@ pub enum Kind {
     Map,
     Iso,
     Vector,
-    /// Kit 7's flight records (K7 tools: world, craft, panel, recording;
+    /// Kit's flight records (K7 tools: world, craft, panel, recording;
     /// ferrite_games::flight reads them), a stub.
     Flight,
-    /// Kit 10's road courses (K10: the course editor; ferrite_games::
+    /// Kit's road courses (K10: the course editor; ferrite_games::
     /// course reads them), a stub.
     Road,
     /// U5.3: motion paths (curves, speed, formations) that compile to K3's
@@ -315,7 +315,7 @@ impl ImageItem {
             && self.layers[0].sprite.attrs.is_none()
     }
 
-    /// The Sprites 2 frame the build makes (layers merged).
+    /// The animation frame the build makes (layers merged).
     pub fn to_anim_image(&self) -> anim::Image {
         anim::Image {
             name: self.name.clone(),
@@ -909,7 +909,7 @@ impl Document {
         d
     }
 
-    /// What the Kit's Sprites 2 build takes: every image (layers merged,
+    /// What the Kit's Sprites build takes: every image (layers merged,
     /// editor-only data dropped) and every animation's steps. This is how
     /// format-2 documents reach the K3 build (`AnimFile::to_asm`).
     pub fn to_anim_file(&self) -> AnimFile {
@@ -921,7 +921,7 @@ impl Document {
         }
     }
 
-    /// Bytes of every image's Sprites 2 frame (K3's memory meter).
+    /// Bytes of every image's animation frame (K3's memory meter).
     pub fn frame_bytes(&self) -> usize {
         self.images().map(|i| anim::frame_bytes(i.base(), i.shifts)).sum()
     }

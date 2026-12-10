@@ -52,6 +52,8 @@ SUB tickGame
         ink_tile(0,1+oldX+(i MOD 2),mothY(i)+(i/4)*3,7)
     NEXT i
     journey=journey+1
+    ' The first shutter is reached at journey 4, the sixth at 24.
+    ' Reaching one starts a new interval in which the player may turn a lamp.
     IF (journey MOD 4)=0 THEN
         pole=(journey/4)-1
         IF lure(pole)<>safeShutter(pole,stage) THEN

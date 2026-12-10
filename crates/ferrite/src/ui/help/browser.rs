@@ -101,7 +101,7 @@ impl Browser {
                     if ui.selectable_label(self.tips, "Hints and tips").clicked() {
                         self.tips = true;
                     }
-                    manual_link(ui);
+                    manual_link(ui, "");
                 });
                 ui.separator();
                 if self.tips {
@@ -216,30 +216,39 @@ impl Browser {
 
 const MANUAL: &str = "Ferrite-Studio-Manual.pdf";
 
-fn locate_manual(bin: &Path, source: &Path) -> Option<PathBuf> {
+fn locate_manual(bin: &Path, source: &Path, filename: &str) -> Option<PathBuf> {
     [
-        bin.join(MANUAL),
-        bin.join("../share/ferrite").join(MANUAL),
-        bin.join("../Resources").join(MANUAL),
-        source.join("dist/docs").join(MANUAL),
+        bin.join(filename),
+        bin.join("../share/ferrite").join(filename),
+        bin.join("../Resources").join(filename),
+        source.join("dist/docs").join(filename),
     ]
     .into_iter()
     .find(|p| p.is_file())
 }
 
-pub(super) fn manual_link(ui: &mut Ui) {
-    static PDF: OnceLock<Option<PathBuf>> = OnceLock::new();
-    let p = PDF.get_or_init(|| {
-        let bin = std::env::current_exe().ok()?;
-        locate_manual(bin.parent()?, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+pub(super) fn manual_link(ui: &mut Ui, guide: &str) {
+    let filenames = [MANUAL, "Programming-Guides/Ferrite-C-Guide.pdf",
+        "Programming-Guides/Ferrite-BASIC-Guide.pdf", "Programming-Guides/Ferrite-Game-Kit-Guide.pdf"];
+    let (index, title) = match guide {
+        "C user guide" | "C reference" => (1, "C guide"),
+        "BASIC user guide" | "BASIC reference" => (2, "BASIC guide"),
+        "Game Kit user guide" | "Game Kit reference" => (3, "Game Kit guide"),
+        _ => (0, "Studio manual"),
+    };
+    static PDFS: OnceLock<[Option<PathBuf>; 4]> = OnceLock::new();
+    let paths = PDFS.get_or_init(|| {
+        let exe = std::env::current_exe().ok();
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        filenames.map(|f| locate_manual(exe.as_ref()?.parent()?, &root, f))
     });
-    if let Some(path) = p
+    if let Some(path) = &paths[index]
         && let Ok(url) = url::Url::from_file_path(path)
     {
-        ui.hyperlink_to("Open Studio manual (PDF)", url.as_str()).on_hover_text(path.display().to_string());
+        ui.hyperlink_to(format!("Open {title} (PDF)"), url.as_str()).on_hover_text(path.display().to_string());
     } else {
-        ui.add_enabled(false, egui::Button::new("Studio manual (PDF)")).on_disabled_hover_text(
-            "This installation has no PDF manual. The searchable guides are available offline.",
+        ui.add_enabled(false, egui::Button::new(format!("{title} (PDF)"))).on_disabled_hover_text(
+            "The PDF is missing from this installation. Read the searchable guide here.",
         );
     }
 }
@@ -259,7 +268,7 @@ mod tests {
         std::fs::create_dir_all(&resources).unwrap();
         std::fs::write(resources.join(MANUAL), b"%PDF-test").unwrap();
         assert_eq!(
-            locate_manual(&bin, dir.path()).unwrap().canonicalize().unwrap(),
+            locate_manual(&bin, dir.path(), MANUAL).unwrap().canonicalize().unwrap(),
             resources.join(MANUAL).canonicalize().unwrap()
         );
     }

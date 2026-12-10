@@ -51,7 +51,7 @@ fn a_format1_file_using_format2_features_becomes_format2() {
     let again = parse(&text).unwrap();
     assert_eq!(again.items, doc.items);
     assert_eq!(again.to_text(), text);
-    // The build still gets Sprites 2 frames: the layers merged.
+    // The build still gets animation frames: the layers merged.
     let f = again.to_anim_file();
     assert!(f.images.iter().find(|i| i.name == first).unwrap().sprite.pixel(1, 1));
 }
@@ -262,12 +262,12 @@ fn an_edit_changes_only_its_own_lines() {
     assert!(AnimFile::parse(&out2).is_ok());
 }
 
-/// The screenshots' demo file (docs/studio/ux/u5/demo/hero.zxa) reads,
+/// The screenshots' demo file (crates/zx-assets/tests/fixtures/sprites/hero.zxa) reads,
 /// clashes on the 48K and not with the Timex's 8x1 cells, and writes back
 /// as it was.
 #[test]
 fn the_demo_file() {
-    let path = format!("{}/../../docs/studio/ux/u5/demo/hero.zxa", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/tests/fixtures/sprites/hero.zxa", env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(path).unwrap();
     let doc = zx_assets::text::parse(&text).unwrap();
     assert_eq!(doc.to_text(), text);

@@ -1,12 +1,12 @@
 # How a coding agent sees and drives Ferrite
 
-The [Ferrite AI operator guide](studio/AI-REFERENCE.md) covers scope, permission, guest versus host evidence and two runnable learning loops. The packaged `AI-REFERENCE.md` is the same document. Standalone MCP clients can call `read_manual({"topic":"studio"})` to read it.
+The [Ferrite AI operator guide](studio/AI-REFERENCE.md) covers scope, permission, guest versus host evidence and two runnable learning loops. The packaged `AI-REFERENCE.md` is the same document. The Studio Designer advertises a small starter set and looks up specialist schemas with `find_tools`. Use `read_manual({"query":"kit_spr_set"})` to search the bundled programming guides. Standalone MCP clients see the full registry and can call `read_manual({"topic":"studio"})` to read it.
 
 Ferrite (/root/thingy/ferrite) is a Rust/Vulkan/egui ZX Spectrum emulator and game studio:
 - a cycle-exact emulator;
 - the zxc C and BASIC compilers;
 - the Z80 Game Kit (games/kit);
-- an AI designer (crates/ferrite-ai) with 67 tools;
+- an AI designer (`crates/ferrite-ai`);
 - an MCP server;
 - a Debug Adapter;
 - headless UI rendering and UI scripts;
@@ -14,15 +14,15 @@ Ferrite (/root/thingy/ferrite) is a Rust/Vulkan/egui ZX Spectrum emulator and ga
 
 This file says how you, the agent, can **see the app and the emulator's screen** and drive them without a person.
 
-**Read first:** `AGENTS.md`, then `docs/HANDOVER.md` section 0, which lists the current jobs E-J, what's running and what's next.
+Current release checks and outstanding platform tests are in [release qualification](RELEASE-QUALIFICATION.md).
 
 ## 0. The binaries
 
 - **The user's studio:** `target/agent-dock/release/ferrite`, plus `ferrite-mcp`.
   - **Only rebuild it, never anything else:** `cd crates/ferrite && CARGO_TARGET_DIR=/root/thingy/ferrite/target/agent-dock nice -n 10 cargo build --release -j 4`.
 - **The fast build, the one the user normally runs:** `target/agent-fast/x86_64-unknown-linux-gnu/release/ferrite`. Rebuild it after every studio change. It is PGO, full LTO and x86-64-v2, stripped, 40.7 MB.
-  - Rebuild it with `tmp/pgo/size.sh`; the recipe is in `tools/package/README.md`.
-  - The user chose **no** `panic=abort`.
+  - Rebuild it with the maintained commands in [the packaging guide](../tools/package/README.md).
+  - Keep unwind support in the desktop build.
 - **The studio crate is its own workspace and a binary only:** `cd crates/ferrite && cargo test --bins`.
 - **Use your own build folders:** `CARGO_TARGET_DIR=/root/thingy/ferrite/target/<yours>`, `nice -n 10`. At most two heavy jobs (`-j 8`); others `-j 4`.
 
@@ -51,7 +51,7 @@ For a scripted Music or Graphics file open, use `dialog open "song.pt3"` immedia
 
 The unit tests run the same scripts without a GPU (`Harness` in script.rs). Use this to reproduce UI bugs, like the menus that closed on any click, which were fixed with `ui::settings_menu_button`, and to prove the fixes.
 
-## 2. See and drive the emulator: the MCP server (67 tools)
+## 2. Drive the emulator through MCP
 
 ```
 target/agent-dock/release/ferrite-mcp --project /root/thingy/ferrite/games/tideway --model 128k
@@ -106,7 +106,7 @@ The tools, by group (the registry is `crates/ferrite-ai/src/tools/*.rs`):
 | `--detect [--json] FILES` | What files are: tapes, snapshots, disks. |
 
 - **Sound is never played on the speakers.** Render it and analyse it. The ferrite-games tests capture audio; for example, `TIDEWAY_SOUND_OUT=dir cargo test --release -p ferrite-games --test tideway -- --ignored` writes WAVs and per-frame AY CSVs. `tmp/tideway-sound/analyse.py` makes pitch tracks.
-- **Screenshots of games:** the ferrite-games tests write them (goldens and shots), for example to `tmp/tideway-speed/after/`.
+- Set `FERRITE_SHOTS` to choose where the game tests write screenshots and reports. The default is `ferrite-game-shots` inside the system temporary directory.
 
 ## 5. The web port, and seeing it in a browser
 
@@ -117,29 +117,15 @@ The tools, by group (the registry is `crates/ferrite-ai/src/tools/*.rs`):
 ## 6. The checks before you say "done"
 
 - **The full check:** `tools/verify-all.sh [OUTDIR]`, about 30 min. It runs the compilers with `ZXC_NEXT` 1 and 0, `fuzz_10000`, the emulator, every game, the studio libraries, `cargo test --bins`, and a `cmp` of the Glimmerwood release tapes. Its summary goes to `OUTDIR/summary.txt`.
-- **`kit1_identity`** is `crates/ferrite-games/tests/kit1_identity.rs`. Kit 1 programs must stay byte-identical.
+- **`kit_image_identity`** is `crates/ferrite-games/tests/kit_image_identity.rs`. The base Kit programs must stay byte-identical.
 - **Goldens:** re-bless only timing-only shifts, backed up and listed. Anything else needs the user's OK.
 - **Verify agents' claims yourself:** rerun the key tests and look at the screenshots.
 
-## 7. Hard rules (the full list is HANDOVER section 4)
+## 7. Local development rules
 
-- **Nothing leaves the machine.** No publishing, uploading, issues or PRs without the user's explicit request in that message. No network downloads without a yes.
+- **Nothing leaves the machine.** No publishing, uploading, issues or PRs without the user's explicit request in that message. No network downloads or live AI provider calls without approval.
 - **Git:** a private repo, `JavaPerformance/ferrite`. Commit or push only when the user asks.
 - **Never touch:** `/root/Downloads`, `/root/ferrite-games`, `~/.config/ferrite`, `~/.local/share/ferrite`, editor configs, or `~/.codex`. Never write to a USB stick without confirmation. Never kill the user's ferrite, claude, codex, emerge or Chrome processes.
-- **Clean room:** never read zxbc source. No bundled third-party ROMs (Amstrad's are allowed). Original designs only. **No audio on the speakers.**
-- **Game work is paused,** except what the user names. Recently that was Glimmerwood, Tideway, and the 48K sprite work.
+- **Clean room:** never read zxbc source and compare SDCC and LLVM through their output. No bundled third-party ROMs (Amstrad's are allowed). Original designs only. **No audio on the speakers.**
+- Keep the original steered 48K sprite workload, its benchmark and its qualification record.
 - **The user runs the studio from the live tree:** keep the tree compiling at every moment. Work in a scratch copy and copy back once it builds and passes.
-
-## 8. State at 01:40 on 2026-12-09
-
-- **Committed and pushed:** `9966835`.
-- **Uncommitted and verified:** register allocation round 2; the Glimmerwood polish and its new tapes; the web page fixes (best model, a model switch reloads the game); the menu fix; the zx-study test fix; Tideway's speed (−10-13 % an update) and sound (engine with gears, doppler, screech); the PGO recipe; the docs.
-  - The last full check passed at 23:58, before the Tideway work. Tideway's own gates (games 288) passed after it.
-- **Job J completed December 9.** The regular and fast Studio builds both passed the healthy tape-start and genuine-crash UI checks. See [S8](studio/S8.md) for the detector's scope and [the local verification record](../tmp/job-j-verify-RlDC5a/README.md) for the test logs and screenshots.
-- **Next** (HANDOVER section 0):
-  - road_draw's single-pass runs, for Tideway at 12.5 updates a second;
-  - register allocation round 3 (hoisting);
-  - the 48K sprite savings;
-  - C data sections (needs a go-ahead);
-  - part B leftovers;
-  - the ESP32 target.

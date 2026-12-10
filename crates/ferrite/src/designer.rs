@@ -31,10 +31,11 @@ use crate::ui::Waker;
 pub struct Settings {
     pub backend: AiBackend,
     pub budget_usd: f64,
-    /// None: `ANTHROPIC_API_KEY` (or the Anthropic CLI's login).
+    /// An optional session key scoped to this provider.
     pub api_key: Option<String>,
-    /// Tests only: a local mock of the API.
+    /// Local model server or test fixture. Hosted provider URLs are fixed.
     pub base_url: Option<String>,
+    pub model_images: bool,
     /// The CLI backends: the executable (None: found on PATH).
     pub cli_program: Option<PathBuf>,
     /// Steps one message may take (API requests, or a CLI's tool calls).
@@ -49,9 +50,10 @@ impl Settings {
     /// The CLI of a CLI backend.
     pub fn cli_kind(&self) -> Option<CliKind> {
         match self.backend {
-            AiBackend::Api => None,
             AiBackend::ClaudeCode => Some(CliKind::ClaudeCode),
             AiBackend::Codex => Some(CliKind::Codex),
+            AiBackend::GeminiCli => Some(CliKind::Gemini),
+            _ => None,
         }
     }
 }
@@ -391,7 +393,27 @@ fn open(
         credentials: s.api_key.clone().map_or(Credentials::Auto, Credentials::ApiKey),
         ..cfg
     };
-    if let Some(u) = &s.base_url {
+    if s.backend.chat() {
+        let hosted = s.backend.hosted();
+        use ferrite_ai::designer::ChatProtocol;
+        cfg.chat = Some(match s.backend {
+            AiBackend::Ollama => ChatProtocol::Ollama,
+            AiBackend::LmStudio | AiBackend::LlamaCpp => ChatProtocol::Local,
+            _ => ChatProtocol::Compatible,
+        });
+        cfg.base_url = match hosted {
+            Some(p) => p.endpoint(&cfg.model)?.strip_suffix("/chat/completions").ok_or("Invalid chat endpoint")?.to_owned(),
+            None => s.base_url.clone().ok_or("Choose a local model server")?,
+        };
+        cfg.credentials = match hosted {
+            Some(p) => Credentials::ApiKey(p.resolve_key(s.api_key.as_deref().unwrap_or(""))?),
+            None => Credentials::Auto,
+        };
+        cfg.model_images = s.model_images;
+        cfg.max_cost_per_send_usd = None;
+        cfg.max_tokens = 4096;
+        cfg.max_retries = if hosted.is_some() { 2 } else { 0 };
+    } else if let Some(u) = &s.base_url {
         cfg.base_url = u.clone();
         cfg.retry_base_delay = Duration::from_millis(10);
     }
@@ -537,7 +559,7 @@ mod tests {
         let designer = Designer::new(emu, Arc::new(|| {}));
         let settings = Settings {
             backend: AiBackend::ClaudeCode, cli_program: Some(project.path().join("no-provider")),
-            budget_usd: 0.1, api_key: None, base_url: None, max_steps: 1, compact_at_tokens: 0, cli_env: vec![],
+            budget_usd: 0.1, api_key: None, model_images: false, base_url: None, max_steps: 1, compact_at_tokens: 0, cli_env: vec![],
         };
         designer.send("Manual test".into(), settings, Config::default().ai.current().clone(), project.path().into(), None);
         let Command::AiBegin(reply) = commands.recv_timeout(Duration::from_secs(3)).unwrap() else {
@@ -603,6 +625,7 @@ mod tests {
             backend: AiBackend::Api,
             budget_usd: 1.0,
             api_key: Some("sk-test-mock".into()),
+            model_images: false,
             base_url: Some(url),
             cli_program: None,
             max_steps: 30,
@@ -744,6 +767,7 @@ mod tests {
             backend: AiBackend::ClaudeCode,
             budget_usd: 1.0,
             api_key: None,
+            model_images: false,
             base_url: None,
             cli_program: Some(program.clone()),
             max_steps: 40,

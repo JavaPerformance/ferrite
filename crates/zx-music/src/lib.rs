@@ -26,6 +26,8 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "cue-bank")]
+pub mod cue_bank;
 pub mod analysis;
 pub mod beeper;
 pub mod beeper_music;

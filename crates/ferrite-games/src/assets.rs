@@ -62,20 +62,20 @@ pub fn sprite_frame_asm(label: &str, s: &Sprite, shifts: usize) -> String {
     out
 }
 
-/// A Sprites 2 frame's hotspot and hitbox (games/kit/sprites2.asm).
+/// An animation frame's hotspot and hitbox (games/kit/sprite_frames.asm).
 pub use zx_gfx::anim::Geom as FrameGeom;
 
-/// The bytes a Sprites 2 frame takes (table, header and copies).
+/// The bytes an animation frame takes (table, header and copies).
 pub fn sprite2_frame_bytes(s: &Sprite, shifts: usize) -> usize {
     zx_gfx::anim::frame_bytes(s, shifts)
 }
 
-/// One Sprites 2 frame (games/kit/sprites2.asm): `zx_gfx::anim::frame_asm`.
+/// One animation frame (games/kit/sprite_frames.asm): `zx_gfx::anim::frame_asm`.
 pub fn sprite2_frame_asm(label: &str, s: &Sprite, geom: FrameGeom, shifts: usize) -> String {
     zx_gfx::anim::frame_asm(label, s, geom, shifts)
 }
 
-/// An XOR object's graphic for `spr_xor8` (games/kit/sprites2.asm): one
+/// An XOR object's graphic for `spr_xor8` (games/kit/sprite_frames.asm): one
 /// byte a line (up to 8 pixels, bit 7 the left), as the line count, the
 /// table of the 8 copies (x & 7) and the copies, the lines as 2 bytes each.
 pub fn xor8_asm(label: &str, lines: &[u8]) -> String {

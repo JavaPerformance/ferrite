@@ -10,7 +10,7 @@
 
 use std::sync::OnceLock;
 
-use ferrite_games::kit2::{self, Cpu, Rng};
+use ferrite_games::kit_support::{self, Cpu, Rng};
 use zx_gfx::model::{make_model, parse_model, Object};
 use zx_gfx::raster::{self, Mode};
 use zx_gfx::wire::{self, Inst, Stars, Wire};
@@ -65,7 +65,7 @@ OBJS    equ ${OBJS:04X}
 }
 
 fn cpu_for(erase: u8, stars: u8, view: [u8; 4]) -> Cpu {
-    let mut c = Cpu::new(&kit2::assemble(&program(erase, stars, view)));
+    let mut c = Cpu::new(&kit_support::assemble(&program(erase, stars, view)));
     c.poke(0x5B0D, 0x40);
     c.call_sym("start");
     c
@@ -182,7 +182,7 @@ fn scenes_equal_the_reference() {
         (c, addrs)
     };
     let scenes = 1200u32;
-    let results = kit2::parallel(&base.0, scenes, |c, range| {
+    let results = kit_support::parallel(&base.0, scenes, |c, range| {
         let addrs = &base.1;
         let mut costs = Vec::new();
         let mut stats = [0u32; 6];
@@ -478,7 +478,7 @@ fn unused_reserves_stay_untouched() {
     // Settings beyond the range do not assemble.
     for (e, l) in [(4u8, 128u32), (0, 0), (1, 256)] {
         let text = program(e, 0, VIEW).replace("W3_STARS equ 0", &format!("W3_STARS equ 0\nW3_LINES equ {l}"));
-        assert!(std::panic::catch_unwind(|| kit2::assemble(&text)).is_err(), "W3_ERASE {e} W3_LINES {l} assembled");
+        assert!(std::panic::catch_unwind(|| kit_support::assemble(&text)).is_err(), "W3_ERASE {e} W3_LINES {l} assembled");
     }
     let objs = objects();
     const GUARD: std::ops::Range<u16> = 0xE000..0xF800;
@@ -488,7 +488,7 @@ fn unused_reserves_stay_untouched() {
             // Used reserves where they belong; unused ones in the guard.
             let at = [if logs { 0xD200 } else { 0xF000 }, if stars > 0 { 0xDA00 } else { 0xF400 }, 0xE000];
             let view = [0, 0, 255, 191];
-            let mut c = Cpu::new(&kit2::assemble(&program_at(erase, stars, view, at)));
+            let mut c = Cpu::new(&kit_support::assemble(&program_at(erase, stars, view, at)));
             c.poke(0x5B0D, 0x40);
             for a in GUARD {
                 c.poke(a, (a as u8) ^ 0x5A);
@@ -541,7 +541,7 @@ fn sizes() {
              a0:\n include \"core.asm\"\na1:\n include \"maths.asm\"\na2:\n include \"pixel.asm\"\na3:\n include \"frame.asm\"\n\
              a4:\n include \"input.asm\"\na5:\n include \"wire.asm\"\na6:\n"
         );
-        let a = kit2::assemble(&text);
+        let a = kit_support::assemble(&text);
         let s = |n: &str| a.symbol(n).unwrap();
         eprintln!(
             "W3_ERASE {erase} W3_STARS {stars}: wire {} B; core {}, maths {}, pixel {}, frame {}, input {}; all {}",
@@ -606,16 +606,16 @@ fn profile(names: &[&str], top: usize) {
         poke_inst(&mut c, INST, &i, addrs[oi]);
         c.cpu.ix = INST;
         let at = c.sym("w3_draw");
-        c.cpu.sp = kit2::STACK - 2;
-        c.poke(kit2::STACK - 2, kit2::SENTINEL as u8);
-        c.poke(kit2::STACK - 1, (kit2::SENTINEL >> 8) as u8);
+        c.cpu.sp = kit_support::STACK - 2;
+        c.poke(kit_support::STACK - 2, kit_support::SENTINEL as u8);
+        c.poke(kit_support::STACK - 1, (kit_support::SENTINEL >> 8) as u8);
         c.cpu.pc = at;
         let t0 = c.bus.t;
         let sub = [("w3_draw.vert", "vertices"), ("w3_line", "lines"), ("w3_draw.cut", "near cuts")].map(|(l, n)| (c.sym(l), n));
         let (face, edges_at) = (c.sym("w3_draw.face"), c.sym("w3_draw.edges"));
         let mut phase = "setup";
         let mut inner: Option<(&str, u16)> = None;
-        while c.cpu.pc != kit2::SENTINEL {
+        while c.cpu.pc != kit_support::SENTINEL {
             let pc = c.cpu.pc;
             if inner.is_none()
                 && let Some((_, n)) = sub.iter().find(|(a, _)| *a == pc)
@@ -677,7 +677,7 @@ fn cached_flights_equal_the_reference() {
     let (mut t_full, mut t_redrawn, mut t_period) = (0u64, 0u64, 0u64);
     for view in [VIEW, [16, 8, 239, 159]] {
         let text = program(0, 0, view).replace("W3_STARS equ 0\n", "W3_STARS equ 0\nW3_CACHES equ 4\nW3_PLANETS equ 1\nW3_CACHE equ $D200\n");
-        let mut c = Cpu::new(&kit2::assemble(&text));
+        let mut c = Cpu::new(&kit_support::assemble(&text));
         c.poke(0x5B0D, 0x40);
         c.call_sym("start");
         let addrs = load_objects(&mut c, &objs);

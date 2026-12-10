@@ -1,4 +1,4 @@
-; Swarm: the front end (Kit 5: games/kit/front.asm and what it uses),
+; Swarm: the front end (Kit: games/kit/front.asm and what it uses),
 ; code that runs between games or once an update outside the game's own
 ; frame, placed where the game's main block does not reach:
 ;   * contended RAM after the Kit's blocks (COLD up to the game's code

@@ -1,7 +1,7 @@
 //! The Game Kit's platform physics (games/kit/plat.asm, pf_step) in
 //! Rust, step for step and with the same 8- and 16-bit arithmetic, so the
 //! map studio's jump arcs and reachability are the game's own. The Kit's
-//! tests (ferrite-games tests/kit4.rs) run both on the same rooms and
+//! tests (ferrite-games tests/tile_maps.rs) run both on the same rooms and
 //! inputs and compare every frame.
 
 use super::{LADDER, PLATFORM, Physics, SLOPE_L, SLOPE_R, SOLID};

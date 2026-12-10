@@ -245,16 +245,22 @@ fn assembled_values(texts: &[&str]) -> HashMap<String, i64> {
     values
 }
 
-/// Prepare the Kit for a build. `game` is the game's own asm (expanded),
-/// `heap` the heap size for a compiled main (0: none).
-pub fn prepare(
-    spec: &KitSpec,
-    game: &str,
-    heap: u16,
-    read: &dyn Fn(&str) -> io::Result<Vec<u8>>,
-    list: &dyn Fn(&str) -> io::Result<Vec<String>>,
-) -> Result<KitBuild, Vec<String>> {
-    let all = find_modules(&spec.path, read, list)?;
+/// Resolve explicit modules, their dependencies and legacy aliases in the
+/// same order for code generation and Studio's routine browser.
+pub fn module_order(spec: &KitSpec, all: &mut [Module]) -> Result<Vec<String>, Vec<String>> {
+    // A project can name the shipped module in its manifest or in a dependency.
+    // Leave projects with a separately declared module of the old name alone.
+    let alias = all.iter().any(|m| m.name == "sprite_frames") && !all.iter().any(|m| m.name == "sprites2");
+    let resolve = |name: &mut String| {
+        if alias && name == "sprites2" {
+            *name = "sprite_frames".into();
+        }
+    };
+    for module in all.iter_mut() {
+        for dep in &mut module.decls.module.as_mut().unwrap().uses {
+            resolve(dep);
+        }
+    }
     let known: Vec<&str> = all.iter().map(|m| m.name.as_str()).collect();
     let mut errors = Vec::new();
 
@@ -263,6 +269,7 @@ pub fn prepare(
         Some(v) => v.clone(),
         None => known.iter().map(|s| s.to_string()).collect(),
     };
+    want.iter_mut().for_each(resolve);
     if known.contains(&"core") && !want.iter().any(|w| w == "core") {
         want.insert(0, "core".into());
     }
@@ -302,8 +309,23 @@ pub fn prepare(
     let mut sorted: Vec<&Module> = all.iter().filter(|m| want.contains(&m.name)).collect();
     sorted.sort_by_key(|m| (m.name != "core", m.path.clone()));
     for m in &sorted {
-        visit(&m.name, &all, &mut order, &mut Vec::new());
+        visit(&m.name, all, &mut order, &mut Vec::new());
     }
+    Ok(order)
+}
+
+/// Prepare the Kit for a build. `game` is the game's own asm (expanded),
+/// `heap` the heap size for a compiled main (0: none).
+pub fn prepare(
+    spec: &KitSpec,
+    game: &str,
+    heap: u16,
+    read: &dyn Fn(&str) -> io::Result<Vec<u8>>,
+    list: &dyn Fn(&str) -> io::Result<Vec<String>>,
+) -> Result<KitBuild, Vec<String>> {
+    let mut all = find_modules(&spec.path, read, list)?;
+    let order = module_order(spec, &mut all)?;
+    let mut errors = Vec::new();
     let mut modules: Vec<Module> = order.iter().filter_map(|n| all.iter().find(|m| &m.name == n).cloned()).collect();
     let absent = absent_names(&all, &order);
     for m in &modules {
@@ -541,6 +563,22 @@ mod tests {
         assert!(defines(g, "loop"));
         assert!(!defines(g, "KIT"));
         assert!(!defines(g, "ld"));
+    }
+
+    #[test]
+    fn old_sprite_module_name_resolves_in_manifests_and_dependencies() {
+        let files = [
+            ("kit/sprite_frames.asm", ";@ module sprite_frames\n"),
+            ("kit/actor.asm", ";@ module actor uses sprites2\n"),
+        ];
+        let list = |_: &str| Ok(vec!["actor.asm".into(), "sprite_frames.asm".into()]);
+        let read = |path: &str| files.iter().find(|(p, _)| *p == path)
+            .map(|(_, text)| text.as_bytes().to_vec()).ok_or_else(|| io::ErrorKind::NotFound.into());
+        for modules in [vec!["actor"], vec!["sprites2", "actor", "sprite_frames"]] {
+            let spec = KitSpec { path: "kit".into(), modules: Some(modules.into_iter().map(String::from).collect()), config: vec![], line: 1 };
+            let kit = prepare(&spec, "", 0, &read, &list).unwrap();
+            assert_eq!(kit.modules.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(), ["sprite_frames", "actor"]);
+        }
     }
 
     /// A [kit] setting sizes the module's reserve, not the module's own

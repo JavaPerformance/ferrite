@@ -54,6 +54,8 @@ impl MusicStudio {
         let Some(preview) = &self.preview else { return };
         let live = &mut self.live_scopes;
         let playing = state.playing;
+        // The sample position belongs to one preview. Keep the last trace
+        // on stop, but start a fresh history for a new job or a rewound cursor.
         if playing
             && (live.last_playing.as_ref().map(|s| s.tag) != Some(state.tag) || state.heard_samples < live.last_sample)
         {
@@ -69,6 +71,8 @@ impl MusicStudio {
         }
         let Some(state) = live.last_playing.as_ref() else { return };
         let clock = state.ay_clock;
+        // The audio worker renders ahead. Index the traces and spectrum at
+        // the consumed sample so they follow what the listener hears.
         let heard = state.heard_samples;
         let registers = state.regs;
         if playing && clock.is_some() {

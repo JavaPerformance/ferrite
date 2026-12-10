@@ -8,6 +8,7 @@
 ;@ config SPR_STILL
 ;@ config SPR_INTERLEAVE
 ;@ config SPR_CELLS
+;@ config SPR_BACKDROP
 ;@ reserve SPR_TAB 32*SPR_SLOTS page fast
 ;@ reserve SPR_OWN0 768 page contended
 ;@ reserve SPR_OWN1 768 page contended
@@ -23,23 +24,24 @@
 ; spr_hide, or directly); colours go through spr_set/spr_paint so the
 ; kit knows to repaint. Bytes 16-31 (S_USER) of a slot are the game's.
 ;
-; spr_render (once per frame) takes the sprites in order of their top
-; line (old or new position), and for each:
-;   * erase: the 16 background lines under the old image are redrawn from
-;     the map (spr_unblit); if it left its cells (or was hidden), the cells
-;     it had painted go back to ATTRBG; sprites already drawn this frame
-;     near it are drawn again (their pixels may have been wiped);
-;   * draw: the masked graphic at its new position; its cells are painted
-;     when it moved into other cells or its colours changed:
-;        attribute = (ATTRBG AND S_AND) OR S_OR   (S_AND $FF, S_OR 0: none)
-; On a single screen (48K) erase and draw follow each other, top to
-; bottom, so the work runs down the screen ahead of the beam (the picture
-; starts 14336 T after the interrupt; a sprite can only flicker if the
-; beam reaches its lines during the few thousand T-states between its
-; erase and its draw). Double buffered (128K), nothing being drawn is on
-; show, so all sprites are erased first and then drawn (no neighbour
-; redraws needed); each screen keeps its own record of where it drew
-; every sprite.
+; By default the fixed-sprite renderer sorts slots that need work by their
+; topmost old or new scanline. Its first pass restores the map under
+; their old images. Its second draws those still visible, in sorted order.
+; On a single screen the beam can reach a row between those passes. With
+; double buffering the old positions belong to the buffer being drawn,
+; which can differ from the one currently on display.
+;
+; Two build options change the single-screen path. SPR_INTERLEAVE erases
+; one sprite, repairs previously drawn neighbours touched by that erase,
+; then draws the sprite. SPR_CELLS takes precedence when both are set.
+; It copies the previous update's changed cells to the display and
+; composes this update's cells in shadow RAM for the next call.
+; SPR_EXT dispatches to the animated renderer in sprite_frames.asm.
+;
+; Erasing a sprite that left its cells or was hidden restores its cells'
+; background attributes. A sprite entering new cells or changing colour
+; paints (ATTRBG AND S_AND) OR S_OR. S_AND = $FF with S_OR = 0 leaves
+; the background colour alone.
 ;
 ; Limits: 0 <= x <= 239, 0 <= y <= 176 (clamped), no clipping, height 16.
 ; Interrupts are off while a graphic is drawn (about 2470 T).
@@ -67,6 +69,16 @@
 ;@ const SPR_OWN_INK
 ;@ const SPR_OWN_ATTR
 ;@ const SPR_CELL
+; Animated slots use their own renderer. The two single-screen options
+; below apply only when the fixed-size renderer owns the frame.
+        IFNDEF SPR_EXT
+        IFDEF SPR_CELLS
+SPR_USE_CELLS equ 1
+        IFDEF SPR_BACKDROP
+SPR_USE_BACKDROP equ 1
+        ENDIF
+        ENDIF
+        ENDIF
 SPR_SHOW    equ 1       ; S_FLAGS: shown
 SPR_OWN_INK equ $F8     ; AND mask: the sprite's ink and bright on the cell's paper
 SPR_OWN_ATTR equ 0      ; AND mask: the whole attribute is the sprite's (OR)
@@ -105,9 +117,13 @@ spr_order equ KIT_VARS+88   ; 8 bytes: slots (address low byte) in draw order
 ;@   stack 2
 ; ---------------------------------------------------------------------
 spr_clear:
-        IFDEF SPR_CELLS
+        IFDEF SPR_USE_CELLS
         ld hl,spr_cl            ; nothing noted
         ld (spr_ctail),hl
+        IFDEF SPR_USE_BACKDROP
+        xor a
+        ld (spr_cready),a
+        ENDIF
         ENDIF
         ld hl,SPR_TAB
         ld bc,SPR_SLOTS*SPR_SIZE
@@ -133,7 +149,7 @@ spr_clear:
         xor a
         IFDEF SPR_EXT
         call memset
-        jp spr2_clear           ; Sprites 2: its records, XOR objects, particles
+        jp spr2_clear           ; Sprites: its records, XOR objects, particles
         ELSE
         jp memset
         ENDIF
@@ -179,7 +195,7 @@ spr_set:
         ld (ix+S_GFX+1),h
         set 0,(ix+S_FLAGS)
         IFDEF SPR_EXT
-        res 5,(ix+S_FLAGS)      ; a Kit 1 slot again (sprites2.asm: SPR_V2)
+        res 5,(ix+S_FLAGS)      ; a fixed-size slot again (sprite_frames.asm: SPR_V2)
         ENDIF
 spr_paint:
         ld a,(ix+S_AND)
@@ -209,17 +225,21 @@ spr_hide:
 ;@ spr_render()
 ;@   frame begin 50
 ;@   clobbers AF BC DE HL IX
-;@   stack 16
+;@   stack 22
 ;@   requires between db_begin and db_end, after bg_apply
 ;@   ei
 ; ---------------------------------------------------------------------
 spr_render:
         IFDEF SPR_EXT
         ei                      ; (interrupts on after it, as without)
-        jp spr2_render          ; Sprites 2 (sprites2.asm)
+        jp spr2_render          ; Animated sprites (sprite_frames.asm)
         ELSE
-        IFDEF SPR_CELLS
+        IFDEF SPR_USE_CELLS
+        IFDEF SPR_USE_BACKDROP
+        ld a,(machine)
+        ELSE
         ld a,(db_on)
+        ENDIF
         or a
         call z,spr_cwrite       ; single screen: last frame's cells, now
 .cwdone:
@@ -284,8 +304,12 @@ spr_render:
         djnz .key
         call spr_still
         call spr_sort
-        IFDEF SPR_CELLS
+        IFDEF SPR_USE_CELLS
+        IFDEF SPR_USE_BACKDROP
+        ld a,(machine)
+        ELSE
         ld a,(db_on)
+        ENDIF
         or a
         jp z,spr_cells          ; single screen: compose the changed cells
         ENDIF
@@ -327,7 +351,7 @@ spr_render:
         cp (spr_order+SPR_SLOTS)&255
         jr nz,.p1
 .end:   ret
-        ; double buffered (nothing is on show): erase all, then draw all
+        ; Default on a single screen and always used here with double buffering.
 .two:   ld hl,spr_order
 .t1:    ld a,(hl)
         ld ixl,a
@@ -494,7 +518,7 @@ spr_still:
 ;@ spr_sort()
 ;@   internal
 ;@   clobbers AF BC DE HL
-;@   stack 4
+;@   stack 8
 spr_sort:
         assert SPR_SLOTS >= 2 && SPR_SLOTS <= 8
         ; already in order? (the usual case)
@@ -515,8 +539,11 @@ spr_sort:
         ld c,a
         djnz .chk
         ret
-.sort:  ld de,spr_order+1
+.sort:
+        IFNDEF SPR_USE_BACKDROP
+        ld de,spr_order+1
         ld b,SPR_SLOTS-1
+        ENDIF
 .i:     push bc
         ld a,(de)
         ld c,a                  ; slot to insert
@@ -541,6 +568,11 @@ spr_sort:
         ld a,(spr_tmp)
         cp b
         jr nc,.stop             ; key >= previous: place it after
+        IFDEF SPR_USE_BACKDROP
+        ld a,(machine)
+        or a
+        call z,.crossed
+        ENDIF
         ld a,(hl)
         inc l
         ld (hl),a
@@ -548,10 +580,66 @@ spr_sort:
         jr .j
 .stop:  inc l
 .put:   ld (hl),c
+        IFDEF SPR_USE_BACKDROP
+        ; The prefix was sorted before this insertion. Resume the cheap
+        ; adjacent-key scan at its end, keeping its previous maximum.
+        pop bc
+        ld h,SPR_TAB/256
+        djnz .chk
+        ELSE
         inc e
         pop bc
         djnz .i
+        ENDIF
         ret
+
+        IFDEF SPR_USE_BACKDROP
+; C and (HL) are the two slots which exchanged priority. If they cover
+; a common cell, repaint them even if neither moved out of its own cell.
+.crossed:
+        push hl
+        push de
+        ld e,(hl)
+        ld d,SPR_TAB/256
+        ld l,c
+        ld h,d
+        bit 0,(hl)
+        jr z,.back
+        ld a,(de)
+        rrca
+        jr nc,.back
+        inc l
+        inc e
+        ld a,(de)
+        and $F8
+        ld b,a
+        ld a,(hl)
+        and $F8
+        sub b
+        add a,16
+        cp 33
+        jr nc,.back
+        inc l
+        inc e
+        ld a,(de)
+        and $F8
+        ld b,a
+        ld a,(hl)
+        and $F8
+        sub b
+        add a,16
+        cp 33
+        jr nc,.back
+        ld l,c
+        set 3,(hl)
+        dec e
+        dec e
+        ld l,e
+        set 3,(hl)
+.back:  pop de
+        pop hl
+        ret
+        ENDIF
 
 ; spr_old: HL = the draw screen's record of slot IX, B = x, C = y.
 ; Clobbers AF.
@@ -1158,11 +1246,11 @@ spr_blit:
         ei
         ret
 
-        IFDEF SPR_CELLS
+        IFDEF SPR_USE_CELLS
 ; ---------------------------------------------------------------------
 ; SPR_CELLS (opt-in; single screen, the 48K): compose the changed cells,
 ; then write them in the next frame's top border, so the beam shows each
-; sprite whole (docs/kit2/BEAMRACE-48K.md, fourth attempt). The double
+; sprite whole (docs/kit/BEAMRACE-48K.md, fourth attempt). The double
 ; buffer (128K) is unchanged.
 ;  * spr_render notes, for each sprite that changed, a rectangle of cells
 ;    for its pixels (its old and new places together, 2-4 x 2-4) and,
@@ -1178,24 +1266,35 @@ spr_blit:
 ;    the noted cells (pixels, attributes) to the screen in the order
 ;    noted (sprites by top line): in the top border, before the beam
 ;    reaches the picture. A sprite shows one frame after it was set.
-; Memory (must be free RAM): $C000-$DAFF and SPR_CMEM (588 bytes).
+; All cell modes need $C000-$DAFF for the composed image. Without a
+; backdrop SPR_CMEM defaults to $E000 and needs 1144 bytes. SPR_BACKDROP
+; names an additional 6144-byte clean bitmap. Its lists reuse MIRROR_BUF
+; and SPR_OWN1 on the single screen. Keep sprite art outside both bitmaps.
 ; Under SPR_CELLS the owner maps are right for the noted cells only.
         IFNDEF SPR_CMEM
+        IFDEF SPR_USE_BACKDROP
+SPR_CMEM equ MIRROR_BUF         ; the 48K never pages a bank through this buffer
+        ELSE
 SPR_CMEM equ $E000
+        ENDIF
         ENDIF
 SPR_CSH   equ $C0               ; the shadow screen's page
 spr_ctail equ SPR_CMEM          ; word: the end of the list
 spr_ccol  equ SPR_CMEM+2        ; byte: colour rectangles noted this frame (spr_cxl)
-spr_cbx   equ SPR_CMEM+4        ; 4 bytes: a box (first col, row, last col, row)
-spr_cl    equ SPR_CMEM+8        ; 144 x (col, row, cols, rows | 64 pixels | 128 colours)
+spr_cl    equ SPR_CMEM+8        ; (col, row, width, kind | height); backdrop can note both ends of a jump
+        IFDEF SPR_USE_BACKDROP
+spr_cxl   equ SPR_OWN1          ; the unused second display's owner map
+        ELSE
 spr_cxl   equ SPR_CMEM+600      ; 136 x the colour boxes (first col, row, last col, row)
+
+        ENDIF
 
 ; spr_cwrite: copy the cells noted last frame to the screen, in order,
 ; and empty the list. Clobbers AF, BC, DE, HL.
 ;@ spr_cwrite()
 ;@   internal
 ;@   clobbers AF BC DE HL
-;@   stack 10
+;@   stack 16
 spr_cwrite:
         ld hl,spr_cl
 .e:     ld a,(spr_ctail)
@@ -1213,6 +1312,10 @@ spr_cwrite:
         ld a,(hl)
         inc hl
         push hl
+        IFDEF SPR_USE_BACKDROP
+        cp $40
+        jr c,.span
+        ENDIF
         bit 6,a
         jr z,.at
         bit 7,a
@@ -1222,7 +1325,15 @@ spr_cwrite:
         call spr_ccopy
         pop hl
         jr .e
-.at:    and $3F
+        IFDEF SPR_USE_BACKDROP
+.span:  ld e,a
+        ld d,SPR_CSH
+        ld a,($40-SPR_CSH)&255
+        call spr_span3
+        pop hl
+        jr .e
+        ENDIF
+.at:    and $1F
         ld e,a
         call spr_cacopy
         pop hl
@@ -1247,8 +1358,13 @@ spr_cwrite:
 ;@   internal
 ;@   clobbers AF BC DE HL IX
 ;@   ei
-;@   stack 12
+;@   stack 22
 spr_cells:
+        IFDEF SPR_USE_BACKDROP
+        ld a,(spr_cready)
+        or a
+        call z,spr_cstart
+        ENDIF
         xor a
         ld (spr_ccol),a
         ld hl,spr_cl            ; (spr_cwrite emptied it; a first frame too)
@@ -1259,6 +1375,10 @@ spr_cells:
         ld a,SPR_TAB/256
         ld ixh,a
         push hl
+        IFDEF SPR_USE_BACKDROP
+        bit 1,(ix+S_FLAGS)
+        call nz,spr_restore16
+        ENDIF
         call spr_cnote1
         pop hl
         inc l
@@ -1282,21 +1402,45 @@ spr_cells:
         inc hl
         ld a,(hl)
         inc hl
+        IFDEF SPR_USE_BACKDROP
+        bit 7,a
+        jr z,.b                 ; old sprite pixels are already restored
+        bit 5,a
+        jr nz,.b                ; colour update already restored its vacated cells
         push hl
-        push af
-        and $3F
-        ld e,a
-        pop af
-        push af
+        bit 6,a
+        jr z,.attr
+        ld e,1                  ; the queue carries individual glyphs
         push bc
         push de
-        bit 6,a
-        call nz,spr_cbg
+        call spr_cglyph
         pop de
         pop bc
-        pop af
-        rla
-        call c,spr_cattr0
+        jr .paintbg
+.attr:  and $3F
+        ld e,a
+.paintbg: call spr_cattr0
+        ELSE
+        push hl
+        ld e,a
+        and $3F
+        ld l,a
+        ld a,e
+        ld e,l
+        cp $80
+        jr nc,.colour
+        call spr_cbg            ; pixels only
+        jr .nextbox
+.colour: cp $C0
+        jr c,.reset
+        push bc
+        push de
+        call spr_cbg            ; queued tile and its attribute
+        pop de
+        pop bc
+.reset: call spr_cattr0
+.nextbox:
+        ENDIF
         pop hl
         jr .b
         ; the sprites over them, in draw order
@@ -1308,6 +1452,7 @@ spr_cells:
         push hl
         bit 0,(ix+S_FLAGS)
         jr z,.dn                ; not shown
+        IFNDEF SPR_USE_BACKDROP
         ld a,(ix+S_KEY)
         or a
         jr nz,.dr               ; changed: its cells are noted
@@ -1317,11 +1462,16 @@ spr_cells:
         ld a,$40
         call spr_cmeets
         jr z,.dc                ; no noted pixels under it
+        ENDIF
 .dr:    ld b,(ix+S_X)
         ld c,(ix+S_Y)
         ld l,(ix+S_GFX)
         ld h,(ix+S_GFX+1)
+        IFDEF SPR_USE_BACKDROP
+        call spr_cblit
+        ELSE
         call spr_blit
+        ENDIF
 .dc:    ld a,(spr_ccol)
         or a
         jr z,.dn                ; no colour cells noted this frame
@@ -1333,6 +1483,16 @@ spr_cells:
         call spr_ccor
         call spr_cmeetc
         jr z,.dn
+        IFDEF SPR_USE_BACKDROP
+        ld d,3
+        ld a,e
+        sub c
+        inc a
+        ld e,a
+        call spr_cxadd           ; later overlapping layers may need repaint
+        call spr_cpaint
+        jr .dn
+        ENDIF
 .dp:    ld b,(ix+S_X)
         ld c,(ix+S_Y)
         call spr_rect
@@ -1346,13 +1506,349 @@ spr_cells:
         ld (scr_hi),a
         ret
 
+        IFDEF SPR_USE_BACKDROP
+; Restore the old colour footprint minus the new one. The painter
+; recomputes every new cell from ATTRBG in draw order. In the common
+; one-cell move only a row or a column of old attributes needs clearing.
+; A = previous flags, IX = slot. Large jumps arrive as hide then show.
+;@ spr_cleave()
+;@   internal
+;@   clobbers AF BC DE HL
+;@   stack 2
+spr_cleave:
+        bit 1,a
+        ret z                   ; newly shown, no old cells
+        bit 0,a
+        jr z,.all
+        ld a,(ix+S_AND)
+        inc a
+        jr nz,.moving
+        ld a,(ix+S_OR)
+        or a
+        jr z,.all               ; changed to a transparent colour
+.moving:
+        ld a,(ix+S_X0)
+        xor (ix+S_X)
+        and $F8
+        ld b,a
+        ld a,(ix+S_Y0)
+        xor (ix+S_Y)
+        and $F8
+        or a
+        jr z,.horizontal
+        ld a,b
+        or a
+        jr nz,.all              ; diagonal crossing: clear the old 3x3
+        call .oldrect
+        ld a,(ix+S_Y0)
+        cp (ix+S_Y)
+        jr c,.top
+        ld a,c
+        add a,2
+        cp 24
+        ret nc                  ; old bottom row was clipped
+        ld c,a
+.top:   ld e,1
+        jp spr_cattr0
+.horizontal:
+        ld a,b
+        or a
+        ret z                   ; identical cells will all be repainted
+        call .oldrect
+        ld a,(ix+S_X0)
+        cp (ix+S_X)
+        jr c,.left
+        inc b
+        inc b
+.left:  ld d,1
+        jp spr_cattr0
+.all:   call .oldrect
+        jp spr_cattr0
+.oldrect:
+        ld b,(ix+S_X0)
+        ld c,(ix+S_Y0)
+        jp spr_rect
+
+spr_cready equ SPR_CMEM+3
+        assert SPR_BACKDROP >= $5B00 && SPR_BACKDROP <= $E800 && (SPR_BACKDROP & $7FF) == 0
+        assert (SPR_BACKDROP + 6144 <= $C000) || (SPR_BACKDROP >= $DB00)
+; Set up the 48K shadow after the game has drawn its initial screen.
+;@ spr_cstart()
+;@   internal
+;@   clobbers AF BC DE HL
+spr_cstart:
+        ld hl,$4000
+        ld de,SPR_BACKDROP
+        ld bc,6144
+        ldir
+        ld hl,$4000
+        ld de,$C000
+        ld bc,6912
+        ldir
+        ld a,1
+        ld (spr_cready),a
+        ret
+
+; A queued glyph is one cell. Keep its clean and composite pixels in step.
+;@ spr_cglyph()
+;@   internal
+;@   clobbers AF DE HL
+;@   stack 4
+spr_cglyph:
+        push bc
+        call spr_cbg
+        pop bc
+        call cell_pix
+        ld a,h
+        and $1F
+        or $C0
+        ld h,a
+        add a,(SPR_BACKDROP/256-$C0)&255
+        ld d,a
+        ld e,l
+        rept 7
+        ld a,(hl)
+        ld (de),a
+        inc h
+        inc d
+        endr
+        ld a,(hl)
+        ld (de),a
+        ret
+
+; Copy only the 16 scanlines the old sprite could have changed.
+;@ spr_restore16()
+;@   internal
+;@   clobbers AF BC DE HL
+;@   stack 2
+spr_restore16:
+        ld a,(ix+S_X0)
+        rrca
+        rrca
+        rrca
+        and $1F
+        ld b,a
+        ld c,(ix+S_Y0)
+        ld d,SPR_BACKDROP/256
+        ld e,16
+        ld a,(SPR_CSH-SPR_BACKDROP/256)&255
+
+; Copy a strip three bytes wide and at least 16 scanlines tall. The
+; first and last partial character rows share an unrolled eight-line
+; kernel with the complete rows between them. The same routine restores
+; the old backdrop and publishes the finished pixels to the display.
+; B = column, C = scanline, D = source page, E = lines, A = page delta.
+;@ spr_span3()
+;@   internal
+;@   clobbers AF BC DE HL
+;@   stack 2
+spr_span3:
+        ld (.delta+1),a
+        ld a,c
+        and 7
+        ld h,a                   ; scanline within the first cell
+        add a,e
+        ld e,a
+        rrca
+        rrca
+        rrca
+        and $1F
+        dec a
+        ld (.count+1),a          ; complete middle rows
+        ld a,e
+        and 7
+        neg
+        add a,8
+        call .offset
+        add a,2
+        ld (.tailoff+1),a
+        ld a,h
+        call .offset
+        ld (.first+1),a
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and $18
+        or h
+        add a,d
+        ld h,a
+.delta: add a,0
+        ld d,a
+        ld a,c
+        rlca
+        rlca
+        and $E0
+        or b
+.count: ld b,0
+        ld c,$FF                ; LDI/LDD never borrow into the row count
+        call .partial
+        call .cross
+.middle: call .eight
+        call .cross
+        djnz .middle
+.tailoff: jr .eight
+.partial:
+.first: jr .eight
+.eight:
+        ; LDD on the last byte avoids carrying into H/D at column 31.
+        rept 8
+        ld l,a
+        ld e,a
+        ldi
+        ldi
+        ldd
+        inc h
+        inc d
+        endr
+        ret
+.cross: add a,32
+        ret c
+        ld l,a
+        ld a,h
+        sub 8
+        ld h,a
+        ld a,d
+        sub 8
+        ld d,a
+        ld a,l
+        ret
+
+.offset: add a,a
+        ld l,a
+        add a,a
+        add a,a
+        add a,l                 ; ten instruction bytes per scanline
+        ret
+
+; Draw the standard mask/data pairs into the composed bitmap. The row
+; table indexes an unrolled eight-line blit. Enter at y modulo eight,
+; handle the Spectrum address discontinuity once per character row,
+; then enter the same code for the final partial row.
+;@ spr_cblit()
+;@   internal
+;@   clobbers AF B DE HL
+;@   stack 4
+;@   ei
+spr_cblit:
+        ld a,b
+        and 7
+        add a,a
+        ld e,a
+        ld d,0
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        push de
+        ld a,c
+        and 7
+        ld h,a
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,.entries
+        add hl,de
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (.first+1),de
+        ld a,c
+        neg
+        and 7
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,.entries
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (.last+1),de
+        pop hl
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and $18
+        or h
+        or $C0
+        ld h,a
+        ld a,c
+        rlca
+        rlca
+        and $E0
+        ld l,a
+        ld a,b
+        rrca
+        rrca
+        rrca
+        and $1F
+        or l
+        ld l,a
+        ld a,c
+        and 7
+        ld b,2
+        jr z,.aligned
+        inc b
+.aligned:
+        pop de
+        ld (.sp+1),sp
+        di
+        ex de,hl
+        ld sp,hl
+        ex de,hl
+.first: jp .rows
+.entries:
+        dw .rows,.rows+1*.stride,.rows+2*.stride,.rows+3*.stride
+        dw .rows+4*.stride,.rows+5*.stride,.rows+6*.stride,.rows+7*.stride
+.rows:
+        rept 8
+        rept 2
+        pop de
+        ld a,(hl)
+        and e
+        or d
+        ld (hl),a
+        inc l
+        endr
+        pop de
+        ld a,(hl)
+        and e
+        or d
+        ld (hl),a
+        dec l
+        dec l
+        inc h
+        endr
+.stride equ ($-.rows)/8
+        dec b
+        jr z,.done
+        ld a,l
+        add a,32
+        ld l,a
+        jr c,.third
+        ld a,h
+        sub 8
+        ld h,a
+.third: ld a,b
+        cp 2
+        jp z,.rows
+.last:  jp .rows
+.done:
+.sp:    ld sp,0
+        ei
+        ret
+
+        ENDIF
 ; spr_cnote1: note slot IX's cells if it changed, and record where the
 ; screen will show it. S_KEY: 0 unchanged, 1 pixels noted, 3 colours too.
 ; Clobbers AF, BC, DE, HL.
 ;@ spr_cnote1(IX=slot_ptr:ptr<sprite>)
 ;@   internal
 ;@   clobbers AF BC DE HL
-;@   stack 8
+;@   stack 18
 spr_cnote1:
         ld (ix+S_KEY),0
         ld a,(ix+S_FLAGS)
@@ -1381,7 +1877,34 @@ spr_cnote1:
         cp (ix+S_G0+1)
         ret z
         ; old and new: B, D = least and most x; C, E = least and most y
-.two:   ld a,d
+.two:
+        IFDEF SPR_USE_BACKDROP
+        ; A teleport dirties two small footprints. Publishing the empty
+        ; space between them could cost almost a full screen transfer.
+        ld a,b
+        sub d
+        add a,8
+        cp 17
+        jr nc,.jump
+        ld a,c
+        sub e
+        add a,8
+        cp 17
+        jr c,.near
+.jump:  push de                 ; emit a disappearance at the old position
+        ld a,(.f+1)
+        push af
+        res 0,a
+        ld (.f+1),a
+        call .pt
+        pop af
+        res 1,a                 ; then an appearance at the new position
+        ld (.f+1),a
+        pop bc
+        jr .pt
+.near:
+        ENDIF
+        ld a,d
         cp b
         jr nc,.x1
         ld d,b
@@ -1462,8 +1985,19 @@ spr_cnote1:
         inc a
         ld e,a
         call spr_cxadd
+        IFDEF SPR_USE_BACKDROP
+        push bc
+        push de
+        ld a,(.f+1)
+        call spr_cleave
+        pop de
+        pop bc
+        ld a,e
+        or $A0                  ; publish only; exposed cells already reset
+        ELSE
         ld a,e
         or $80
+        ENDIF
         ld hl,(spr_ctail)
         ld (hl),b
         inc hl
@@ -1492,6 +2026,21 @@ spr_cnote1:
         sub b
         inc a
         ld d,a
+        IFDEF SPR_USE_BACKDROP
+        ; A small horizontal move usually touches three bytes per line.
+        ; Publish exactly the changed scanlines instead of rounding both
+        ; ends out to whole character rows.
+        ld a,d
+        cp 3
+        jr nz,.cellbox
+        ld a,e
+        sub c
+        cp 32
+        jr nc,.cellbox
+        add a,16
+        jr .store
+.cellbox:
+        ENDIF
         ld a,c
         rrca
         rrca
@@ -1507,7 +2056,7 @@ spr_cnote1:
         sub c
         inc a
         or $40
-        ld hl,(spr_ctail)
+.store: ld hl,(spr_ctail)
         ld (hl),b
         inc hl
         ld (hl),c
@@ -1894,6 +2443,68 @@ spr_cpaint:
 ;@   stack 2
 spr_cattr0:
         ld a,d
+        cp 5
+        jr nc,.wide
+        ld a,4
+        sub d
+        ld l,a
+        add a,a
+        add a,a
+        add a,a
+        sub l                   ; seven instruction bytes per cell
+        ld (.skip+1),a
+        ld a,e
+        ld (.rows+1),a
+        ld a,c
+        rrca
+        rrca
+        rrca
+        ld l,a
+        and 3
+        ld h,a
+        or SPR_CSH|$18
+        ld d,a
+        ld a,h
+        add a,SPR_OWN0/256
+        ld c,a
+        ld a,l
+        and $E0
+        or b
+        ld l,a
+        ld b,c
+        ld a,h
+        add a,ATTRBG/256
+        ld h,a
+.line:  ld e,l
+        ld c,l
+        push hl
+.skip:  jr .four
+.four:
+        rept 4
+        ld a,(hl)
+        ld (de),a
+        xor a
+        ld (bc),a
+        inc l
+        inc e
+        inc c
+        endr
+        pop hl
+        ld a,l
+        add a,32
+        ld l,a
+        jr nc,.same
+        inc h
+        inc d
+        inc b
+.same:
+.rows:  ld a,0
+        dec a
+        ld (.rows+1),a
+        jr nz,.line
+        ret
+.wide:
+        ld a,d
         ld (.c+1),a
         ld (.c2+1),a
         ld a,e
@@ -2014,24 +2625,43 @@ spr_cxadd:
         ld (hl),a
         ret
 
-; spr_ccopy: copy cells B, C, D x E (D 1-4, E 1-4) from the shadow to the
+; spr_ccopy: copy cells B, C, D x E from the shadow to the
 ; screen, a row of cells at a time, line by line (LDI). Clobbers AF, BC,
 ; DE, HL.
 ;@ spr_ccopy(B=col:u8, C=row:u8, D=cols:u8, E=rows:u8)
 ;@   internal
 ;@   clobbers AF BC DE HL
-;@   stack 2
+;@   stack 8
 spr_ccopy:
         ld a,d
-        ld hl,spr_cc3
+        cp 5
+        jr c,.small
+        ; Wide rectangles are published four columns at a time. The
+        ; short copy returns before we advance to the next slice.
+        push bc
+        push de
+        ld d,4
+        call .four
+        pop de
+        pop bc
+        ld a,b
+        add a,4
+        ld b,a
+        ld a,d
+        sub 4
+        ld d,a
+        jr spr_ccopy
+.small: ld hl,spr_cc3
         cp 3
         jr z,.s
         ld hl,spr_cc2
         cp 2
         jr z,.s
-        ld hl,spr_cc4
         cp 4
-        jr z,.s
+        jr nz,.one
+.four:  ld hl,spr_cc4
+        jr .s
+.one:
         ld hl,spr_cc1
 .s:     ld (.call+1),hl
         ld a,c
@@ -2047,8 +2677,7 @@ spr_ccopy:
         and $E0
         or b                    ; low byte (A, for every line)
         ld b,e                  ; rows
-        ld c,$FF                ; (LDI counts C down, never into B)
-.row:
+.row:   ld c,$FF                ; LDI/LDD do not borrow into B in one row
 .call:  call spr_cc3
         add a,32
         jr c,.nt                ; the next third: H, D are right
@@ -2066,12 +2695,14 @@ spr_ccopy:
 ; Clobbers BC, H, D, E, L.
 ;@ spr_cc1(A=low:u8, HL=src:ptr, DE=dst:ptr)
 ;@   internal
-;@   clobbers F BC DE HL
+;@   clobbers F DE HL
 spr_cc1:
         rept 8
         ld l,a
         ld e,a
-        ldi
+        ld a,(hl)
+        ld (de),a
+        ld a,l
         inc h
         inc d
         endr
@@ -2084,7 +2715,7 @@ spr_cc2:
         ld l,a
         ld e,a
         ldi
-        ldi
+        ldd
         inc h
         inc d
         endr
@@ -2098,7 +2729,7 @@ spr_cc3:
         ld e,a
         ldi
         ldi
-        ldi
+        ldd
         inc h
         inc d
         endr
@@ -2113,7 +2744,7 @@ spr_cc4:
         ldi
         ldi
         ldi
-        ldi
+        ldd
         inc h
         inc d
         endr

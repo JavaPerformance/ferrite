@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - task scheduler (fr_tasks, part of the frame
+; Ferrite Game Kit - task scheduler (fr_tasks, part of the frame
 ; family; optional). Routines that need not run every frame (a dial,
 ; a clock, the radar) are tasks with a period and a phase; the main loop
 ; calls fr_tasks once per update and each task runs on the frames where

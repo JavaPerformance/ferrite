@@ -1,4 +1,4 @@
-//! The Settings tab (U3, UX.md F15): the options from every menu in one
+//! The Settings tab: the options from every menu in one
 //! searchable place, grouped and explained. Each says where its value
 //! comes from when something other than you set it (a game, the library,
 //! detection: `scope.rs`), and offers ↺ when it is not the default. The
@@ -130,8 +130,8 @@ pub fn entries() -> Vec<Entry> {
         e("Studio", "Editor: complete while typing", "The completion list opens by itself after '.', '->' and two letters (Ctrl+Space opens it any time).", "autocomplete suggestions intellisense language", Bool(field!(bool, studio.editor_auto_complete))),
         e("Studio", "Pause the game while the Editor has the keys", "With the screen and the Editor swapped (Ctrl+`), the game pauses while you type in the Editor and runs again when you click the screen.", "swap mini-view pause editing focus", Bool(field!(bool, studio.pause_while_editing))),
         e("Studio", "Budget in the status bar", "The frame budget of Kit games in the status bar.", "performance chip", Bool(field!(bool, ui.budget_chip))),
-        e("Studio", "Music workspace", "Arrange a PT3 song, preview AY or beeper playback, and choose a provider or CLI beside the co-composer prompt.", "music tracker piano roll composer API key Codex Claude Ollama prompts workspace layout", Link(TabId::Music, "Open Music Studio")),
-        e("Studio", "Graphics workspace", "Edit sprites, screens, tiles and animations with the Spectrum beside the artwork.", "graphics canvas art pixel workspace layout", Link(TabId::Studio, "Open Graphics Studio")),
+        e("Studio", "Music tabs", "Open the tracker. Choose other song views from Tools → Music and drag their tabs into a dock.", "music tracker piano roll composer API key Codex Claude Ollama prompts workspace layout", Link(TabId::Tracker, "Open tracker")),
+        e("Studio", "Graphics tabs", "Open the asset editor. Choose other editors from Tools → Graphics and arrange them around the Spectrum.", "graphics canvas art pixel workspace layout", Link(TabId::AssetEditor, "Open asset editor")),
         #[cfg(feature = "ai")]
         e("Studio", "AI Designer", "Choose the Claude API, Claude Code or Codex and manage the Designer’s key and model in its settings.", "API keys credentials CLI authentication model provider", Link(TabId::Designer, "Open AI Designer")),
         e("Studio", "Keyboard shortcuts", "Every shortcut, and changing them.", "keys hotkeys", Link(TabId::Keys, "Open Keyboard shortcuts")),

@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - camera (cam_): where the view looks in a world
+; Ferrite Game Kit - camera (cam_): where the view looks in a world
 ; bigger than the screen. It follows a target with a dead zone (the
 ; target moves freely inside it; at its edge the camera moves), looks
 ; ahead the way the target faces (swinging over at look_rate pixels an
@@ -32,7 +32,7 @@
 ; in view pixels: x dz_l .. dz_r, y dz_t .. dz_b. Vertically the camera
 ; stays inside the world (0 .. world_h - view_h) when world_h is set.
 ;
-;@ module camera uses core util sprites2 actor
+;@ module camera uses core util sprite_frames actor
 ;@ reserve CAM_VARS 32 fast
 ; =====================================================================
 

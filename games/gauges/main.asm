@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Gauges: Kit 2's first demo. Four analogue dials (speed,
+; Ferrite Gauges: Kit's first demo. Four analogue dials (speed,
 ; altitude, vertical speed, heading) and an artificial horizon, all
 ; line art, at 50 fps on the 48K and the 128K (double buffered there).
 ; The drawing is done by tasks (games/kit/sched.asm):
@@ -1133,6 +1133,6 @@ txt_tab:                        ; column, row, text
         include "../kit/frame.asm"
         include "../kit/sched.asm"
         include "../kit/bank.asm"       ; (not used here: the Kit's tests,
-                                        ; kit/tests/kit2.toml, run on Gauges)
+                                        ; kit/tests/kit_support.toml, run on Gauges)
 code_end:
         assert code_end <= MX_QSQ

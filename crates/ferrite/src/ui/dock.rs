@@ -43,7 +43,19 @@ pub struct TabInfo {
 }
 
 impl TabId {
-    pub const ALL: [TabId; 37] = [
+    pub const MUSIC_VIEWS: [TabId; 12] = [
+        Self::Tracker, Self::PianoRoll, Self::Piano, Self::Machines, Self::Scopes, Self::Samples,
+        Self::Ornaments, Self::BeeperEffects, Self::MusicExport, Self::Cues, Self::Composer, Self::SignalMonitors,
+    ];
+    pub const GRAPHICS_VIEWS: [TabId; 5] = [Self::ImageConverter, Self::Sprites, Self::AssetEditor, Self::Tiles, Self::Font];
+
+    pub fn is_creative_view(self) -> bool { Self::MUSIC_VIEWS.contains(&self) || Self::GRAPHICS_VIEWS.contains(&self) }
+
+    pub fn all() -> impl Iterator<Item = TabId> {
+        Self::TOOLS.into_iter().chain(Self::MUSIC_VIEWS).chain(Self::GRAPHICS_VIEWS)
+    }
+
+    const TOOLS: [TabId; 37] = [
         TabId::Project,
         TabId::Output,
         TabId::Library,
@@ -102,10 +114,27 @@ impl TabId {
             TabId::SoundChip => t("AY registers", "🔊", Bottom, true, true),
             TabId::Budget => t("Frame budget", "📊", Bottom, true, true),
             TabId::Source => t("Source", "📄", Bottom, false, true),
-            TabId::Studio => t("Graphics studio", "🎨", Bottom, false, true),
+            TabId::Studio => t("Graphics workspace", "🎨", Bottom, false, true),
             TabId::Export => t("Export", "📤", Right, true, false),
             TabId::SpriteImport => t("Import sprites", "📥", Right, true, false),
-            TabId::Music => t("Music studio", "🎵", Bottom, false, true),
+            TabId::Music => t("Music workspace", "🎵", Bottom, false, true),
+            TabId::Tracker => t("Tracker", "🎹", Bottom, false, true),
+            TabId::PianoRoll => t("Piano roll", "♫", Bottom, false, true),
+            TabId::Piano => t("Piano", "🎹", Bottom, false, true),
+            TabId::Machines => t("Machines", "🔊", Right, false, true),
+            TabId::Scopes => t("Scopes", "📊", Right, false, true),
+            TabId::Samples => t("Samples", "♫", Bottom, false, true),
+            TabId::Ornaments => t("Ornaments", "♫", Bottom, false, true),
+            TabId::BeeperEffects => t("Beeper effects", "🔊", Bottom, false, true),
+            TabId::MusicExport => t("Music export", "📝", Right, false, true),
+            TabId::Cues => t("Cues", "♫", Left, false, true),
+            TabId::Composer => t("Co-composer", "♫", Right, true, true),
+            TabId::SignalMonitors => t("Signal monitors", "📊", Right, true, true),
+            TabId::ImageConverter => t("Image converter", "🖼", Bottom, false, true),
+            TabId::Sprites => t("Sprites", "👾", Bottom, false, true),
+            TabId::AssetEditor => t("Asset editor", "🎨", Bottom, false, true),
+            TabId::Tiles => t("Tiles", "🗺", Bottom, false, true),
+            TabId::Font => t("Font", "🔤", Bottom, false, true),
             TabId::Tape => t("Tape", "📼", Left, true, true),
             TabId::Cheats => t("Cheats", "🎯", Left, true, true),
             TabId::Netplay => t("Netplay", "🌐", Left, true, false),
@@ -849,12 +878,12 @@ mod tests {
 
     #[test]
     fn every_tab_has_a_title_and_a_home() {
-        for t in TabId::ALL {
+        for t in TabId::all() {
             let i = t.info();
             assert!(!i.title.is_empty() && !i.icon.is_empty() && i.title != "?");
         }
         let mut seen = std::collections::HashSet::new();
-        assert!(TabId::ALL.iter().all(|t| seen.insert(*t)));
+        assert!(TabId::all().all(|t| seen.insert(t)));
     }
 
     /// The bottom dock: at most 70 % of the window; the full height (but
@@ -902,7 +931,7 @@ mod tests {
                 missing.push(format!("{what}: {s}"));
             }
         };
-        for t in TabId::ALL {
+        for t in TabId::all() {
             check(t.info().title, t.info().icon);
         }
         for (what, s) in crate::ui::ICONS {
@@ -916,6 +945,67 @@ mod tests {
         assert!(missing.is_empty(), "not in the fonts: {missing:?}");
     }
 
+    #[test]
+    fn creative_tabs_move_independently_and_reopen_together() {
+        let mut h = crate::script::Harness::new(UiMode::Studio);
+        let errors = h.run(r#"
+            wait 3
+            menu "Tools > Music > Tracker"
+            menu "Tools > Music > Scopes"
+            expect visible tracker
+            expect visible scopes
+            menu "Tools > Graphics > Sprites"
+            rclick "👾  Sprites"
+            wait 3
+            click "Move to the left dock"
+            wait 3
+            menu "Tools > Graphics > Tiles"
+            expect visible sprites
+            expect visible tiles
+            expect visible scopes
+        "#, 200);
+        assert!(errors.is_empty(), "{errors:?}");
+        let layout = &h.cfg.ui.layout;
+        assert_eq!(layout.workspace_tab(), None);
+        assert_eq!(layout.side_of(TabId::Sprites), Some(DockSide::Left));
+        assert_eq!(layout.side_of(TabId::Tiles), Some(DockSide::Bottom));
+        let mut saved: LayoutCfg = toml::from_str(&toml::to_string(layout).unwrap()).unwrap();
+        let mut reopened = crate::script::Harness::new(UiMode::Studio);
+        reopened.ui.restore_layout(&mut saved);
+        reopened.cfg.ui.layout = saved;
+        let errors = reopened.run("wait 3
+expect visible sprites
+expect visible tiles
+expect visible scopes", 12);
+        assert!(errors.is_empty(), "{errors:?}");
+    }
+
+    #[test]
+    fn every_creative_view_opens_in_the_normal_docks() {
+        let mut h = crate::script::Harness::new(UiMode::Studio);
+        for view in TabId::MUSIC_VIEWS.into_iter().chain(TabId::GRAPHICS_VIEWS) {
+            h.ui.open_tab(view);
+            assert!(h.run("wait 2", 6).is_empty());
+            assert!(h.cfg.ui.layout.visible(view), "{view:?}");
+            assert_eq!(h.cfg.ui.layout.workspace_tab(), None);
+        }
+    }
+
+    #[test]
+    fn saved_group_tabs_migrate_without_moving_individually_placed_views() {
+        let mut layout = LayoutCfg::default();
+        layout.place(TabId::Music, DockSide::Right, Some(0));
+        layout.place(TabId::Studio, DockSide::Right, None);
+        layout.place(TabId::ImageConverter, DockSide::Left, Some(0));
+        layout.focus(TabId::Music);
+        crate::ui::Ui::new().restore_layout(&mut layout);
+        assert_eq!(layout.right.tabs[0], TabId::Tracker);
+        assert_eq!(layout.right.active, Some(TabId::Tracker));
+        assert_eq!(layout.left.tabs[0], TabId::ImageConverter);
+        assert_eq!(layout.side_of(TabId::Music), None);
+        assert_eq!(layout.side_of(TabId::Studio), None);
+    }
+
     /// U1-12: the painted widgets have names a screen reader can say: the
     /// dock tabs and buttons, the drawn keyboard, the tracker's grid and
     /// rows.
@@ -926,14 +1016,13 @@ mod tests {
         let mut h = Harness::new(crate::config::UiMode::Studio);
         h.ctx.enable_accesskit();
         h.ui.open_tab(TabId::Controls);
-        h.ui.music.open = true;
-        h.ui.requests.push(Request::Move(TabId::Music, DockSide::Bottom));
+        h.ui.open_tab(TabId::Tracker);
         let failures = h.run("wait 4\n", 10);
         assert!(failures.is_empty(), "{failures:?}");
         let has = |role: Role, text: &str| h.access.iter().any(|(r, l)| *r == role && l.contains(text));
         let all = format!("{:?}", h.access);
         assert!(has(Role::Tab, "Controls"), "{all}");
-        assert!(has(Role::Tab, "Music studio"), "{all}");
+        assert!(has(Role::Tab, "Tracker"), "{all}");
         assert!(has(Role::Button, "Close Controls"), "{all}");
         assert!(has(Role::Button, "Fold this dock"), "{all}");
         assert!(has(Role::Image, "Spectrum keyboard: no keys held"), "{all}");

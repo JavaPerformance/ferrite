@@ -64,6 +64,8 @@ impl<O: Clone> UndoStack<O> {
     }
 
     fn push(&mut self, s: Step<O>) {
+        // Editing after Undo discards the redo branch. If the saved version
+        // was on that branch, reaching the same depth again cannot mark it clean.
         if self.saved.is_some_and(|n| n > self.done.len()) {
             self.saved = None;
         }

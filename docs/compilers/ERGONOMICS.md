@@ -7,8 +7,8 @@ covers:
 
 - the bindings as generated today: `crates/zxc-contract/src/bind.rs`
   writes them and `crates/zxc/src/kit.rs` selects the modules and lays out
-  memory. Both Kit 1 (`core screen bg sprites input sound util`) and the
-  Kit 2 modules present (`maths pixel frame sched bank wire`) were
+  memory. Both the base Kit (`core screen bg sprites input sound util`) and the
+  Kit modules present (`maths pixel frame sched bank wire`) were
   generated;
 - the two Kit demos `games/kit/demo-c` and `games/kit/demo-bas` (with
   `games/kit/demo` in asm as the reference), and `games/dodge` as a
@@ -37,8 +37,8 @@ Terms used below:
 - **Cost**: S is a day or less, M is two to five days, L is more than a
   week. This is design and implementation time, not run time.
 - **Contracts**: the `;@` lines and `EQU`s in `games/kit/*.asm`.
-  Comment-only changes and new `EQU`s add no bytes, so Kit 1 stays
-  bit-identical (Kit 2 PLAN §3, principle 9).
+  Comment-only changes and new `EQU`s add no bytes, so the base Kit stays
+  bit-identical (Kit PLAN §3, principle 9).
 - **Generator**: `bind.rs` and `kit.rs`.
 - **BG task**: a small standalone binding-generator task outside the
   milestones. Several findings below fit into one such task of about a
@@ -57,7 +57,7 @@ structural improvements; two of them refine M6.
 | 1 | **Extra outputs become optional** (F1). Also fix the internal compiler error on a runtime out-pointer and split packed outputs. | `kit_rand()` and `kit_print_str(text, 0, 0, attr)` in both languages; no dummy `DIM seed`/`cursor`/`attr`. Out-pointers that are parameters or array elements work instead of crashing the compiler. | S–M | BASIC saves 51 T and 8 bytes per `kit_rand` call and 89 T and 14 bytes per `kit_print_str` call; C unchanged | BG task (the bug fix first) |
 | 2 | **Catch the missing `@`** (F2). Address parameters reject 8-bit values; whole arrays and asm data pass as addresses; C pointers are typed and `const`. | `kit_spr_set(0, 10, 20, gfx_ball, ...)` stops building a garbage sprite in silence; `kit_sfx_play(sfxZap, 1)` just works; demo-c's two warnings go away | S | 0 T | BG task + M6 |
 | 3 | **Warn when logical `AND`/`OR`/`NOT` meets a bit constant** in BASIC (`IF k AND KIT_IN_RIGHT`), and when C's `&`/`\|` meets `==` without parentheses (F3) | The most likely BASIC input bug (any key moves right) is caught at compile time | S | 0 T | M6 (BASIC), BG task (C) |
-| 4 | **Hide the Kit's internals** with `;@ internal` (F4) | About 35 of the 96 Kit 1 routines (`kit_isr`, `kit_spr_blit`, `kit_fwd_copy`…) leave the completion list and can no longer be called by accident | S | 0 T | BG task |
+| 4 | **Hide the Kit's internals** with `;@ internal` (F4) | About 35 of the 96 base Kit routines (`kit_isr`, `kit_spr_blit`, `kit_fwd_copy`…) leave the completion list and can no longer be called by accident | S | 0 T | BG task |
 | 5 | **A name for every magic number** (F5): ink/paper/bright/flash, sprite colour masks, text codes, `gx` modes, sfx flags, wireframe erase modes | `KIT_BRIGHT + KIT_INK_RED` instead of `$42`, `KIT_SPR_OWN_INK` instead of `$F8` | S | 0 T (folded constants; no Kit bytes change) | BG task + every K-stage |
 | 6 | **Documentation where the programmer looks** (F6): a `;@ doc` line in parameter words, correct extraction, comments in `kit.bas` too, cost and `requires` in plain text, studio hover | Every routine explains itself in the editor; no wrong one-liners (`mus_stop: mus_play: HL = song: start it.`) | M | 0 T | BG task + M5 (hover) |
 | 7 | **Diagnostics that name the fix** (F7, §3): module not selected, did-you-mean, signature in arity errors, callback shape, constant `requires` checked, internal errors as `file:line` | `kit_spr_set is in Kit module 'sprites', which ferrite-game.toml does not select` instead of `variable KIT_IN_FIRE is not declared (declare it with DIM, or assign it first)` | M | 0 T | BG task + M6 |
@@ -65,7 +65,7 @@ structural improvements; two of them refine M6.
 | 9 | **Text without tricks** (F9): literals and `String`s to text parameters with the 0 terminator guaranteed, `KIT_TXT_*` codes, `const char *` in C. Refines M6 (2). | `kit_print_str("SCORE" + CHR$(KIT_TXT_NL) + "HI", 0, 0, attr)` | M (inside M6) | literal: `ld hl,lit` 10 T, no heap; `String` variable 28 T, as today's trick | M6 |
 | 10 | **`kit_setup()`, `kit_start()`, `kit_frame_begin()`, `kit_frame_end()`** (F10), generated from `;@ setup` / `;@ frame` lines for the selected modules | Eight Kit set-up calls and seven frame calls, in an exact order, become four calls that cannot be put in the wrong order | S–M | +17 T per wrapper (one CALL; the last step is a JP): 34 T per frame | K5, or a BG task before K3 |
 
-Close behind (F11–F21): split packed coordinates in the Kit 2 contracts
+Close behind (F11–F21): split packed coordinates in the Kit contracts
 before K3 freezes them; make `check --compat` report the Kit's zxc-only
 constructs, as M6 already requires (today it reports none); typed hex
 `CONST`s; read-only Kit variables and fields; parameter names that are not
@@ -90,7 +90,7 @@ generation notes.
    `ay_silence: AY output.`,
    `isr_hook: The hooks are a JP (or a RET) in the variables.`,
    `mus_external: HL = a player's per-frame routine (it writes the AY itself, e.g.`,
-   and in Kit 2 `bk_dzx0: The last offset is kept negated...` (F6).
+   and in Kit `bk_dzx0: The last offset is kept negated...` (F6).
 4. **`zxc check --compat` passes a Kit program that zxbc cannot build**.
    It prints `zxc: no unsupported features` for demo-bas with its generated
    `kit.bas`, while zxbc stops at the first `TYPE` with
@@ -339,7 +339,7 @@ already reports (F17).
 **Where.** `zxc-contract` (`str` type, `ptr<const T>`); `bind.rs`
 (`c_type`, `basic_type`, the array forms of `DECLARE EXTERN`); `zxc-basic`
 (argument check for address parameters); `zxc-c` (error level for contract
-callees); contracts (type the Kit 2 pointers: `w3_turn(IX=inst:ptr<w3_inst>, ...)`).
+callees); contracts (type the Kit pointers: `w3_turn(IX=inst:ptr<w3_inst>, ...)`).
 **Milestone:** BG task for C and the generated declarations; M6 for the
 BASIC address rule (it shares code with M6's `String`-to-text rule).
 
@@ -397,7 +397,7 @@ the semantics stay the same.
 
 **Today.** `bind.rs` `callable()` skips only routines whose registers
 cannot be expressed (IXH, AEDCB). Everything else lands in `kit.h` and
-`kit.bas`: 96 routines for Kit 1, of which about 35 are Kit internals.
+`kit.bas`: 96 routines for the base Kit, of which about 35 are Kit internals.
 These are the candidates; each module's owner decides:
 
 - core: `kit_isr_hook`, `kit_idle_hook`, `kit_idle_halt`, `kit_detect`,
@@ -413,7 +413,7 @@ These are the candidates; each module's owner decides:
   `kit_mus_chan`, `kit_mus_start_ins`, `kit_mus_events`;
 - background: `kit_bg_draw_list`, `kit_bg_draw_cell`,
   `kit_bg_refresh_attrs`;
-- Kit 2: `kit_fr_next`, `kit_fr_isr`.
+- Kit: `kit_fr_next`, `kit_fr_isr`.
 
 They fill completion lists. `kit_isr(); kit_fwd_copy(0, 0);` compiles
 without a word and crashes the game.
@@ -447,7 +447,7 @@ reads at sight:
 - `"\x01\x00\x01"` / `CHR$(3)`: print_str codes, where 1 is "move to
   col, row" and 3 is newline.
 
-Kit 2 adds more: `gx_set_mode(A=mode:u8)` (0 OR, 1 XOR, 2 clear), the
+Kit adds more: `gx_set_mode(A=mode:u8)` (0 OR, 1 XOR, 2 clear), the
 wireframe erase modes `W3_ERASE` 0–3 (config numbers without names), and
 bit 0 of the sprite `flags` field ("shown"). Some already have names
 (`KIT_IN_*`, `KIT_FT_*`, `KIT_CTRL_*`). z88dk's `spectrum.h` gives C
@@ -455,7 +455,7 @@ programmers `INK_RED`, `PAPER_BLUE`, `BRIGHT` and `FLASH`, so they expect
 the same.
 
 **Proposal.** Add `EQU`s with `;@ const` lines in the owning module. They
-produce no bytes, so Kit 1 stays bit-identical:
+produce no bytes, so the base Kit stays bit-identical:
 
 | Module | Names (asm; the bindings add `KIT_`) |
 |---|---|
@@ -487,7 +487,7 @@ kit_print_str(t, 0, 0, KIT_BRIGHT + KIT_INK_YELLOW)         ' after (+ folds lik
 **zxbc.** Typed `CONST`s are standard Boriel (F12).
 **Where.** Contracts. A `flag` marker (F3) and an optional `;@ enum`/group
 let the debugger show `kit_in_now = RIGHT|FIRE` (M5) and let C get an
-`enum` where useful. **Milestone:** BG task for Kit 1; each K-stage names
+`enum` where useful. **Milestone:** BG task for the base Kit; each K-stage names
 its own values from the start (style guide §4 rule 2).
 
 ---
@@ -503,7 +503,7 @@ or at 100 characters. That gives four problems:
   `/* ../sound.asm:472  mus_stop: mus_play: HL = song: start it. */`,
   `/* ../sound.asm:379  ay_silence: AY output. */`,
   `/* ../core.asm:55  isr_hook: The hooks are a JP (or a RET) in the variables. */`.
-  Kit 2 has `bk_dzx0: The last offset is kept negated...`,
+  Kit has `bk_dzx0: The last offset is kept negated...`,
   `w3_draw: (the shifts are entered part-way...)` and
   `w3_stars: (the chains...)`.
 - *Cut mid-sentence*: at "e.g. ", at the ". " inside `C .. C+E-1`, or
@@ -547,7 +547,7 @@ or at 100 characters. That gives four problems:
 
 **Code and speed.** None.
 **zxbc.** None; these are comments.
-**Where.** Contracts (`;@ doc`, about 60 lines for Kit 1's public
+**Where.** Contracts (`;@ doc`, about 60 lines for the base Kit’s public
 routines), `bind.rs` `doc()`, studio. **Milestone:** BG task for the
 generator and the extraction fix; M5 for hover and completion (the
 debugger's hover is M5 work in progress); K-stages write `;@ doc` from the
@@ -606,7 +606,7 @@ BASIC.
 
 **Today.** C has typed records:
 `kit_sprite *s = kit_spr_slot(i); s->x += 2;`. BASIC uses offsets:
-`PEEK(s + KIT_S_X)`, `POKE s + KIT_S_X, x`. The Kit 2 test
+`PEEK(s + KIT_S_X)`, `POKE s + KIT_S_X, x`. The Kit test
 `kit_basic.rs::basic_subs_as_scheduled_tasks` writes
 `POKE t + 4, KIT_FT_ON  ' the flags field (+4)`, a magic offset that has
 no constant at all. Both languages reach the sprite table only through
@@ -859,7 +859,7 @@ K3 games are to start with it, it can be a small BG task before K3.
 
 ---
 
-### F11. Packed coordinates and untyped records in the Kit 2 contracts
+### F11. Packed coordinates and untyped records in the Kit contracts
 
 **Today.**
 
@@ -888,7 +888,7 @@ not, it costs a shift sequence.
 
 **zxbc.** None. **Where.** Contracts (pixel, wire, bank).
 **Milestone:** the K-stage that next touches those modules, and before
-K3 freezes the Kit 2 conventions. It is cheap now and expensive once games
+K3 freezes the Kit conventions. It is cheap now and expensive once games
 exist.
 
 ---
@@ -900,7 +900,7 @@ exist.
 - `CONST KIT_TILEMAP = 46848` and `CONST KIT_IN_RIGHT = 1` are untyped
   and decimal. zxbc warns `W100` for every untyped `CONST`, and the asm
   writes `$B700`.
-- The Kit 2 variable `FR_TASK_TAB` becomes `kit_FR_TASK_TAB`, half upper
+- The Kit variable `FR_TASK_TAB` becomes `kit_FR_TASK_TAB`, half upper
   case.
 - Zero-size reserves come out as constants: `KIT_W3_VC 0xAA00`,
   `KIT_W3_LOG 0xAA00`, … several names for one address.
@@ -951,7 +951,7 @@ library names as parameter names:
 - `kit_cls(attr AS UByte)`, `kit_show_screen(screen AS UByte)`;
 - `kit_bg_lines(col AS UByte, line AS UByte, ...)`;
 - `kit_spr_old(..., BYREF pos AS UInteger)`;
-- Kit 2 repeats `on`, `line` and `screen`.
+- Kit repeats `on`, `line` and `screen`.
 
 zxc accepts them. zxbc rejects reserved words as identifiers. In hover
 and docs, `kit_db_enable(on AS UByte)` reads like syntax. `attr`,
@@ -987,7 +987,7 @@ Forgetting `@` gives a misleading message: `fast takes 1 arguments, 0 given`.
   checks `@name` against the `;@ callback task_fn(A=elapsed:u8)` shape:
   `kit_fr_task_add: routine is called as task_fn(elapsed AS UByte); slow takes (a AS UInteger, b AS UInteger)`.
 - A bare SUB name gets `write @fast`.
-- Following Kit 2 PLAN principle 3, callbacks that receive an object pass
+- Following Kit PLAN principle 3, callbacks that receive an object pass
   it in HL and IX. A BASIC `SUB onHit(BYREF a AS kit_actor)` then
   receives it naturally, and the generator should emit that SUB shape in
   the callback's doc.
@@ -1026,7 +1026,7 @@ DIM sfxZap(8) AS UByte => {12, 40, 6, $F0, 6, 120, 246, $A1, 0}
 
 **Code and speed.** None; it is the same bytes. **zxbc.** Standard where
 it is `TYPE` (with the `TYPE` caveat in F8). **Where.** Contracts (sound),
-asset tools. **Milestone:** a K-stage (sound is Kit 1, so the BG task can
+asset tools. **Milestone:** a K-stage (sound is the base Kit, so the BG task can
 add the struct and names).
 
 ---
@@ -1281,7 +1281,7 @@ write in the contract.
    - Give each routine its own comment block (F6).
 10. **Internals** are `;@ internal` from the first commit (F4).
 11. **Callbacks** use the default ABI. The object goes in HL **and** IX
-    (Kit 2 principle 3), so the C callback is `void f(kit_actor *a)` and
+    (Kit principle 3), so the C callback is `void f(kit_actor *a)` and
     the BASIC one is `SUB f(BYREF a AS kit_actor)`. The `;@ callback` line
     documents that shape.
 12. **Parameter names** avoid C keywords and BASIC reserved and library
@@ -1450,18 +1450,16 @@ int main(void)
 ### 5.2 C: after
 
 ```c
-/* Kit demo. Two bouncing balls on the 48K, five on the 128K, and a ship
+/* Kit demo. Five bouncing balls on both machines, and a ship
    controlled with O P Q A. SPACE plays a sound. */
 #include <stdint.h>
 #include "kit.h"
 #include "asm.h"
 
 #define NBALLS 5
-#define NBALLS48 2
-#define TOP48 40
 #define SHIP   NBALLS           /* the ship's sprite slot */
 
-static uint8_t ball_count, play_top;
+#define PLAY_TOP 16
 static int8_t balls[NBALLS][2]; /* dx, dy */
 uint16_t ticks;                 /* main loop iterations (read by the tests) */
 
@@ -1472,7 +1470,7 @@ static const kit_sfx_step sfx_zap[] = {
 };
 
 static const char title[] = "FERRITE GAME KIT DEMO" KIT_TXT_NL_S
-                            "48K: 3 SPRITES   128K: 6 SPRITES";
+                            "5 BALLS + SHIP   O P Q A TO MOVE";
 
 static void draw_map(void)
 {
@@ -1500,7 +1498,7 @@ static int8_t random_dir(void)
 
 static void move_balls(void)
 {
-    for (uint8_t i = 0; i < ball_count; i++) {
+    for (uint8_t i = 0; i < NBALLS; i++) {
         kit_sprite *s = &kit_spr[i];
         int8_t *d = balls[i];
         uint8_t x = s->x + d[0];
@@ -1510,7 +1508,7 @@ static void move_balls(void)
         }
         s->x = x;
         uint8_t y = s->y + d[1];
-        if (y < play_top || y >= 176) {
+        if (y < PLAY_TOP || y >= 176) {
             d[1] = -d[1];
             y = s->y + d[1];
         }
@@ -1527,7 +1525,7 @@ static void move_ship(uint8_t k)
         s->x -= 2;
     if ((k & KIT_IN_DOWN) && s->y < 175)
         s->y += 2;
-    if ((k & KIT_IN_UP) && s->y >= play_top + 2)
+    if ((k & KIT_IN_UP) && s->y >= PLAY_TOP + 2)
         s->y -= 2;
     if (kit_in_new & KIT_IN_FIRE)
         kit_sfx_play(sfx_zap, 1);
@@ -1542,12 +1540,10 @@ int main(void)
     kit_bg_draw_rows(0, 24);
     kit_print_str(title, 0, 0, KIT_BRIGHT | KIT_INK_YELLOW);
     kit_start();                    /* copy the screen, double buffering on */
-    ball_count = kit_machine ? NBALLS : NBALLS48;
-    play_top = kit_machine ? 16 : TOP48;
-    for (uint8_t b = ball_count; b > 0; b--) {
+    for (uint8_t b = NBALLS; b > 0; b--) {
         uint8_t slot = b - 1;
         uint8_t x = (kit_rand() & 127) + 40;  /* separate statements: C leaves */
-        uint8_t y = (kit_rand() & 127) + play_top + 4;  /* argument order unspecified */
+        uint8_t y = (kit_rand() & 127) + PLAY_TOP + 4;  /* argument order unspecified */
         kit_spr_set(slot, x, y, gfx_ball, KIT_SPR_OWN_INK, KIT_BRIGHT | KIT_INK_RED);
         balls[slot][0] = random_dir();
         balls[slot][1] = random_dir();
@@ -1707,15 +1703,13 @@ LOOP
 ### 5.4 BASIC: after
 
 ```basic
-' Kit demo. Two bouncing balls on the 48K, five on the 128K, and a ship
+' Kit demo. Five bouncing balls on both machines, and a ship
 ' controlled with O P Q A. SPACE plays a sound.
 #include "kit.bas"
 #include "asm.bas"
 
 CONST NBALLS AS UByte = 5
-CONST NBALLS48 AS UByte = 2
-CONST TOP48 AS UByte = 40
-DIM ballCount, playTop AS UByte
+CONST PLAY_TOP AS UByte = 16
 CONST SHIP AS UByte = NBALLS              ' the ship's sprite slot
 
 DIM balls(NBALLS - 1, 1) AS Byte          ' dx, dy of each ball
@@ -1752,7 +1746,7 @@ END FUNCTION
 
 SUB moveBalls
     DIM i, x, y AS UByte
-    FOR i = 0 TO ballCount - 1
+    FOR i = 0 TO NBALLS - 1
         x = kit_spr(i).x + balls(i, 0)
         IF x >= 238 THEN
             balls(i, 0) = -balls(i, 0)
@@ -1760,7 +1754,7 @@ SUB moveBalls
         END IF
         kit_spr(i).x = x
         y = kit_spr(i).y + balls(i, 1)
-        IF y < playTop OR y >= 176 THEN
+        IF y < PLAY_TOP OR y >= 176 THEN
             balls(i, 1) = -balls(i, 1)
             y = kit_spr(i).y + balls(i, 1)
         END IF
@@ -1772,7 +1766,7 @@ SUB moveShip(BYREF s AS kit_sprite, k AS UByte)
     IF (k bAND KIT_IN_RIGHT) AND s.x < 238 THEN s.x = s.x + 2
     IF (k bAND KIT_IN_LEFT) AND s.x >= 2 THEN s.x = s.x - 2
     IF (k bAND KIT_IN_DOWN) AND s.y < 175 THEN s.y = s.y + 2
-    IF (k bAND KIT_IN_UP) AND s.y >= playTop + 2 THEN s.y = s.y - 2
+    IF (k bAND KIT_IN_UP) AND s.y >= PLAY_TOP + 2 THEN s.y = s.y - 2
     IF kit_in_new bAND KIT_IN_FIRE THEN kit_sfx_play(sfxZap, 1)
 END SUB
 
@@ -1783,18 +1777,12 @@ kit_srand($1234)
 drawMap()
 kit_cls(0)
 kit_bg_draw_rows(0, 24)
-kit_print_str("FERRITE GAME KIT DEMO" + CHR$(KIT_TXT_NL) + "48K: 3 SPRITES   128K: 6 SPRITES", _
+kit_print_str("FERRITE GAME KIT DEMO" + CHR$(KIT_TXT_NL) + "5 BALLS + SHIP   O P Q A TO MOVE", _
               0, 0, KIT_BRIGHT + KIT_INK_YELLOW)
 kit_start()
-ballCount = NBALLS
-playTop = 16
-IF kit_machine = 0 THEN
-    ballCount = NBALLS48
-    playTop = TOP48
-END IF
-FOR b = ballCount TO 1 STEP -1
+FOR b = NBALLS TO 1 STEP -1
     slot = b - 1
-    kit_spr_set(slot, (kit_rand() bAND 127) + 40, (kit_rand() bAND 127) + playTop + 4, _
+    kit_spr_set(slot, (kit_rand() bAND 127) + 40, (kit_rand() bAND 127) + PLAY_TOP + 4, _
                 gfx_ball, KIT_SPR_OWN_INK, KIT_BRIGHT + KIT_INK_RED)
     balls(slot, 0) = randomDir()
     balls(slot, 1) = randomDir()
@@ -1853,8 +1841,8 @@ work, about 480 T.
 
 - Repository:
   - `docs/compilers/DESIGN.md` (§4 bindings, §9 M5–M8);
-  - `docs/kit2/PLAN.md` (§3 principles, K-stages);
-  - `docs/compilers/PROGRESS.md`;
+  - `games/kit/README.md` (Kit modules and calling contracts);
+  - `docs/compilers/MEASUREMENTS.md`;
   - `games/kit/README.md` and `games/kit/*.asm`;
   - `crates/zxc-contract/src/{bind.rs,lib.rs}`, `crates/zxc/src/kit.rs`,
     `crates/zxc-z80/src/isel.rs`;

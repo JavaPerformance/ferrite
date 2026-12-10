@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - frame (fr_): the main loop's pace (50, 25 or
+; Ferrite Game Kit - frame (fr_): the main loop's pace (50, 25 or
 ; 16.7 fps) with the elapsed frames for true-time physics, the double
 ; buffer's flip done by the interrupt, paging that returns the old bank,
 ; the spare time of each frame, and which Spectrum this is.
@@ -158,6 +158,8 @@ fr_update:
         ld hl,(fr_wait)
         ld (fr_spare),hl
         ld hl,fr_rate
+        ; Advance the clock by the full elapsed count. The cap below limits
+        ; this physics update and drops excess time after a stall.
         add a,d
         ld (fr_last),a
         ld a,b

@@ -160,12 +160,12 @@ mod tests {
         let mut shot = |ds: &super::super::DisplaySettings| {
             let out = r
                 .render(FrameInput {
-                    framebuffer: &mut |sink: &mut dyn FnMut(&[u32], u32, u32)| sink(&px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32),
+                    framebuffer: &mut |sink| sink(&px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32, 0),
                     display: ds,
                     area: None,
                     egui: None,
                     readback: true,
-                    meta: FrameMeta { seq: Some(0), discontinuity: true, time: Some(0.0), ..Default::default() },
+                    meta: FrameMeta { discontinuity: true, time: Some(0.0), ..Default::default() },
                 })
                 .expect("render");
             match out {

@@ -71,14 +71,14 @@ pub fn render(case: &Case) -> Option<Readback> {
         let px = patterns::pattern(case.pattern, f).expect("pattern");
         let out = r
             .render(FrameInput {
-                framebuffer: &mut |sink: &mut dyn FnMut(&[u32], u32, u32)| {
-                    sink(&px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32)
+                framebuffer: &mut |sink| {
+                    sink(&px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32, f)
                 },
                 display: &ds,
                 area: None,
                 egui: None,
                 readback: f + 1 == case.frames,
-                meta: FrameMeta { seq: Some(f), discontinuity: f == 0, time: Some(f as f64 * 0.02), ..Default::default() },
+                meta: FrameMeta { discontinuity: f == 0, time: Some(f as f64 * 0.02), ..Default::default() },
             })
             .expect("render");
         if let Outcome::Presented(Some(rb)) = out {
@@ -302,6 +302,45 @@ fn linear_mean(colours: &[u32]) -> [u8; 3] {
 
 fn close(a: [u8; 3], b: [u8; 3]) -> bool {
     a.iter().zip(b).all(|(x, y)| x.abs_diff(y) <= 1)
+}
+
+/// A Spectrum FLASH cell holds each polarity for 16 frames. Both the ink
+/// and paper must stay distinct even after Auto has built up its history.
+#[test]
+fn auto_flicker_preserves_spectrum_flash() {
+    let mut cfg = filter_cfg(Filter::Sharp);
+    cfg.video.aspect = crate::config::Aspect::Square;
+    cfg.video.motion.flicker_blend = super::settings::FlickerBlend::Auto;
+    let ds = display_settings(&cfg, cfg.machine.model());
+    let Ok(mut r) = Renderer::new_offscreen((704, 592), "", false) else {
+        eprintln!("FLASH test skipped: no Vulkan device");
+        return;
+    };
+    let mut fb = vec![0xff000000u32; zx::SCREEN_WIDTH * zx::SCREEN_HEIGHT];
+    let green = 0xff00ff00;
+    for f in 0..80u64 {
+        let inverse = f & 16 != 0;
+        for y in 128..136 {
+            for x in 96..104 {
+                fb[y * zx::SCREEN_WIDTH + x] = if (x < 100) ^ inverse { green } else { 0xff000000 };
+            }
+        }
+        let sample = f >= 47 && (f % 16 == 0 || f % 16 == 15);
+        let output = r.render(FrameInput {
+            framebuffer: &mut |sink| sink(&fb, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32, f),
+            display: &ds,
+            area: None,
+            egui: None,
+            readback: sample,
+            meta: FrameMeta { time: Some(f as f64 * 0.02), ..Default::default() },
+        }).expect("render flashing attribute");
+        if sample {
+            let Outcome::Presented(Some(rb)) = output else { panic!("missing FLASH readback") };
+            let colours = [px(&rb, 98, 130), px(&rb, 102, 130)];
+            let expected = if inverse { [[0, 0, 0], [0, 255, 0]] } else { [[0, 255, 0], [0, 0, 0]] };
+            assert_eq!(colours, expected, "FLASH ink and paper at published frame {f}");
+        }
+    }
 }
 
 /// Synthetic alternating frames blend to their linear-light mean, in Auto
@@ -755,14 +794,14 @@ fn persistence_decays_in_real_time() {
             let readback = f == 5;
             let o = r
                 .render(FrameInput {
-                    framebuffer: &mut |sink: &mut dyn FnMut(&[u32], u32, u32)| {
-                        sink(&px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32)
+                    framebuffer: &mut |sink| {
+                        sink(&px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32, f)
                     },
                     display: &ds,
                     area: None,
                     egui: None,
                     readback,
-                    meta: FrameMeta { seq: Some(f), discontinuity: f == 0, time: Some(t), ..Default::default() },
+                    meta: FrameMeta { discontinuity: f == 0, time: Some(t), ..Default::default() },
                 })
                 .expect("render");
             if let Outcome::Presented(Some(rb)) = o {
@@ -831,14 +870,14 @@ fn render_frames(
         let px = patterns::pattern(pattern, f).expect("pattern");
         let o = r
             .render(FrameInput {
-                framebuffer: &mut |sink: &mut dyn FnMut(&[u32], u32, u32)| {
-                    sink(&px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32)
+                framebuffer: &mut |sink| {
+                    sink(&px, zx::SCREEN_WIDTH as u32, zx::SCREEN_HEIGHT as u32, f)
                 },
                 display: &ds,
                 area: None,
                 egui: None,
                 readback: frames.contains(&f),
-                meta: FrameMeta { seq: Some(f), discontinuity: f == 0, time: Some(f as f64 * 0.02), ..Default::default() },
+                meta: FrameMeta { discontinuity: f == 0, time: Some(f as f64 * 0.02), ..Default::default() },
             })
             .expect("render");
         if let Outcome::Presented(Some(rb)) = o {

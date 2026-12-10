@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 5 - save (sav_): keep a little data (hi-scores,
+; Ferrite Game Kit - save (sav_): keep a little data (hi-scores,
 ; settings: up to SAV_MAX bytes) on tape (the ROM's SA-BYTES and
 ; LD-BYTES), on an SD card under esxDOS (DivMMC, DivIDE) or on a TR-DOS
 ; disk (Beta 128, Pentagon), from a running game.

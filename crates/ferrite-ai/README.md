@@ -1,17 +1,21 @@
 # ferrite-ai
 
+The embedded Designer advertises starter tools and discovers specialist schemas through `find_tools`. Calls through `use_tool` use the underlying tool’s validation, approvals and activity reporting. Standalone MCP advertises every tool directly.
+
 Ferrite's AI game designer backend:
 
-* **One tool registry** (`tools`): 32 tools that drive one emulated
+* **One tool registry** (`tools`): tools that drive one emulated
   Spectrum (`zx::Machine`) and one project directory (a `Workspace`).
 * **An MCP server** (`mcp`, binary `ferrite-mcp`) that exposes the
   registry to any MCP client (Claude Code, Claude Desktop) over stdio or
   streamable HTTP on 127.0.0.1, using the official Rust SDK (`rmcp` 3.8).
-* **The designer loop** (`designer`): an agent loop over the Claude
-  Messages API (raw HTTPS + SSE; Rust has no official SDK) with the same
-  tools, for the desktop app's "AI game designer" chat panel.
+* **The Designer loop** (`designer`) connects the desktop chat to Claude Messages
+  or a Chat Completions model with function calling. Ollama, LM Studio and llama.cpp
+  use a local server. OpenAI, Mistral, Groq and xAI use their own HTTPS endpoints.
+  Each route uses the same tool registry, project context and approval controls.
+  [Choose a provider in Studio](../../docs/studio/AI-REFERENCE.md#choose-a-designer-model)
 * **The CLI backends** (`designer::cli`): the same panel driven by the
-  user's logged-in Claude Code or Codex CLI (their subscription, no API
+  user's logged-in Claude Code, Codex or Gemini CLI (their subscription, no API
   key): the CLI gets the tools from a per-message MCP server with the same
   approvals, and its JSONL stream becomes the same events.
 
@@ -33,8 +37,9 @@ them again. Addresses may be numbers (`32768`,
 
 | Tool | What it does |
 |---|---|
+| `read_manual` | Search the bundled C, BASIC, Kit and Studio guides. Each match gives a topic and line number. |
 | `project_info` | Project directory, manifest, sources, last build, machine, kit/music availability |
-| `new_project` | New game: `ferrite-game.toml`, `game.asm`, `DESIGN.md`; on the Game Kit (copied into `kit/`, plus `gfx/font.asm` glyph planes) or a self-contained template. The template is built before it returns; if the kit no longer fits the template it falls back to the minimal one and says why |
+| `new_project` | Creates and build-checks an assembly, C or BASIC project with a minimal or Kit template. Compiled Kit games share the Studio’s editable ship starter. |
 | `assemble` | The project's main source (the default): the project built as `build` builds it, C sources too, nothing written; another file: z80-asm with `include "file"` expansion and INCBIN from the project. Errors as `file:line:col` + the source line; address ranges, entry, symbols (filterable), a listing for a line range (C lines too); `load`/`run` to poke the code into memory and jump to it |
 | `build` | The project build (`zxc::project`, as the studio builds: asm with `include` expanded, C compiled, the Game Kit's modules and bindings, zx-pack): `build/<name>.tap` / `.tzx` (BASIC loader, ZX0 blocks, turbo), the generated `build/include/kit.h`/`kit.bas` (and `asm.h`) for reading, the build report |
 | `run_build` | Build, reset a machine of the manifest's model, load the tape (LOAD "" typed), run to the entry point (breakpoint), run N more frames with an optional input script; load time, status, screen text, optional screenshot (`scale` 1-3, default 1) |
@@ -257,7 +262,8 @@ What the loop does with the API:
 | `effort` | `high` (low, medium, high, xhigh, max; `set_model_effort` too) |
 | `max_tokens` | 64000 |
 | `thinking_display` | `summarized` |
-| `base_url` | `https://api.anthropic.com` |
+| `base_url` | `https://api.anthropic.com` for Claude Messages. Chat Completions takes the base preceding `/chat/completions`. |
+| `chat`, `model_images` | `None`, `false`. Select `ChatProtocol::Ollama` or `Local` for a loopback server, or `Compatible` for a hosted chat API. Image input is opt-in on these routes. |
 | `credentials` | `Auto`: `ANTHROPIC_API_KEY`, else `ant auth print-credentials --access-token` (if the Anthropic CLI is installed and logged in; cached 4 min). Or `ApiKey(key)` from the app's settings, `OAuthToken(token)` |
 | `fallbacks`, `compaction`, `eager_input_streaming` | true (turn the last off for proxies that reject the field) |
 | `max_requests_per_send`, `max_cost_per_send_usd` | 60, Some(5.0) |
@@ -280,16 +286,16 @@ answered.
 `examples/designer_chat.rs` is a terminal host of the same API (it calls
 the real API).
 
-## CLI backends: Claude Code and Codex (`designer::cli`)
+## CLI backends: Claude Code, Codex and Gemini CLI (`designer::cli`)
 
-`CliSession` is the other brain for the same panel: the user's own,
-logged-in `claude` (Claude Code; their Claude plan) or `codex` (Codex;
-their ChatGPT plan). No API key is used; tool cards, thumbnails, approvals,
-Stop and the machine on screen are the same as with the API.
+`CliSession` runs the user's signed-in `claude`, `codex` or `gemini`
+executable. All three use Ferrite's tool cards, approvals, Stop button and
+live Spectrum. For Gemini, run `gemini` once and choose **Login with Google**.
+The Designer accepts optional model IDs and resumes each game's own Gemini session.
 
 ```rust
 use ferrite_ai::designer::cli::*;
-let mut cfg = CliConfig::new(CliKind::ClaudeCode);   // or CliKind::Codex
+let mut cfg = CliConfig::new(CliKind::ClaudeCode);   // also Codex and Gemini
 cfg.model = claude_code_model("sonnet");              // default Some("opus"); None: the CLI's own default
 cfg.effort = Some("high".into());
 cfg.max_steps = 60;                                   // tool calls per message (the default)
@@ -314,9 +320,11 @@ Each `send`:
 1. starts an `McpHttpServer` on the session's workspace (127.0.0.1, random
    port, fresh bearer token) with `with_approval`, `with_activity`,
    `with_cancel` and `with_steps`, for this send only;
-2. runs the CLI in the project directory, in a process group of its own
+2. runs the CLI in a process group of its own
    (Linux: `PR_SET_PDEATHSIG`, so it dies with the app; `stop_all()` at app
-   exit), with the user's message on stdin;
+   exit), with the user's message on stdin. Claude Code and Codex start in
+   the project directory. Gemini starts in a Ferrite-owned directory specific
+   to that project and accesses the project through Ferrite's tools;
 3. reads its stdout as JSONL (partial lines buffered, unknown events and
    non-JSON lines ignored) into `DesignerEvent`s: text and reasoning as they
    stream, `SubscriptionUsage { total, turns, api_equivalent_usd, model,
@@ -328,9 +336,9 @@ Each `send`:
    retries, compaction, refused tools), `Error` with the CLI's own message
    (stderr tail or its result) and a login hint when it looks like one,
    `Done`;
-4. stores the CLI's session id (Claude Code `session_id`, Codex
-   `thread_id`) and running totals in `.ferrite/claude-code-session.json` /
-   `.ferrite/codex-session.json`; the next send resumes it. `reset()` (New
+4. stores the session ID and running totals under the project's `.ferrite/`
+   directory in `claude-code-session.json`, `codex-session.json` or
+   `gemini-session.json`. The next send resumes it. `reset()` (New
    chat) forgets it. A session the CLI no longer knows is retried once as a
    new session.
 
@@ -441,7 +449,7 @@ after 4 s. Tool cards that were still running are closed as "stopped".
 
 ## Costs and privacy
 
-Using the designer sends data to Anthropic's API and costs money (billed
+Selecting Claude API sends data to Anthropic and costs money (billed
 to the API key's account). Sent with every request: the system prompt, the
 tool definitions, and the whole conversation so far: your messages, the
 model's replies (including its reasoning blocks), every tool input and
@@ -451,7 +459,9 @@ screenshots (PNG) of the emulated machine. Nothing else from the disk is
 sent; the tools cannot read outside the project directory. Requests with
 `fallbacks` may be re-run on another Claude model server-side.
 
-The running cost is an estimate from list prices (Claude Opus 5.5:
+The other hosted API routes send the conversation and tool results to the selected provider. Ferrite reports the token counts returned by the model and enforces the request limit. The provider handles billing. Local routes contact the chosen loopback port directly. Ollama checks local model metadata before transmitting the prompt. The Studio keeps each Chat Completions endpoint’s history in its own project file.
+
+On Claude API the running cost is an estimate from list prices (Claude Opus 5.5:
 $4 / $20 per million input/output tokens, $5 cache writes, $0.20 cache
 reads); prompt caching makes the repeated prefix cheap. The per-message
 budget (default $5) and request limit stop runaway loops. The MCP server
@@ -552,9 +562,8 @@ earlier API conversation's text once.
   approval denials; OAuth headers; `Send`; a model and effort switch
   between sends on the same session (history and signatures kept, the
   cache-miss notice).
-* `tests/live.rs`: one live smoke test, `#[ignore]`d and also requiring
-  `FERRITE_AI_LIVE=1` (it costs money and sends data to Anthropic):
-  `FERRITE_AI_LIVE=1 ANTHROPIC_API_KEY=... cargo test -p ferrite-ai --test live -- --ignored --nocapture`.
+* The opt-in Ollama smoke test uses a disposable project and asks the model to read back a marker with a Ferrite tool. Start Ollama with an installed tool-calling model, then run `FERRITE_OLLAMA_MODEL=qwen3:8b cargo test -p ferrite-ai --test live local_ollama_reads_project -- --ignored`.
+* The separate opt-in Claude smoke test sends data to Anthropic and incurs API charges. With a configured Anthropic API key, run `FERRITE_AI_LIVE=1 cargo test -p ferrite-ai --test live live_smoke -- --ignored --nocapture`.
 
 ## Known gaps
 

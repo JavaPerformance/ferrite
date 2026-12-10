@@ -35,6 +35,8 @@ SUB drawBoard
 END SUB
 SUB tickGame
     DIM i,good AS UByte
+    ' A performance takes eight strikes. Ignore editing keys until the
+    ' last one sounds so the score check judges the tune the player heard.
     IF playing=1 THEN
         ticks=ticks+1
         IF (ticks MOD 4)=0 THEN

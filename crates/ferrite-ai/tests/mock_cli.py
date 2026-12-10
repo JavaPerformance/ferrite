@@ -29,7 +29,7 @@ import sys
 import time
 import urllib.request
 
-MODE = "codex" if os.path.basename(sys.argv[0]).startswith("codex") else "claude"
+MODE = "codex" if os.path.basename(sys.argv[0]).startswith("codex") else ("gemini" if os.path.basename(sys.argv[0]).startswith("gemini") else "claude")
 ARGS = sys.argv[1:]
 LOG = os.environ.get("MOCK_LOG", "")
 
@@ -48,6 +48,9 @@ def out(obj):
     sys.stdout.flush()
 
 
+if MODE == "gemini" and ARGS == ["--help"]:
+    print("--skip-trust --policy --allowed-mcp-server-names --output-format --extensions")
+    sys.exit(0)
 if ARGS[:1] == ["--version"]:
     print("9.9.9 (mock %s)" % MODE)
     sys.exit(0)
@@ -153,6 +156,16 @@ if MODE == "claude":
     url, auth = srv["url"], srv["headers"]["Authorization"]
     first = sys.stdin.readline()
     start["stdin"] = first
+elif MODE == "gemini":
+    resume = "--resume" in ARGS
+    start["model"] = arg_after("--model")
+    start["resume_id"] = arg_after("--resume")
+    with open(".gemini/settings.json") as handle:
+        cfg = json.load(handle)
+    srv = cfg["mcpServers"]["ferrite"]
+    url = os.path.expandvars(srv["httpUrl"])
+    auth = os.path.expandvars(srv["headers"]["Authorization"])
+    start["stdin"] = sys.stdin.read()
 else:
     resume = ARGS[1:2] == ["resume"]
     o = overrides()

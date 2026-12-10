@@ -1,4 +1,4 @@
-# Gauges: Kit 2's first demo. Four analogue dials and an artificial
+# Gauges: Kit's first demo. Four analogue dials and an artificial
 # horizon in line art at 50 fps on the 48K and the 128K (double
 # buffered), drawn by the task scheduler (games/kit/sched.asm).
 name     = "gauges"
@@ -14,3 +14,6 @@ border   = 0
 paper    = 0
 ink      = 7
 entry    = "start"
+
+[controls]
+start = "The instruments animate automatically. Watch the horizon, dials and clock."

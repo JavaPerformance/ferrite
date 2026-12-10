@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 5 - ui (ui_): menus, the choice of controls,
+; Ferrite Game Kit - ui (ui_): menus, the choice of controls,
 ; redefining keys, entering a name (initials) by keys or a letter
 ; wheel, boxes, centred text, a scrolling ticker line and numbers.
 ;

@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Tricks Gallery (K9): one page per Kit 2 trick add-on, keys 1-7.
+; Ferrite Tricks Gallery (K9): one page per Kit trick add-on, keys 1-7.
 ;   1 multicolour band (multi.asm, mc_): 8x2 colours racing the beam
 ;   2 two-voice beeper music (beep2 + b2slice): in the frame's idle time
 ;   3 AY envelope bass: the AY's hardware envelope as a buzzing bass

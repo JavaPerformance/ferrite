@@ -299,6 +299,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
+ "ferrite-games",
  "futures-util",
  "libc",
  "reqwest",
@@ -308,6 +309,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-util",
+ "toml",
  "z80-asm",
  "zx",
  "zx-assets",
@@ -330,6 +332,7 @@ dependencies = [
 name = "ferrite-games"
 version = "0.1.0"
 dependencies = [
+ "toml",
  "z80-asm",
  "zx",
  "zx-assets",
@@ -2533,6 +2536,7 @@ name = "zx-music"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "z80-asm",
  "zx",
  "zx-pack",
@@ -2652,6 +2656,8 @@ dependencies = [
  "z80",
  "z80-asm",
  "zx",
+ "zx-assets",
+ "zx-music",
  "zx-pack",
  "zx-romfp",
  "zxc-basic",

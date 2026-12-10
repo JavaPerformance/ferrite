@@ -1,10 +1,10 @@
-//! Low Orbit (games/loworbit): Kit 6's demo, a planet-defence side
+//! Low Orbit (games/loworbit): Kit's demo, a planet-defence side
 //! scroller in C. Its art is games/loworbit/gfx: orbit.zxa (the band's
 //! tiles and its scroll map: the map studio edits it) and sprites.anim
 //! (the animation editor). This module makes the generated sources from
 //! them: the band's export (zx_assets::map::scroll: the layers' scl_def
 //! records, their maps, the pods), the glyph planes (the font, the band's
-//! tiles at 128, the stars), the Sprites 2 frames, the XOR graphics and
+//! tiles at 128, the stars), the animation frames, the XOR graphics and
 //! the sound tables.
 
 use std::collections::HashMap;

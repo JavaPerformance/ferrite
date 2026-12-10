@@ -1,7 +1,7 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - scripts and bullets (scr_): enemy bullets fired in
+; Ferrite Game Kit - scripts and bullets (scr_): enemy bullets fired in
 ; patterns (aimed, fans, rings, spirals) and waves scripted as data on
-; K3's actors and paths: spawn an actor on a path, wait, fire from
+; the Kit’s actors and paths: spawn an actor on a path, wait, fire from
 ; actors, loop, wait for the wave to be cleared, signal the game. Paths
 ; fire too: a PATH_EVENT step whose event is SCR_EV or more fires
 ; pattern event - SCR_EV of the game's table (the game's actor handler
@@ -22,7 +22,7 @@
 ;       call scr_hit
 ;
 ; Bullets. SCR_MAX of them, bullet n drawn by XOR object SCR_XO0 + n
-; (Sprites 2: drawn by spr_frame, clipped to its view). Positions are
+; (Sprites: drawn by spr_frame, clipped to its view). Positions are
 ; world pixels with a 1/256 fraction, shown through the camera
 ; (cam_sx, cam_sy: wrapping worlds too); a bullet leaving the camera's
 ; view, or whose life (frames; 0: no limit) runs out, is gone. Angles
@@ -50,7 +50,7 @@
 ;   SCR_SIGNAL  scr_signal = a (the game reads it: a message, a speed-up)
 ;   SCR_END     the script is over
 ;
-;@ module script uses core util sprites2 actor camera
+;@ module script uses core util sprite_frames actor camera
 ;@ config SCR_MAX 8
 ;@ config SCR_XO0 0
 ;@ config SCR_EV 16

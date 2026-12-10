@@ -1,11 +1,15 @@
-//! zxc: Ferrite's compiler driver. C (and IR, and hand-written assembler)
-//! in; assembler text, a memory image, a `.tap` and `.fdbg` debug info
-//! out. The `zxc` command line tool is a thin wrapper (see README.md).
+//! Ferrite's compiler driver builds Spectrum programs from C, BASIC, Z80
+//! assembly or textual IR. Ferrite BASIC independently implements the Boriel
+//! ZX BASIC dialect by José Manuel Rodríguez de la Rosa (Boriel).
 //!
-//! Pipeline: [`zxc_c`] (C to IR) -> [`zxc_ir::passes`] (release profile)
-//! -> [`zxc_z80`] (IR to assembler lines with debug records) -> runtime
-//! modules from [`zxc_rt`] -> [`z80_asm`] -> [`debug`] (listing addresses
-//! into a [`zxc_debug::DebugInfo`]).
+//! For a `ferrite-game.toml` build, start at [`project::build_project`]. It
+//! brings the sources, Game Kit modules and registered assets together.
+//!
+//! Ferrite's C and BASIC frontends ([`zxc_c`] and [`zxc_basic`]) lower to
+//! the same [`zxc_ir`] representation. [`zxc_z80`] selects Z80 instructions.
+//! [`z80_asm`] assembles the generated code with runtime routines and the
+//! project's assembly. [`debug`] maps final addresses back to source lines
+//! for the Studio debugger.
 
 #![forbid(unsafe_code)]
 

@@ -2,7 +2,7 @@
 
 ## Build a desktop release with GitHub Actions
 
-The **Build Ferrite release** workflow builds on native Windows x64, Ubuntu 24.04 x86-64, Apple silicon and Intel Mac runners. All four builds use Rust 1.99.1 and its matching LLVM tools. Studio, `zxc`, the language server and the MCP server are instrumented, exercised on Spectrum workloads, then rebuilt at optimization level 2 with the merged profile, fat LTO, one codegen unit and stripped symbols. The x86 builds target x86-64-v2 and the Apple silicon build targets M1. Windows links the MSVC runtime statically. [Workflow](../../.github/workflows/release.yml) · [Training workloads](native-pgo.py)
+The **Build Ferrite release** workflow builds on native Windows x64, Ubuntu 24.04 x86-64, Apple silicon and Intel Mac runners. All four builds use Rust 1.99.1 and its matching LLVM tools. Studio, `zxc`, the language server and the MCP server are instrumented, exercised on Spectrum workloads, then rebuilt at optimization level 3 (`-O3`) with the merged profile, fat LTO, one codegen unit and stripped symbols. The x86 builds target x86-64-v2 and the Apple silicon build targets M1. Windows links the MSVC runtime statically. [Workflow](../../.github/workflows/release.yml) · [Training workloads](native-pgo.py)
 
 Run **Actions → Build Ferrite release → Run workflow** on the development branch to get a test build. Leave **Publish** off. Download the combined release artifact from the successful run. It contains the ready-to-extract Windows ZIP, the two Mac app ZIPs, the Linux tarball, the standalone manuals and games, `BUILD-INFO.json` and `SHA256SUMS`. The build record identifies the source commit, toolchain, profile and four executable hashes for each platform.
 
@@ -19,7 +19,7 @@ To reproduce the hosted Linux build, run the following from the checkout on a ma
 ```sh
 export RUSTUP_TOOLCHAIN=1.99.1 FERRITE_RUST_TOOLCHAIN=1.99.1
 rustup toolchain install 1.99.1 --profile minimal --component llvm-tools-preview --target wasm32-unknown-unknown
-python3 tools/package/native-pgo.py --train-ui --output target/native-linux
+python3 tools/package/native-pgo.py --build-llvm --train-ui --output target/native-linux
 tools/package/ci-release.sh resources target/release-resources
 tools/package/ci-release.sh package linux target/release-resources target/native-linux dist/native-linux
 ```
@@ -29,7 +29,7 @@ For native Windows, use an **x64 Native Tools Command Prompt for Visual Studio**
 ```bat
 set RUSTUP_TOOLCHAIN=1.99.1
 rustup toolchain install 1.99.1 --profile minimal --component llvm-tools-preview
-python tools\package\native-pgo.py --output target\native-windows
+python tools\package\native-pgo.py --build-llvm --output target\native-windows
 ```
 
 Each script writes a complete desktop archive into `dist/`. Set `FERRITE_DIST` to an absolute path for a particular candidate. An existing archive retains its contents if a build is repeated.
@@ -40,9 +40,16 @@ Each script writes a complete desktop archive into `dist/`. Set `FERRITE_DIST` t
 | `windows.sh` | `ferrite-VERSION-windows-x86_64.zip` | Linux (cross-compiled) | rustup `stable` with `x86_64-pc-windows-gnu`, `x86_64-w64-mingw32-gcc` |
 | `macos.sh` | `Ferrite-VERSION-macos-ARCH.zip` (Ferrite.app) | macOS only | Xcode command-line tools, the LunarG Vulkan SDK (MoltenVK) |
 
-Extra arguments go to `cargo build`, e.g. `tools/package/linux.sh --features llvm`
-for the LLVM recompiler and native BASIC (needs LLVM 22 at build time; the
-binary links it statically).
+Release builds statically link LLVM 22.1.8 into the Studio. The SDK build needs CMake, Ninja and a native C++ compiler. `--build-llvm` downloads the pinned LLVM source, verifies its SHA-512 and builds the host backend. Set `FERRITE_LLVM_ARCHIVE` to an existing copy of `llvm-project-22.1.8.src.tar.xz` for an offline build. Rust’s matching `llvm-profdata` merges the training counters on the build machine.
+
+To reuse the SDK or run a local packaging script, prepare it once and point Cargo at it.
+
+```sh
+export LLVM_SYS_221_PREFIX="$PWD/target/llvm-22.1.8"
+python3 tools/package/llvm_sdk.py "$LLVM_SYS_221_PREFIX"
+```
+
+The MinGW cross-build needs Windows-targeted static archives and a host-runnable `llvm-config`. The hosted Windows release builds natively with MSVC. The package checks inspect the Studio’s library imports and run `ferrite --test-llvm` from the extracted package. That command executes both a compiled Z80 loop and a native Sinclair BASIC program.
 
 For the optimized Linux build, set `FERRITE_LINUX_STUDIO` to the absolute path of a Studio already built from the same checkout to package the measured PGO build. The script builds the companion tools and installs the supplied Studio binary.
 
@@ -53,6 +60,8 @@ Every package carries:
   Interface 1 ROM) is never bundled; users point Ferrite at their own copies.
 * `THIRD-PARTY-LICENSES.txt`: every Rust dependency with its licence, from
   `cargo tree`. `THIRD-PARTY-NOTICES.txt` carries the notice, copyright and licence files supplied in their crate archives, including embedded font licences. Some archives supply their licence identifier alone.
+* `licenses/boriel/README.md` credits the Boriel ZX BASIC language and explains which compiler and libraries Ferrite ships. `AGPL-3.0.txt` in that directory reproduces the licence supplied with the external zxbc 1.19.0 reference compiler.
+* `LLVM-NOTICES.txt` contains the upstream licence and notices collected from the pinned LLVM source.
 * The desktop executable, `zxc`, `zx-lang-server`, and `ferrite-mcp`.
 * The Game Kit, a local copy of the web player, and the offline
   `Programmers-Guide.html` and `Ferrite-Studio-Manual.pdf`. Build the web player with `ports/web/build.sh`
@@ -62,9 +71,18 @@ Every package carries:
 * Editable Cinder Convoy and Glimmerwood projects. The packaging script rebuilds Glimmerwood and compares both TAP and TZX byte-for-byte with the canonical tapes as well as the web demo.
 * The package README and release notes.
 
-The icon (`assets/`) is an original design: a dot-matrix "F" shaded through
-the Spectrum's bright palette. It deliberately avoids Sinclair's rainbow-flash
-trade dress. `assets/ferrite.desktop` is the Linux desktop entry.
+The Ferrite icon combines an ivory F with four diagonal Spectrum colours. Run
+`python3 tools/package/make-icons.py` and `python3 ports/web/tools/make-icons.py`
+after editing the artwork. These maintainer commands use Pillow. Windows embeds
+the multi-resolution ICO in the executable. macOS builds the ICNS up to 1024 pixels.
+The Linux archive includes `./install.sh`. It copies the whole release to a versioned
+directory under `$XDG_DATA_HOME/ferrite-studio` (normally `~/.local/share/ferrite-studio`)
+and installs the launcher. Rerunning the installer for the same version registers the
+existing copy, preserving edits to its examples. For portable use,
+`./ferrite --install-desktop` registers the current executable in the
+user’s applications menu. Both Studio windows use the ID of `ferrite.desktop`.
+On Wayland compositors supporting the toplevel icon protocol, they also supply
+the pixels directly when launched from a terminal.
 
 ## Platform notes
 
@@ -85,7 +103,9 @@ bundle are separate steps in native macOS qualification.
 
 ## Build and check a Linux candidate
 
-The Linux x86-64-v2 Studio build uses fat LTO, one codegen unit, unwind support and a local LLVM instrumentation profile. Less frequently executed dependencies are optimized for size. From the repository root:
+The Linux x86-64-v2 Studio build uses fat LTO, one codegen unit, unwind support and a local LLVM instrumentation profile. Less frequently executed dependencies are optimized for size.
+
+For a development workstation with LLVM 22.1 installed, `tools/package/linux-pgo.sh --system-llvm FILE.profdata` builds the optimized Studio with Warp and native Sinclair BASIC using the system LLVM. It writes `target/agent-fast/x86_64-unknown-linux-gnu/release/ferrite` by default and runs `--test-llvm` on that executable. The same switch also works before `--train`. For a distributable build, use the static SDK and run the following commands from the repository root.
 
 ```sh
 # Train once per toolchain and workload. LLVM_PROFDATA must match rustc -vV.
@@ -107,8 +127,10 @@ Use the desktop compiler's matching `llvm-profdata` and a working Vulkan driver 
 
 On a Linux cross-build host, `tools/package/windows.sh` writes a Windows ZIP. Run `python3 tools/package/check-desktop.py "$FERRITE_DIST"/ferrite-*-windows-x86_64.zip target/package-evidence` to check its archive, resources, MinGW imports and tape data. Run the included PowerShell check on Windows for native acceptance.
 
-### Print manual
+### Print manuals
 
 The package includes the English A4 `Ferrite-Studio-Manual.pdf` beside the HTML guide. To regenerate it locally, run `python3 tools/package/manual.py dist/docs/Ferrite-Studio-Manual.pdf` at the repository root. The generator uses Python 3, Pycairo, PyGObject with Pango/PangoCairo, Pillow, Pandoc and the DejaVu and Old Standard TT font families. Use `pdfinfo` for the page count and `qpdf --check` for syntax. A packager can set `FERRITE_STUDIO_MANUAL` to that file to use the same proofed PDF on Linux, macOS and Windows. The workshops are authored in `docs/manual/workshops.md`; the reference comes from the project guides and the Kit calling contracts.
 
-Run `python3 tools/package/guide.py dist/docs` to build the offline HTML Programmer's Guide. The standalone game collection builds with `python3 tools/package/games.py dist/Ferrite-Spectrum-Games.zip target/package/release/zxc`. Place these three files alongside the desktop releases to have `check-desktop.py` verify matching manuals and all 22 collection tapes.
+Run `python3 tools/package/guide.py dist/docs` to build the offline HTML Programmer's Guide. The standalone game collection builds with `python3 tools/package/games.py dist/Ferrite-Spectrum-Games.zip target/package/release/zxc`. Place these three files alongside the desktop releases to have `check-desktop.py` verify matching manuals and all 24 collection tapes.
+
+Run `python3 tools/package/programming.py dist/docs/Programming-Guides` to typeset the C, BASIC and Game Kit books. The six chapters under `docs/programming/` also feed Studio Help and the HTML guide. The Kit register appendix comes from the public contracts in `games/kit/*.asm`. To check the published listings with a built compiler, run `python3 tools/qualification/programming-guides.py target/package/release/zxc`. Set `FERRITE_PROGRAMMING_GUIDES` to the directory containing the three proofed PDFs to reuse them when packaging.

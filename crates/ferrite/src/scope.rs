@@ -1,5 +1,4 @@
-//! What is set for the game now loaded (UX.md §10.3 rules 4 to 6, §11
-//! U1-15): the library's fixes and joystick, hardware options detection
+//! What is set for the game now loaded: the library's fixes and joystick, hardware options detection
 //! turned on, offers the user accepted, the machine a tape or a library
 //! game needs, and what the user keeps for the game. Each change remembers
 //! the user's own value and where it came from, so:

@@ -1,4 +1,4 @@
-/* Cogwhistle: Kit 8's demo, an isometric game on the Ferrite Game Kit's
+/* Cogwhistle: Kit's demo, an isometric game on the Ferrite Game Kit's
    isometric rooms (iso.asm, iso_) for the 48K and the 128K.
 
    The tower clock has stopped: four cogs of its going train were lost in
@@ -393,7 +393,7 @@ void frame(uint8_t el)
 }
 
 /* Everything before the front end (and the start-up of the Kit's unit
-   tests on Cogwhistle: games/kit/tests/kit8.toml). */
+   tests on Cogwhistle: games/kit/tests/isometric.toml). */
 void cw_init(void)
 {
     kit_init();

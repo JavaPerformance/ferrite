@@ -178,7 +178,9 @@ impl Video {
     }
 
     /// Draw every column the beam has passed before T-state `t`.
-    /// `screen` is the 6912-byte screen area of the displayed bank.
+    /// Offsets in `screen` are relative to the start of the displayed RAM bank.
+    /// The standard bitmap and attributes occupy 6912 bytes. Timex modes also
+    /// read a second display file at bank offset 0x2000.
     #[inline]
     pub fn catch_up(&mut self, t: u32, screen: &[u8], border: u8, ulaplus: &UlaPlus, scld: u8) {
         if self.next < self.col_t.len() && self.col_t[self.next] < t {

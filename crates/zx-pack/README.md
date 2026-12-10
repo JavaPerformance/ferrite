@@ -38,7 +38,7 @@ let out = build(&m, &|path| std::fs::read(path))?;         // out.files, out.sym
 | `TapeBuilder` | `new`, `basic_loader`, `loading_screen`, `code`, `code_compressed`, `code_bank`, `info`, `target`, `to_tap`, `to_tzx`, `try_to_tap`, `try_to_tzx`, `layout`, `tape_seconds` |
 | `turbo` | `Turbo` (pulse timings, `x2()`, `x3()`, `speed(f)`, `with_stripes`), the loader source and its constants |
 | `build`, `Manifest` | the manifest format and the pipeline; `BuildOutput { files, symbols, entry, report }`, `Report` (`Display`) |
-| `banks` | resources for Kit 2's `bk_load`: `layout(res, banks, prefix)` -> `ResourceLayout { entries, banks, asm }` (see [128K bank blocks](#128k-bank-blocks-and-the-resource-table)) |
+| `banks` | resources for Kit's `bk_load`: `layout(res, banks, prefix)` -> `ResourceLayout { entries, banks, asm }` (see [128K bank blocks](#128k-bank-blocks-and-the-resource-table)) |
 
 `to_tap`/`to_tzx` have the agreed signatures and panic if the blocks cannot
 be laid out (overlapping blocks, no room for the boot code); `try_to_tap` /
@@ -341,7 +341,7 @@ bank N; skipped on a 48K"; the boot code line says "bank loader +". Builds
 without bank blocks report (and write) exactly what they did before
 (`tests/banks.rs` checks the sample project's tapes byte for byte).
 
-**The resource table** (`zx_pack::banks`) is for Kit 2's `bk_load`
+**The resource table** (`zx_pack::banks`) is for Kit's `bk_load`
 (games/kit/bank.asm):
 
 ```rust

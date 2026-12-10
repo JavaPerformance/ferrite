@@ -1,7 +1,7 @@
 //! U5.3d: cut-out characters. A rig is an asset of parts (small pictures,
 //! each with a pivot) on bones (a part, where its pivot sits in its
 //! parent's frame, its parent), posed by angles on keyframes. It bakes to
-//! ordinary Sprites 2 frames (rotation by nearest neighbour, then a "fix
+//! ordinary animation frames (rotation by nearest neighbour, then a "fix
 //! pixels" pass the artist can review), or stays as parts for big sprites
 //! (K16: each part drawn at its offset every update), with the byte and
 //! T-state cost of each choice.

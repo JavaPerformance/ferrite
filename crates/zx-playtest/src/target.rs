@@ -215,7 +215,7 @@ impl World {
 /// and (for the telemetry record's pointers) the loaded program.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Kit {
-    /// The overrun counter (word): `fr_stats`' pointer, or Kit 1's
+    /// The overrun counter (word): `fr_stats`' pointer, or the base Kit's
     /// `overruns`.
     pub overruns: Option<u16>,
     /// Updates given (word).

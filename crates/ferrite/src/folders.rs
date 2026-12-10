@@ -14,10 +14,10 @@
 //!   version or side, year, publisher; re-releases join their original)
 //!   with zx-sweep's TOSEC parser, and sorted best first with its ranking
 //!   (plain dump, 48K, first side, TZX...).
-//! * **Screens**: the loading screen of a tape (its first 6912-byte data
-//!   block) or the screen memory of a snapshot, read when a title is shown.
-//!   Each is kept in the Library's image cache (`thumbs/<key>/local.thumb`,
-//!   the 6912 bytes, or empty for "no screen"), keyed by the title and its
+//! * **Screens**: a silent background machine loads visible titles and captures
+//!   a loading or program screen. Snapshots preserve their saved display.
+//!   Each is kept in the Library's image cache (`thumbs/<key>/local-run-v1.thumb`,
+//!   one source byte and 6912 screen bytes, or empty for a miss), keyed by the title and its
 //!   files' names, sizes and times, so the grid is instant on the next
 //!   start. It shares the image cache's cap, least-recently-used eviction
 //!   and "Clear cached images".
@@ -29,6 +29,8 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+pub mod preview;
+use preview::Preview;
 use serde::{Deserialize, Serialize};
 use zx_gfx::Image;
 use zx_sweep::catalog::{self, title_key};
@@ -713,7 +715,7 @@ pub enum LocalReply {
     /// A scan failed (the folder is gone, unreadable...).
     Failed { root: PathBuf, error: String },
     /// A title's screen, full size (None: no cheap screen).
-    Screen { id: String, image: Option<Image> },
+    Screen { id: String, key: u64, image: Option<(preview::Source, Image)> },
 }
 
 /// A folder as the pane shows it.
@@ -747,9 +749,13 @@ pub struct ScreenJob {
 pub const SCREEN_TRIES: usize = 4;
 
 /// Where a title's screen is kept in the image cache rooted at `cache`:
-/// `thumbs/<key>/local.thumb`, the key a hash of the title and its files
+/// `thumbs/<key>/local-run-v1.thumb`, the key a hash of the title and its files
 /// (a changed file reads the screen again).
 pub fn screen_cache_path(cache: &Path, job: &ScreenJob) -> PathBuf {
+    cache.join("thumbs").join(format!("{:016x}", screen_key(job))).join("local-run-v1.thumb")
+}
+
+pub fn screen_key(job: &ScreenJob) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     let mut eat = |b: &[u8]| {
         for &x in b.iter().chain(&[0u8]) {
@@ -764,11 +770,11 @@ pub fn screen_cache_path(cache: &Path, job: &ScreenJob) -> PathBuf {
         eat(&f.size.to_le_bytes());
         eat(&f.mtime.to_le_bytes());
     }
-    cache.join("thumbs").join(format!("{h:016x}")).join("local.thumb")
+    h
 }
 
 /// A title's cached screen: Some(None) when it is known to have none.
-pub fn cached_screen(cache: &Path, job: &ScreenJob) -> Option<Option<Vec<u8>>> {
+fn cached_screen(cache: &Path, job: &ScreenJob) -> Option<Option<Preview>> {
     let p = screen_cache_path(cache, job);
     let b = std::fs::read(&p).ok()?;
     // Just used: the least recently used go first.
@@ -777,20 +783,25 @@ pub fn cached_screen(cache: &Path, job: &ScreenJob) -> Option<Option<Vec<u8>>> {
     }
     match b.len() {
         0 => Some(None),
-        6912 => Some(Some(b)),
+        6913 => Preview::decode(&b).map(Some),
         _ => None,
     }
 }
 
 /// Keep a title's screen (or that it has none) in the image cache.
-pub fn store_screen(cache: &Path, job: &ScreenJob, scr: Option<&[u8]>) {
+fn store_screen(cache: &Path, job: &ScreenJob, preview: Option<&Preview>) {
     let p = screen_cache_path(cache, job);
     let Some(dir) = p.parent() else { return };
     if std::fs::create_dir_all(dir).is_err() {
         return;
     }
     let tmp = p.with_extension("thumb.tmp");
-    if std::fs::write(&tmp, scr.unwrap_or(&[])).is_ok() && std::fs::rename(&tmp, &p).is_err() {
+    let mut bytes = Vec::new();
+    if let Some(p) = preview {
+        bytes.push(p.source as u8);
+        bytes.extend_from_slice(&p.screen);
+    }
+    if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, &p).is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
 }
@@ -848,6 +859,7 @@ pub struct FolderService {
     cache_dir: PathBuf,
     jobs: Arc<Queue<Job>>,
     screens: Arc<Queue<ScreenJob>>,
+    wanted_screens: Arc<Mutex<std::collections::HashSet<String>>>,
     rx: Receiver<LocalReply>,
     /// The folder being scanned and the files seen so far.
     scanning: Arc<Mutex<Scanning>>,
@@ -865,6 +877,7 @@ impl FolderService {
             cache_dir,
             jobs: Queue::new(),
             screens: Queue::new(),
+            wanted_screens: Default::default(),
             rx,
             scanning: Arc::new(Mutex::new(None)),
             pending: Arc::new(AtomicUsize::new(0)),
@@ -900,6 +913,7 @@ impl FolderService {
         q.clear();
         q.extend(first);
         q.extend(jobs);
+        *lock(&self.wanted_screens) = q.iter().map(|job| job.id.clone()).collect();
         self.screens.cv.notify_all();
     }
 
@@ -910,7 +924,9 @@ impl FolderService {
 
     /// Read one screen before the others.
     pub fn screen_first(&self, job: ScreenJob) {
-        lock(&self.screens.items).push_front(job);
+        let mut q = lock(&self.screens.items);
+        lock(&self.wanted_screens).insert(job.id.clone());
+        q.push_front(job);
         self.screens.cv.notify_all();
     }
 
@@ -1060,23 +1076,28 @@ impl FolderService {
 
     fn spawn_screens(&self, tx: Sender<LocalReply>, waker: crate::library::Waker) {
         let (queue, shutdown, cache) = (self.screens.clone(), self.shutdown.clone(), self.screen_cache.clone());
+        let wanted = self.wanted_screens.clone();
         let r = std::thread::Builder::new().name("library-screens".into()).spawn(move || {
             while let Some(job) = queue.next(&shutdown) {
                 let cache = lock(&cache).clone();
+                let cancelled = || shutdown.load(Ordering::Relaxed) || !lock(&wanted).contains(&job.id);
                 let scr = match cache.as_deref().and_then(|c| cached_screen(c, &job)) {
                     Some(known) => known,
                     None => {
                         let scr = job.files.iter().find_map(|(root, file)| {
-                            read_file(root, file).ok().and_then(|(name, data)| screen_of(&name, &data))
+                            if cancelled() { return None; }
+                            let (name, data) = read_file(root, file).ok()?;
+                            preview::capture(&name, &data, cancelled)
                         });
+                        if cancelled() { continue; }
                         if let Some(c) = &cache {
-                            store_screen(c, &job, scr.as_deref());
+                            store_screen(c, &job, scr.as_ref());
                         }
                         scr
                     }
                 };
-                let image = scr.and_then(|scr| crate::imageio::decode_scr(&scr));
-                if tx.send(LocalReply::Screen { id: job.id, image }).is_err() {
+                let image = scr.and_then(|p| crate::imageio::decode_scr(&p.screen).map(|img| (p.source, img)));
+                if tx.send(LocalReply::Screen { key: screen_key(&job), id: job.id, image }).is_err() {
                     return;
                 }
                 waker();
@@ -1264,7 +1285,7 @@ mod tests {
     }
 
     /// A TAP: a header and a 6912-byte SCREEN$ block.
-    fn tap_with_screen(fill: u8) -> Vec<u8> {
+    pub(super) fn tap_with_screen(fill: u8) -> Vec<u8> {
         let mut t = Vec::new();
         let mut block = |data: Vec<u8>| {
             let ck = data.iter().fold(0u8, |a, b| a ^ b);
@@ -1467,7 +1488,7 @@ mod tests {
             let id = j.id.clone();
             svc.screen_first(j);
             match wait_reply(svc, |r| matches!(r, LocalReply::Screen { id: x, .. } if *x == id)) {
-                Some(LocalReply::Screen { image, .. }) => image,
+                Some(LocalReply::Screen { image, .. }) => image.map(|(_, image)| image),
                 _ => panic!("no screen reply"),
             }
         };
@@ -1477,7 +1498,7 @@ mod tests {
         assert_eq!((first.width, first.height), (256, 192));
         assert!(screen(&svc, job(&titles[1])).is_none(), "a disk has no cheap screen");
         let kept = screen_cache_path(&images, &job(&titles[0]));
-        assert_eq!(std::fs::metadata(&kept).unwrap().len(), 6912, "{}", kept.display());
+        assert_eq!(std::fs::metadata(&kept).unwrap().len(), 6913, "{}", kept.display());
         assert!(kept.starts_with(images.join("thumbs")), "in the image cache's thumbs/");
         assert_eq!(std::fs::metadata(screen_cache_path(&images, &job(&titles[1]))).unwrap().len(), 0);
         drop(svc);

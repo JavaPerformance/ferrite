@@ -79,7 +79,7 @@ jobs:
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
           if not defined VSROOT exit /b 1
           call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
-          python tools\package\native-pgo.py --output "%RUNNER_TEMP%\native" || exit /b 1
+          python tools\package\native-pgo.py --build-llvm --output "%RUNNER_TEMP%\native" || exit /b 1
           tar -cf "%RUNNER_TEMP%\windows-native.tar" -C "%RUNNER_TEMP%\native" .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -132,11 +132,11 @@ jobs:
       - name: Install desktop development libraries and software Vulkan
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libdbus-1-dev libwayland-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers pkg-config glslc
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libasound2-dev libudev-dev libdbus-1-dev libwayland-dev libxkbcommon-dev libvulkan1 mesa-vulkan-drivers pkg-config glslc
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
       - name: Train, optimize and qualify the four Linux executables
         run: |
-          python3 tools/package/native-pgo.py --train-ui --output "$RUNNER_TEMP/native"
+          python3 tools/package/native-pgo.py --build-llvm --train-ui --output "$RUNNER_TEMP/native"
           tar -C "$RUNNER_TEMP/native" -cf "$RUNNER_TEMP/linux-native.tar" .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -183,7 +183,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/shared"
           tar -C "$RUNNER_TEMP/shared" -xf "$RUNNER_TEMP/shared.tar"
-          python3 tools/package/native-pgo.py --output "$RUNNER_TEMP/native"
+          python3 tools/package/native-pgo.py --build-llvm --output "$RUNNER_TEMP/native"
           tools/package/ci-macos.sh "$RUNNER_TEMP/shared" "$RUNNER_TEMP/native" "$RUNNER_TEMP/package"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

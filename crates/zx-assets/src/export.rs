@@ -10,7 +10,7 @@ use zx_gfx::Sprite;
 
 use crate::model::*;
 
-/// A Sprites 2 frame's bytes exactly as `anim::frame_asm` lays them out
+/// An animation frame's bytes exactly as `anim::frame_asm` lays them out
 /// (the 8 copy pointers zero: they are addresses the assembler fills in).
 pub fn frame_data(s: &Sprite, geom: Geom, shifts: usize) -> Vec<u8> {
     let s = s.padded(0, 0, s.width.div_ceil(8) * 8 - s.width, 0);
@@ -90,8 +90,10 @@ pub fn item_bytes(doc: &Document, it: &Item) -> Vec<u8> {
     }
 }
 
+pub fn item_label(prefix: &str, name: &str) -> String { zexp::label(&format!("{prefix}{name}")) }
+
 /// Every exportable item as assembler (labels `prefix` + name), and the
-/// bytes it takes. Images and animations are Sprites 2 frames and step
+/// bytes it takes. Images and animations are animation frames and step
 /// lists (`AnimFile::to_asm`, as K3's build); tiles 8 bytes a cell (and
 /// their attributes), fonts 8 bytes a character, screens in memory order.
 pub fn to_asm(doc: &Document, prefix: &str) -> (String, usize) {
@@ -103,7 +105,7 @@ pub fn to_asm(doc: &Document, prefix: &str) -> (String, usize) {
     let (sprites, mut bytes) = doc.to_anim_file().to_asm(prefix);
     out += &sprites;
     for it in &doc.items {
-        let label = zexp::label(&format!("{prefix}{}", it.name()));
+        let label = item_label(prefix, it.name());
         match it {
             Item::Tiles(t) => {
                 let _ = writeln!(out, "; tiles {}: {} tiles of {}x{}", t.name, t.tiles.len(), t.w, t.h);

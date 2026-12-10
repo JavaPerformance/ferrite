@@ -1736,6 +1736,8 @@ impl FL<'_, '_, '_> {
                 let src = self.addr(a);
                 self.at(a.pos);
                 let size = self.cx.size(&a.ty).clamp(1, 0xFFFF);
+                // The ABI passes an address. C gives the callee its own struct
+                // value, so writes through that address must land in a copy.
                 let s = self.b.f.add_slot(size as u16, 1, "arg.copy");
                 let d = self.b.slot_addr(s);
                 let n = self.i16c(size as i64);

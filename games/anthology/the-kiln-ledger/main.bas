@@ -38,6 +38,8 @@ SUB tickGame
     IF fresh bAND RIGHT_KEY THEN pot=(pot+1) MOD 12
     IF fresh bAND LEFT_KEY THEN pot=(pot+11) MOD 12
     lane=pot/3
+    ' Holding Down while pressing Fire trades a commission. Handle the
+    ' chord first so it cannot also change the heat or fire the shelf.
     IF held bAND DOWN_KEY AND fresh bAND FIRE_KEY THEN
         IF spares>0 AND doneShelf(lane)=0 THEN orderHue(pot)=glaze(pot): spares=spares-1
     ELSE

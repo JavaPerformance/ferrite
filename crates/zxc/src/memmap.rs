@@ -974,7 +974,7 @@ pub fn analyse_move(b: &Build, names: &[String], to: u8, model128: bool, profile
         _ => {}
     }
     if kit && (to == 7 || to == 0) {
-        r.blockers.push(format!("the Kit pages bank {to} at $C000 itself (the back screen is in bank 7, Sprites 2's data in bank 0)"));
+        r.blockers.push(format!("the Kit pages bank {to} at $C000 itself (the back screen is in bank 7, sprite frame data in bank 0)"));
     }
     if to == 0 && b.assembly.listing.iter().any(|l| l.bank.is_none() && l.address >= 0xC000 && !l.bytes.is_empty()) {
         r.blockers.push("bank 0 holds the program's own code and data at $C000 (paged in at start)".into());

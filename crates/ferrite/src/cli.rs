@@ -139,6 +139,16 @@ pub struct Cli {
     #[arg(long, requires = "detect")]
     pub json: bool,
 
+    /// Add this Ferrite executable and its icon to your Linux applications menu, then exit.
+    #[cfg(target_os = "linux")]
+    #[arg(long)]
+    pub install_desktop: bool,
+
+    /// Execute a Warp loop and a native Sinclair BASIC program without opening a window.
+    #[cfg(feature = "llvm")]
+    #[arg(long, help_heading = "Testing")]
+    pub test_llvm: bool,
+
     /// Run a game project's Z80 unit tests (DIR/tests/*.toml) without a
     /// window, print the results and exit: 0 all passed, 1 a test failed,
     /// 2 the project did not build or could not be read.

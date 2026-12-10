@@ -3,7 +3,7 @@
 ;     rooms, block types and frames (gen/iso.asm, the studio's export of
 ;     gfx/cogwhistle.zxa);
 ;   * after the Kit's blocks in contended RAM (COLD, up to the game's
-;     code at $7600): Kit 5's front end (the title, menus, hi-scores,
+;     code at $7600): Kit's front end (the title, menus, hi-scores,
 ;     scenes, replay), code that runs between games or once an update;
 ;   * above iso.asm's buffers (ISO_BUF: the background and work buffers,
 ;     7.5 KB at $C000), in fast RAM: iso.asm, whose inner loops run every

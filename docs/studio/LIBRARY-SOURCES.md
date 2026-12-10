@@ -122,9 +122,13 @@ removes it (the files stay), ⟳ rescans.
   grouped (title without version or side, year, publisher; re-releases
   join their original), best first: plain dump, 48K, whole tape or
   side A, TZX.
-* **Pictures**: a tape's first 6912-byte block, or a snapshot's screen
-  memory (.sna, .z80, .szx), from up to four of the title's files. Disks
-  get a placeholder (initials and a Spectrum stripe).
+* **Pictures.** As you browse, a silent background Spectrum loads the
+  visible titles directly from your files. It captures a loading picture
+  when one appears, or a screen the program draws. It types `RUN` for
+  BASIC tapes that return to the editor and uses a snapshot's saved screen.
+  The selected title takes priority. Each title can try up to four files.
+  If none reaches a usable screen within the preview budget, the card shows
+  its initials. Captures are cached and work with the catalogue offline.
 * **Play** opens the file as File > Open does, so the machine is detected
   from it. A zip member goes through the same detection.
 
@@ -132,28 +136,6 @@ Timing on the user's collection (64,096 files in 13,937 folders, no zips,
 page cache warm): first scan 94 ms, grouping 95 ms (16,616 titles), cache
 7.8 MB (11 ms to load), rescan with nothing changed 116 ms, a search
 under 1 ms. A cold disk will be slower: the scan is one `stat` per file.
-
-Screenshots: `docs/studio/ux/library/` (scripts in `scripts/`). Run each
-with an isolated HOME/XDG and a config that lists a small copy of a
-collection:
-
-```
-HOME=$T/home XDG_CONFIG_HOME=$T/config XDG_DATA_HOME=$T/data \
-ferrite --headless --no-audio --ui-mode studio --size 1600x1000 \
-  --config $T/ferrite.toml --script library-folders-search.txt --script-out OUT
-```
-
-where `$T/ferrite.toml` is:
-
-```
-[ui.layout]
-picture_folded = true
-[library]
-folders = ["/path/to/a/copy"]
-```
-
-Use `--size 1000x1000` for `library-narrow.txt`, and a config without
-folders for `library-first-run.txt`.
 
 ## What was built (2026-12-07): the local catalogue
 
@@ -306,7 +288,7 @@ mirror, one request each, and all load into the 48K machine.
 
 * Cover matching for local-folder titles (by title, year and
   publisher); the hook is not agreed yet.
-* The polish pass (LIBRARY-UX.md):
+* Further interface ideas:
   * move the "Cards" choice next to the size slider;
   * fade-in of arriving thumbnails;
   * the integer-scale and PAL-aspect rule for screens on cards;

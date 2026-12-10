@@ -15,6 +15,7 @@ arch=$(uname -m)
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/ferrite/Cargo.toml","rb"))["package"]["version"])')
 export FERRITE_DIST="$work/dist" FERRITE_HOST_ZXC="$FERRITE_NATIVE_BIN_DIR/zxc"
 export FERRITE_PROGRAMMERS_GUIDE="$shared/documents/Programmers-Guide.html"
+export FERRITE_PROGRAMMING_GUIDES="$shared/Programming-Guides"
 export FERRITE_STUDIO_MANUAL="$shared/documents/Ferrite-Studio-Manual.pdf" FERRITE_WEB_PORT="$shared/web"
 
 # The upstream universal library targets macOS 11. Ship the runner's slice.
@@ -32,6 +33,9 @@ resources="$app/Contents/Resources"
 bin="$app/Contents/MacOS"
 for file in Ferrite-Studio-Manual.pdf Programmers-Guide.html; do
     cmp "$resources/$file" "$shared/documents/$file"
+done
+for book in Ferrite-{C,BASIC,Game-Kit}-Guide.pdf; do
+    cmp "$resources/Programming-Guides/$book" "$FERRITE_PROGRAMMING_GUIDES/$book"
 done
 plutil -lint "$app/Contents/Info.plist"
 test "$("$bin/ferrite" --version)" = "ferrite $version"

@@ -1,3 +1,0 @@
-# U6.1: roll
-wait 40
-shot u61-roll window

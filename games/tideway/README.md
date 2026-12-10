@@ -1,7 +1,6 @@
 # Tideway
 
-Kit 10's demo (docs/kit2/ROAD.md §5): a 2.5D road race in C on the Game
-Kit's road (`road.asm`, `road_`) and scaled sprites (`scale.asm`, `rsp_`).
+A 2.5D road race written in C with the Game Kit’s road renderer (`road.asm`, `road_`) and scaled sprites (`scale.asm`, `rsp_`).
 You drive the island post van round the islands of Skerry Post's world
 (NESS, HOLM, SULE and VARDE), across the causeways between them, before
 the tide closes them.
@@ -20,7 +19,7 @@ the tide closes them.
   rival courier (20). The slow peat carts only get in the way.
 * Off the road the van drags: on sand a little, in water a lot.
 * Three vans. The hi-scores, the attract mode (the pilot drives) and
-  replays come from Kit 5's front end.
+  replays come from the Kit’s front end.
 
 ## How it is built
 
@@ -43,7 +42,7 @@ the tide closes them.
   climb is undone, so the lap closes.
 * `mirror.asm`: the course, patterns, skyline, objects and glyphs, in the
   mirror region, which both banks see while the hidden screen is paged.
-* `cold.asm`: Kit 5's front end in contended RAM. The save code is in
+* `cold.asm`: the Kit’s front end in contended RAM. The save code is in
   bank 0, below $C800 (on the 48K the shadow begins there). The
   recording is at $C800 on the 128K; on the 48K it is a short 256 bytes
   at $D800.
@@ -73,20 +72,6 @@ made from data.asm) shows the plan, the profile and the Kit's own view
 at any slot. Its Export writes the same records as asm.
 
 ## Sound
-
-**DONE 2026-12-09 01:15** (started 00:39; target dir
-`target/agent-m8`). The user asked for an engine with revs, a doppler
-effect past other cars and tyre screech. Changed: main.c, cold.asm,
-this README and crates/ferrite-games/tests/tideway.rs (no Kit file).
-Backups from before: tmp/tideway-sound/before/. Gates: ferrite-games
-288 passed, 0 failed (with `kit1_identity`, kit10, kit_contracts and
-the new `tideway_sound_engine_doppler_screech`); Glimmerwood's tapes
-identical; Tideway's goldens and all 20 of its screenshots identical;
-the release tape rebuilt (build/tideway.tap, 15,500 bytes; it starts on
-the 48K and the 128K). Renders and plots: tmp/tideway-sound/.
-
-(main.c's `sound()` and `move()`; cold.asm's `tw_isr`, `tw_fx`,
-`tw_snd_init` and `tw_beep`.)
 
 **The 128K: the AY, written every frame.** `tw_snd_init` puts `tw_isr`
 on the Kit's ISR hook before `fr_init`, which chains it after `fr_isr`
@@ -237,7 +222,7 @@ brackets).
   5 stays.
 * **Steering:** it shows 5-9 frames after the key (five phases).
 * ROAD.md's targets were 25 updates a second and 3 frames. They are
-  revised: see docs/kit2/PROGRESS.md "K10".
+  revised: see the road timing measurements in `docs/kit/ROAD.md`.
 * **48K:** 8.3 updates a second (rate 6): 500 in 3,000 frames, 3 late
   (0.6 %), with no frame showing two pictures. An update with the copy
   costs 365.3 kT at the median, 420.1 at the 90th percentile (362.7,
@@ -256,18 +241,7 @@ brackets).
 * the tunnel's sky rows (they stay cyan above the roof);
 * a longer 48K recording for the attract mode.
 
-## Speed, 2026-12-09 (DONE)
-
-Started 2026-12-08 23:38 (due 02:00). The user: "have a look at
-tideway, make it faster". Scope: games/tideway/**, games/kit/road.asm and
-scale.asm (only Tideway uses them), and their tests. Target dir
-`target/agent-m8`. Backups and screenshots: tmp/tideway-speed/.
-
-* [x] measure now (128K, 48K), and with `ZXC_NEXT_EXTRA=no-ra1,no-ra2`
-* [x] profile one update (`tideway_update_profile`, ignored, in
-      crates/ferrite-games/tests/tideway.rs)
-* [x] optimise the biggest parts
-* [x] rates, release tape
+## Road rendering measurements
 
 **Before** (the pilot's race; tideway.rs's soak and 48K tests):
 
@@ -304,7 +278,7 @@ row's 7 run ends) 43; the row loop and each boundary's steps (rd_steph,
 rd_acch) 50. mx_mul16x8u is 20.1 kT in 79 calls (road_project's 3 a
 boundary and road_place).
 
-**Optimisations so far** (each exact: kit10.rs checks road.asm and
+**Optimisations so far** (each exact: road_render.rs checks road.asm and
 scale.asm against zx_gfx::road byte for byte; 128K kT an update, median /
 90 %, from 292.5 / 338.0):
 
@@ -330,7 +304,7 @@ scale.asm against zx_gfx::road byte for byte; 128K kT an update, median /
    multiply helper. The moves 19.2 -> 16.1.
 
 **After** (00:30; the gates: ferrite-games 287 passed, 0 failed, with
-kit1_identity and kit10; Glimmerwood's tapes identical; every Tideway
+kit_image_identity and road_render; Glimmerwood's tapes identical; every Tideway
 screenshot byte-identical to before; no golden changed):
 
 | | 128K (rate 5) | 48K (rate 6) |
@@ -352,7 +326,7 @@ screenshot byte-identical to before; no golden changed):
 | the whole update | 263.2 (292.5) | 294.3 (338.0) | 360.6 (393.2) | 390.9 (429.1) |
 
 (Before in brackets. The 48K's road_project median rose because more of
-its updates now draw all 16 boundaries: 476 of 500.) kit10.rs's flat
+its updates now draw all 16 boundaries: 476 of 500.) road_render.rs's flat
 Z80 means: road_draw 140.0 -> 128.4 kT (most 360.6 -> 331.4),
 road_project 62.0 -> 58.0, rsp_draw 13.7 -> 10.6.
 
@@ -373,7 +347,7 @@ about 20 kT. Where it is:
   bytes as it finds the end (no runs list) would save perhaps 25 kT.
 * PUSH fills (a row's 32 bytes in 16 PUSHes) would halve the fills, but
   an interrupt in a fill would write its return address into the
-  picture: it needs the Kit's sprites2 SPR_EXT-style ISR stack swap
+  picture: it needs the Kit's sprite_frames SPR_EXT-style ISR stack swap
   (a shared Kit file, not done here).
 * mx_mul16x8u, 20 kT in 79 calls (road_project, road_place): a
   quarter-squares table would halve it, but needs 512 bytes the fast

@@ -1,8 +1,8 @@
 ; =====================================================================
-; An arcade shooter on the Ferrite Game Kit (Kit 3), in assembly: the
+; An arcade shooter on the Ferrite Game Kit (Kit), in assembly: the
 ; same game as the C and BASIC versions of this template, built the way
 ; Swarm is (games/swarm). The game's rules are here; the Kit draws
-; (Sprites 2: clipped, animated sprites, XOR shots, particles), flies
+; (Sprites: clipped, animated sprites, XOR shots, particles), flies
 ; the bugs along their paths (actor), finds the hits (collide) and keeps
 ; the 50 fps pace (frame). Keys: O P move, SPACE fires (or a joystick).
 ; The graphics are gfx/shooter.anim (Tools > Graphics studio).
@@ -681,7 +681,7 @@ bombs:      db 0,0,0,0          ; x, y of each bomb (y 0: none)
         include "kit/bg.asm"
         include "kit/util.asm"
         include "kit/sprites.asm"
-        include "kit/sprites2.asm"
+        include "kit/sprite_frames.asm"
         include "kit/actor.asm"
         include "kit/collide.asm"
         include "kit/frame.asm"
@@ -690,7 +690,7 @@ bombs:      db 0,0,0,0          ; x, y of each bomb (y 0: none)
 code_end:
         assert code_end <= FR_VARS      ; below the Kit's tables (build/kit.asm)
 
-; The Sprites 2 frames and animations (gfx/shooter.anim) in the mirror
+; The animation frames and animations (gfx/shooter.anim) in the mirror
 ; region: the same bytes in bank 0 and bank 7, so the 128K's double
 ; buffer can draw them whichever bank is paged. Then the font and the
 ; star tiles.

@@ -1,7 +1,7 @@
 //! The Z80 unit tests in games/kit/tests/kit.toml (run against the kit
-//! demo), games/kit/tests/kit2.toml (Kit 2's modules, run against
-//! Gauges), games/kit/tests/kit3.toml (Kit 3's, run against Swarm),
-//! games/kit/tests/kit4.toml (Kit 4's, run against Rooms) and
+//! demo), games/kit/tests/kit_support.toml (Kit's modules, run against
+//! Gauges), games/kit/tests/sprite_actors.toml (Kit's, run against Swarm),
+//! games/kit/tests/tile_maps.toml (Kit's, run against Rooms) and
 //! games/showcase/tests/*.toml (Glimmerwood), through zx-unit:
 //! the same runner as the Project tab, `ferrite --test-project` and the AI
 //! designer's run_tests. The generated assets (`gen/...`) are served from
@@ -34,47 +34,47 @@ fn kit_routines() {
     assert!(r.passed() >= 12, "{}", r.text(0));
 }
 
-/// Kit 2's modules (games/kit/tests/kit2.toml) on Gauges, which includes
+/// Kit's modules (games/kit/tests/kit_support.toml) on Gauges, which includes
 /// them all.
 #[test]
-fn kit2_routines() {
-    let r = run(ferrite_games::gauges::project(), &[("tests/kit2.toml", "kit/tests/kit2.toml")]);
+fn kit_support_routines() {
+    let r = run(ferrite_games::gauges::project(), &[("tests/kit_support.toml", "kit/tests/kit_support.toml")]);
     assert!(r.ok(), "{}", r.text(0));
     assert!(r.passed() >= 60, "{}", r.text(0));
 }
 
-/// Kit 3's modules (games/kit/tests/kit3.toml) on Swarm, which includes
-/// them all: every public routine of sprites2, collide and actor.
+/// Kit's modules (games/kit/tests/sprite_actors.toml) on Swarm, which includes
+/// them all: every public routine of sprite_frames, collide and actor.
 #[test]
-fn kit3_routines() {
-    let r = run(ferrite_games::swarm::project(), &[("tests/kit3.toml", "kit/tests/kit3.toml")]);
+fn sprite_actors_routines() {
+    let r = run(ferrite_games::swarm::project(), &[("tests/sprite_actors.toml", "kit/tests/sprite_actors.toml")]);
     assert!(r.ok(), "{}", r.text(0));
     assert!(r.passed() >= 39, "{}", r.text(0));
 }
 
-/// Kit 4's modules (games/kit/tests/kit4.toml) on Rooms, which includes
+/// Kit's modules (games/kit/tests/tile_maps.toml) on Rooms, which includes
 /// them all: every public routine of bankres, map and plat.
 #[test]
-fn kit4_routines() {
-    let r = run(ferrite_games::rooms::project(), &[("tests/kit4.toml", "kit/tests/kit4.toml")]);
+fn tile_maps_routines() {
+    let r = run(ferrite_games::rooms::project(), &[("tests/tile_maps.toml", "kit/tests/tile_maps.toml")]);
     assert!(r.ok(), "{}", r.text(0));
     assert!(r.passed() >= 20, "{}", r.text(0));
 }
 
-/// Kit 6's modules (games/kit/tests/kit6.toml) on Low Orbit, which
+/// Kit's modules (games/kit/tests/scrolling.toml) on Low Orbit, which
 /// includes them all.
 #[test]
-fn kit6_routines() {
-    let r = run(ferrite_games::loworbit::project(), &[("tests/kit6.toml", "kit/tests/kit6.toml")]);
+fn scrolling_routines() {
+    let r = run(ferrite_games::loworbit::project(), &[("tests/scrolling.toml", "kit/tests/scrolling.toml")]);
     assert!(r.ok(), "{}", r.text(0));
     assert!(r.passed() >= 8, "{}", r.text(0));
 }
 
-/// Kit 8's isometric rooms (games/kit/tests/kit8.toml) on Cogwhistle,
+/// Kit's isometric rooms (games/kit/tests/isometric.toml) on Cogwhistle,
 /// which includes them: every public routine of iso.
 #[test]
-fn kit8_routines() {
-    let r = run(ferrite_games::cogwhistle::project(), &[("tests/kit8.toml", "kit/tests/kit8.toml")]);
+fn isometric_routines() {
+    let r = run(ferrite_games::cogwhistle::project(), &[("tests/isometric.toml", "kit/tests/isometric.toml")]);
     assert!(r.ok(), "{}", r.text(0));
     assert!(r.passed() >= 15, "{}", r.text(0));
 }

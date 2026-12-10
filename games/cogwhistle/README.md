@@ -1,6 +1,6 @@
 # Cogwhistle
 
-Kit 8's demo: an isometric game in C on the Ferrite Game Kit's isometric
+Kit's demo: an isometric game in C on the Ferrite Game Kit's isometric
 rooms (`games/kit/iso.asm`, `iso_`), for the 48K and the 128K.
 
 The tower clock has stopped: four cogs of its going train were lost in
@@ -24,7 +24,7 @@ porter, goes down to find them.
 
 Controls: Q A O P walk along the room's two axes (O and P along x, Q and
 A along y), SPACE jumps; Kit input's keyboard, Kempston, Sinclair and
-cursor joysticks and redefinable keys, through Kit 5's front end (title
+cursor joysticks and redefinable keys, through Kit's front end (title
 and menu, controls, hi-scores, saving them, the attract mode replaying
 the last game).
 

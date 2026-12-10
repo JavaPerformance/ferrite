@@ -1,4 +1,4 @@
-//! Machine > Hardware (UX.md §10.3, §11 U1-14): the add-ons grouped as
+//! Machine > Hardware: the add-ons grouped as
 //! Sound · Video · Input · Disks and printer · Board. Each option says what
 //! it is for, with a "when you'd want it" tooltip (the port and other
 //! detail for experts after it). Options that don't apply to the machine

@@ -1,4 +1,4 @@
-//! The mouse as a joystick (UX.md §11 U1-17). Two styles:
+//! The mouse as a joystick. Two styles:
 //! - **relative:** how fast the mouse moves becomes the direction (above a
 //!   dead zone, scaled by the sensitivity); it recentres when the mouse
 //!   stops;
@@ -402,14 +402,14 @@ mod tests {
         assert_eq!(m.button_event(true, MouseButton::Back, true, false, true), Press::Command(Command::Rewind, true));
     }
 
-    /// The UI script (docs/studio/ux/u1/scripts/u1-17-mouse-joystick.txt)
+    /// The UI script (crates/ferrite/tests/fixtures/mouse-joystick.script)
     /// in play mode: the Kempston port follows the mouse, the left button
     /// fires, the back button rewinds, and a menu gets the mouse.
     #[test]
     fn mouse_joystick_script() {
         let mut h = crate::script::Harness::new(crate::config::UiMode::Play);
         h.cfg.input.mouse_joystick = true;
-        let script = include_str!("../../../../docs/studio/ux/u1/scripts/u1-17-mouse-joystick.txt");
+        let script = include_str!("../../tests/fixtures/mouse-joystick.script");
         let failures = h.run(script, 2000);
         assert!(failures.is_empty(), "{failures:?}");
     }

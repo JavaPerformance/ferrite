@@ -44,13 +44,11 @@ use crate::tools::{ApprovalRequest, Content, Effect, Registry, ToolOutput};
 use crate::workspace::SharedWorkspace;
 
 /// Instructions sent to MCP clients at initialisation.
-pub const INSTRUCTIONS: &str = "Ferrite: a ZX Spectrum emulator and game studio. The tools work on one emulated \
-machine and one project directory. Start with project_info and the Ferrite AI operator guide in \
-read_manual({\"topic\":\"studio\"}); call read_manual({}) for other topics. screenshot shows the guest; studio_view \
-requires a window attached to this request. Inspect the manifest source (C, BASIC or assembly) and model. Typical new-game workflow: new_project; write DESIGN.md; \
-make_graphics / convert_image / sound_effect (beeper, all models) / music (AY, 128K) for assets; edit the manifest sources with patch_file; assemble after each round of edits; run_build to \
-build the tape and run it; screenshot / screen_text / run_frames with inputs to play-test; frame_budget to check \
-the main loop fits in a 50 Hz frame. Do not claim something works until you have run it and looked.";
+pub const INSTRUCTIONS: &str = "Ferrite tools operate on one game project and an emulated ZX Spectrum. Start with \
+project_info for the project languages, manifest Kit selection, target and current machine. Use read_manual({}) for the \
+guide index, search with query, or read read_manual({\"topic\":\"studio\"}) for Studio procedures. new_project supports \
+asm, c and basic. Check bindings with routines, then run_build and play-test with run_frames and screen_text or screenshot. \
+studio_view requires an attached Studio window.";
 
 /// The result of a call past the step limit (also the API loop's).
 pub fn step_limit_message(limit: u32) -> String {
@@ -128,9 +126,17 @@ pub struct FerriteMcp {
 
 impl FerriteMcp {
     pub fn new(ws: SharedWorkspace) -> FerriteMcp {
+        Self::with_registry(ws, Registry::new())
+    }
+
+    pub fn designer(ws: SharedWorkspace) -> Self {
+        Self::with_registry(ws, Registry::designer())
+    }
+
+    fn with_registry(ws: SharedWorkspace, registry: Registry) -> Self {
         let cancel = ws.lock().unwrap_or_else(|e| e.into_inner()).cancel.clone();
         FerriteMcp {
-            registry: Arc::new(Registry::new()),
+            registry: Arc::new(registry),
             ws,
             cancel,
             approval: None,
@@ -177,8 +183,7 @@ impl FerriteMcp {
     /// The registry's tools as MCP tool definitions.
     pub fn mcp_tools(&self) -> Vec<McpTool> {
         self.registry
-            .tools()
-            .iter()
+            .advertised_tools()
             .map(|t| {
                 let schema = match &t.schema {
                     Value::Object(o) => o.clone(),
@@ -238,12 +243,16 @@ impl FerriteMcp {
                 sink(a);
             }
         };
+        let (name, input, invalid) = match self.registry.resolve_call(name.clone(), input.clone()) {
+            Ok((target, args)) => (target, args, None),
+            Err(e) => (name, input, Some(e)),
+        };
         report(ToolActivity::Started { id: id.clone(), name: name.clone(), input: input.clone() });
         let out = if self.session.is_cancelled() {
             ToolOutput::error(CANCELLED)
         } else if let Some(b) = self.steps.as_ref().filter(|b| !b.take()) {
             ToolOutput::error(step_limit_message(b.limit()))
-        } else if let Err(e) = self.registry.validate(&name, &input) {
+        } else if let Some(e) = invalid {
             ToolOutput::error(format!("invalid input for {name}: {e}"))
         } else {
             match self.check_approval(&name, &input, &ct).await {
@@ -310,7 +319,7 @@ impl ServerHandler for FerriteMcp {
     fn get_info(&self) -> ServerConfig {
         InitializeResult::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("ferrite", env!("CARGO_PKG_VERSION")).with_title("Ferrite ZX Spectrum studio"))
-            .with_instructions(INSTRUCTIONS)
+            .with_instructions(if self.registry.get("find_tools").is_some() { "Use find_tools for specialist schemas and use_tool to call them." } else { INSTRUCTIONS })
     }
 
     async fn list_tools(

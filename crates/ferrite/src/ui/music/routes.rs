@@ -12,6 +12,7 @@ enum Route {
     Designer,
     ClaudeCode,
     Codex,
+    GeminiCli,
     Api(Hosted),
     Compatible,
 }
@@ -23,6 +24,7 @@ impl Route {
             Self::Designer => "Use AI Designer selection",
             Self::ClaudeCode => "Claude Code CLI",
             Self::Codex => "Codex CLI",
+            Self::GeminiCli => "Gemini CLI",
             Self::Api(p) => p.label(),
             Self::Compatible => "OpenAI-compatible endpoint",
         }
@@ -50,7 +52,8 @@ pub(super) struct Routes {
 /// A request keeps the chosen credentials, destination and model even if the user switches views.
 #[derive(Clone)]
 pub(super) enum Selection {
-    Ollama(String),
+    Ollama { model: String, port: u16, images: bool },
+    LocalServer { port: u16, model: String, images: bool },
     Api {
         provider: Hosted,
         model: String,
@@ -75,7 +78,8 @@ pub(super) enum Selection {
 impl Selection {
     pub(super) fn label(&self) -> String {
         match self {
-            Self::Ollama(model) => format!("Local Ollama · {model}"),
+            Self::Ollama { port, model, .. } => format!("Local Ollama · {model} · port {port}"),
+            Self::LocalServer { port, model, .. } => format!("127.0.0.1:{port} · {model}"),
             Self::Api { provider, model, .. } => format!("{} · {model}", provider.label()),
             Self::Compatible { base, model, .. } => providers::custom_endpoint(base)
                 .map(|url| format!("{url} · {model}"))
@@ -90,12 +94,15 @@ impl Selection {
     }
 
     pub(super) fn is_local(&self) -> bool {
-        matches!(self, Self::Ollama(_))
+        matches!(self, Self::Ollama { .. } | Self::LocalServer { .. })
     }
 
     pub(super) fn supports_images(&self) -> bool {
         match self {
             Self::Api { provider, model, .. } => provider.supports_images(model),
+            #[cfg(feature = "ai")]
+            Self::Cli { kind: ferrite_ai::designer::cli::CliKind::Gemini, .. } => false,
+            Self::Ollama { images, .. } | Self::LocalServer { images, .. } => *images,
             #[cfg(not(feature = "ai"))]
             Self::Unavailable => false,
             _ => true,
@@ -110,7 +117,8 @@ impl Selection {
         seed: u32,
     ) -> Result<String, String> {
         match self {
-            Self::Ollama(model) => super::composer::ollama(model, prompt, image, rows, seed),
+            Self::Ollama { port, model, .. } => super::composer::ollama(*port, model, prompt, image, rows, seed),
+            Self::LocalServer { port, model, .. } => providers::local_request(*port, model, prompt, image),
             Self::Api { provider, model, session_key } => {
                 providers::request(*provider, model, provider.resolve_key(session_key)?, prompt, image)
             }
@@ -135,15 +143,17 @@ fn inherited_route(backend: AiBackend) -> Route {
         AiBackend::Api => Route::Api(Hosted::Anthropic),
         AiBackend::ClaudeCode => Route::ClaudeCode,
         AiBackend::Codex => Route::Codex,
+        AiBackend::GeminiCli => Route::GeminiCli,
+        other => other.hosted().map_or(Route::Designer, Route::Api),
     }
 }
 
 impl Routes {
-    pub(super) fn selection(&self, cfg: &AiCfg, designer_key: Option<&str>) -> Selection {
+    pub(super) fn selection(&self, cfg: &AiCfg, designer_key: Option<(Hosted, &str)>) -> Selection {
         let mut selected = Self::destination(cfg);
         match &mut selected {
             Selection::Api { provider, session_key, .. } => {
-                let fallback = if *provider == Hosted::Anthropic { designer_key } else { None };
+                let fallback = designer_key.filter(|(p, _)| p == provider).map(|(_, key)| key);
                 if let Some(k) =
                     self.session_keys.get(provider).map(String::as_str).filter(|k| !k.trim().is_empty()).or(fallback)
                 {
@@ -164,10 +174,10 @@ impl Routes {
         let follow = p.route == Route::Designer;
         let route = if follow { inherited_route(cfg.backend) } else { p.route };
         match route {
-            Route::Ollama => Selection::Ollama(p.ollama_model.as_deref().unwrap_or("qwen3:8b").trim().to_owned()),
+            Route::Ollama => Selection::Ollama { model: p.ollama_model.as_deref().unwrap_or("qwen3:8b").trim().to_owned(), port:11434, images:true },
             Route::Api(provider) => {
                 let model = if follow {
-                    &cfg.current().model[..]
+                    cfg.active_model()
                 } else {
                     p.models.get(&provider).map(String::as_str).unwrap_or(provider.default_model())
                 };
@@ -178,12 +188,14 @@ impl Routes {
                 model: p.custom_model.trim().to_owned(),
                 key: String::new(),
             },
-            Route::ClaudeCode | Route::Codex => {
+            Route::ClaudeCode | Route::Codex | Route::GeminiCli => {
                 #[cfg(feature = "ai")]
                 {
                     use ferrite_ai::designer::cli::CliKind;
                     let (backend, kind, path) = if route == Route::ClaudeCode {
                         (AiBackend::ClaudeCode, CliKind::ClaudeCode, &cfg.claude_code_path)
+                    } else if route == Route::GeminiCli {
+                        (AiBackend::GeminiCli, CliKind::Gemini, &cfg.gemini_path)
                     } else {
                         (AiBackend::Codex, CliKind::Codex, &cfg.codex_path)
                     };
@@ -200,11 +212,17 @@ impl Routes {
                     Selection::Unavailable
                 }
             }
-            Route::Designer => unreachable!("resolved above"),
+            Route::Designer => {
+                let port = cfg.server_port().expect("local Designer backend");
+                let model = cfg.active_model().to_owned();
+                let images = cfg.model_images.get(&cfg.backend) == Some(&true);
+                if cfg.backend == AiBackend::Ollama { Selection::Ollama { port, model, images } }
+                else { Selection::LocalServer { port, model, images } }
+            }
         }
     }
 
-    pub(super) fn ui(&mut self, ui: &mut egui::Ui, cfg: &mut AiCfg, designer_key: Option<&str>) {
+    pub(super) fn ui(&mut self, ui: &mut egui::Ui, cfg: &mut AiCfg, designer_key: Option<(Hosted, &str)>) {
         let old = cfg.music.route;
         ui.label("AI provider");
         egui::ComboBox::from_id_salt("music-ai-provider").height(360.0).selected_text(old.label()).show_ui(ui, |ui| {
@@ -213,7 +231,7 @@ impl Routes {
             };
             choose(Route::Ollama);
             #[cfg(feature = "ai")]
-            for route in [Route::Designer, Route::ClaudeCode, Route::Codex] {
+            for route in [Route::Designer, Route::ClaudeCode, Route::Codex, Route::GeminiCli] {
                 choose(route);
             }
             for p in Hosted::ALL {
@@ -238,7 +256,7 @@ impl Routes {
                     let name = ui.label("API model");
                     ui.add(egui::TextEdit::singleline(model).desired_width(f32::INFINITY)).labelled_by(name.id);
                 } else {
-                    ui.small(format!("Using the Designer’s {} model, {}.", cfg.mode.label(), cfg.current().model));
+                    ui.small(format!("Using the Designer’s {} model, {}.", cfg.mode.label(), cfg.active_model()));
                 }
                 ui.push_id(("music-api-key", provider), |ui| {
                     ui.collapsing("API key", |ui| self.key_ui(ui, provider, designer_key));
@@ -279,19 +297,19 @@ impl Routes {
                     .labelled_by(name.id);
                 });
             }
-            Route::ClaudeCode | Route::Codex => {
+            Route::ClaudeCode | Route::Codex | Route::GeminiCli => {
                 ui.small(format!("Uses your signed-in CLI and the AI Designer’s {} mode.", cfg.mode.label()));
             }
-            Route::Designer => unreachable!("resolved above"),
+            Route::Designer => { ui.small(Self::destination(cfg).label()); }
         }
     }
 
-    fn key_ui(&mut self, ui: &mut egui::Ui, provider: Hosted, designer_key: Option<&str>) {
+    fn key_ui(&mut self, ui: &mut egui::Ui, provider: Hosted, designer_key: Option<(Hosted, &str)>) {
         let key = self.session_keys.entry(provider).or_default();
         let label = ui.label("Session API key");
         ui.add(egui::TextEdit::singleline(key).password(true).desired_width(f32::INFINITY)).labelled_by(label.id);
         ui.small(format!("Also reads {} or a saved key.", provider.env_var()));
-        if provider == Hosted::Anthropic && designer_key.is_some_and(|s| !s.is_empty()) {
+        if designer_key.is_some_and(|(p, s)| p == provider && !s.is_empty()) {
             ui.small("The Designer’s session key is available.");
         }
         #[cfg(feature = "ai")]
@@ -342,23 +360,48 @@ mod tests {
         r.session_keys.insert(Hosted::OpenAi, "openai-fixture".into());
         cfg.music.route = Route::Api(Hosted::Gemini);
         assert!(
-            matches!(r.selection(&cfg, Some("anthropic-fixture")), Selection::Api{session_key,..} if session_key.is_empty())
+            matches!(r.selection(&cfg, Some((Hosted::Anthropic, "anthropic-fixture"))), Selection::Api{session_key,..} if session_key.is_empty())
         );
         cfg.music.route = Route::Designer;
         assert!(
-            matches!(r.selection(&cfg, Some("anthropic-fixture")), Selection::Api{session_key,model,..} if session_key=="anthropic-fixture" && model == cfg.current().model)
+            matches!(r.selection(&cfg, Some((Hosted::Anthropic, "anthropic-fixture"))), Selection::Api{session_key,model,..} if session_key=="anthropic-fixture" && model == cfg.current().model)
         );
         cfg.music.route = Route::Compatible;
         cfg.music.custom_base = "https://a.example/v1".into();
         r.custom_base_input = Some(cfg.music.custom_base.clone());
         r.custom_key = "endpoint-fixture".into();
         assert!(
-            matches!(r.selection(&cfg, Some("anthropic-fixture")), Selection::Compatible{key,..} if key=="endpoint-fixture")
+            matches!(r.selection(&cfg, Some((Hosted::Anthropic, "anthropic-fixture"))), Selection::Compatible{key,..} if key=="endpoint-fixture")
         );
         cfg.music.custom_base = "https://b.example/v1".into();
         assert!(
-            matches!(r.selection(&cfg, Some("anthropic-fixture")), Selection::Compatible{key,..} if key.is_empty())
+            matches!(r.selection(&cfg, Some((Hosted::Anthropic, "anthropic-fixture"))), Selection::Compatible{key,..} if key.is_empty())
         );
+    }
+
+    #[test]
+    fn follow_designer_keeps_local_ports_models_and_hosted_keys_separate() {
+        let mut cfg = AiCfg::default();
+        cfg.music.route = Route::Designer;
+        let routes = Routes::default();
+        for backend in [AiBackend::Ollama, AiBackend::LmStudio, AiBackend::LlamaCpp] {
+            cfg.backend = backend;
+            cfg.local_ports.insert(backend, 9123);
+            cfg.modes_mut(backend).normal.model = "my-local-model".into();
+            let route = routes.selection(&cfg, Some((Hosted::OpenAi, "hosted-fixture")));
+            assert!(route.is_local());
+            assert!(route.label().contains("9123") && route.label().contains("my-local-model"));
+            assert!(!route.supports_images());
+        }
+        cfg.backend = AiBackend::OpenAi;
+        assert!(matches!(routes.selection(&cfg, Some((Hosted::OpenAi, "openai-fixture"))),
+            Selection::Api { provider: Hosted::OpenAi, model, session_key } if model == cfg.active_model() && session_key == "openai-fixture"));
+        cfg.backend = AiBackend::Groq;
+        assert!(matches!(routes.selection(&cfg, Some((Hosted::OpenAi, "openai-fixture"))),
+            Selection::Api { provider: Hosted::Groq, session_key, .. } if session_key.is_empty()));
+        let restored: AiCfg = toml::from_str(&toml::to_string(&cfg).unwrap()).unwrap();
+        assert_eq!(restored.local_ports, cfg.local_ports);
+        assert_eq!(restored.chat_modes, cfg.chat_modes);
     }
 
     #[cfg(feature = "ai")]

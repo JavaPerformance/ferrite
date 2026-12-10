@@ -21,11 +21,14 @@ def bundle(output, compiler):
         for path in sorted((root / "games/kit").glob("*.asm")):
             shutil.copyfile(path, kit / path.name)
         shutil.copyfile(root / "games/kit/README.md", kit / "README.md")
+        shutil.copyfile(root / "LICENSE", package / "LICENSE")
         shutil.copyfile(root / "tools/package/GAMES-README.md", package / "README.md")
-        stage(root / "games/anthology", games / "anthology", compiler, root / "games/cinder-convoy")
+        shutil.copytree(root / "licenses/boriel", package / "licenses/boriel")
+        stage(root / "games/anthology", games / "anthology", compiler, root / "games/cinder-convoy",
+              root / "games/examples")
         tapes = sorted(games.rglob("*.tap"))
-        if len(tapes) != 22:
-            raise ValueError(f"Expected twenty games, one alternate edition and one bonus. Found {len(tapes)} tapes.")
+        if len(tapes) != 24:
+            raise ValueError(f"Expected twenty games, one alternate edition, one bonus and two demos. Found {len(tapes)} tapes.")
         (package / "TAP-SHA256.txt").write_text(
             "".join(f"{hashlib.sha256(tape.read_bytes()).hexdigest()}  {tape.relative_to(package).as_posix()}\n"
                     for tape in tapes),

@@ -12,12 +12,15 @@ case "${1:-}" in
         FERRITE_WEB_DIST="$shared/web" ports/web/build.sh
         cargo build --release --locked -p zxc --bin zxc
         install -m 755 "${CARGO_TARGET_DIR:-$root/target}/release/zxc" "$shared/host-zxc"
+        python3 tools/qualification/programming-guides.py "$shared/host-zxc"
         mkdir "$shared/documents"
         "${FERRITE_PDF_PYTHON:-python3}" tools/package/manual.py "$shared/documents/Ferrite-Studio-Manual.pdf"
         pdf="$shared/documents/Ferrite-Studio-Manual.pdf"
         qpdf --check "$pdf"
         test "$(LC_ALL=C pdfinfo "$pdf" | awk '/^Pages:/ {print $2}')" = 200
         python3 tools/package/guide.py "$shared/documents"
+        "${FERRITE_PDF_PYTHON:-python3}" tools/package/programming.py "$shared/Programming-Guides"
+        for book in "$shared"/Programming-Guides/Ferrite-{C,BASIC,Game-Kit}-Guide.pdf; do qpdf --check "$book"; done
         python3 tools/package/games.py "$shared/documents/Ferrite-Spectrum-Games.zip" "$shared/host-zxc"
         ;;
     package)
@@ -38,6 +41,7 @@ case "${1:-}" in
         export FERRITE_DIST="$staging/dist" FERRITE_HOST_ZXC="$shared/host-zxc"
         export FERRITE_WEB_PORT="$shared/web" FERRITE_STUDIO_MANUAL="$shared/documents/Ferrite-Studio-Manual.pdf"
         export FERRITE_PROGRAMMERS_GUIDE="$shared/documents/Programmers-Guide.html"
+        export FERRITE_PROGRAMMING_GUIDES="$shared/Programming-Guides"
         mkdir "$FERRITE_DIST"
         cp "$shared"/documents/{Ferrite-Studio-Manual.pdf,Programmers-Guide.html,Ferrite-Spectrum-Games.zip} "$FERRITE_DIST/"
         tools/package/"$2".sh

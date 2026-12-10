@@ -75,7 +75,7 @@ pub struct Project {
     lines_memo: std::cell::RefCell<HashMap<String, std::rc::Rc<(String, Lines)>>>,
 }
 
-pub(crate) const GENERATED: [&str; 4] = ["build/include/kit.h", "build/include/kit.bas", "build/include/asm.h", "build/include/asm.bas"];
+pub(crate) const GENERATED: [&str; 6] = ["build/include/kit.h", "build/include/kit.bas", "build/include/asm.h", "build/include/asm.bas", "build/include/assets.h", "build/include/assets.bas"];
 
 impl Project {
     /// A project on disk (the folder with `ferrite-game.toml`).
@@ -128,6 +128,12 @@ impl Project {
         }
         if let Some(m) = &self.manifest {
             self.options = zxc::project::options(m);
+        }
+        if let Some(m) = &self.manifest && !m.assets.is_empty() {
+            match zxc::project::assets::editor_files(m, &|p| self.bytes(p)) {
+                Ok(files) => self.generated.extend(files),
+                Err(e) => self.manifest_error = Some(e.to_string()),
+            }
         }
         self.resolve_kit();
     }
@@ -357,6 +363,12 @@ impl Project {
                 } else {
                     add(s, false);
                 }
+            }
+        }
+        if let Some(m) = &self.manifest {
+            for (label, _) in &m.assets {
+                let path = format!("build/assets/{label}.asm");
+                if self.generated.contains_key(&path) { add(path, false); }
             }
         }
         for g in GENERATED {

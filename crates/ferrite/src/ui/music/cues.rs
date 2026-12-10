@@ -3,10 +3,10 @@
 //! moves both instrument tables, so tracker, piano, composer and exporter
 //! always see a normal, complete PT3 song.
 use super::{Action, MusicStudio};
-use serde::{Deserialize, Serialize};
-use zx_music::{Ornament, Sample, Song};
+use zx_music::cue_bank::{BankFile, SavedCue, FORMAT, check_song};
+use zx_music::Song;
 
-const FORMAT: &str = "ferrite-cues-v1";
+
 
 struct Cue {
     label: String,
@@ -17,30 +17,6 @@ pub(super) struct Bank {
     cues: Vec<Cue>,
     active: usize,
     pub filename: String,
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BankFile {
-    format: String,
-    selected: String,
-    samples: Vec<Option<Sample>>,
-    ornaments: Vec<Option<Ornament>>,
-    cues: Vec<SavedCue>,
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SavedCue {
-    label: String,
-    score: Song,
-}
-
-fn check_song(song: &Song, label: &str) -> Result<(), String> {
-    if let Some(error) = song.validate().first() {
-        return Err(format!("{label}: {error}"));
-    }
-    Ok(())
 }
 
 impl Bank {
@@ -109,7 +85,7 @@ impl Bank {
         song
     }
 
-    fn save(&self, current: &Song) -> Result<Vec<u8>, String> {
+    pub(super) fn save(&self, current: &Song) -> Result<Vec<u8>, String> {
         let mut cues = Vec::with_capacity(self.cues.len());
         for (i, cue) in self.cues.iter().enumerate() {
             let mut score = self.song(i, current);
@@ -129,30 +105,12 @@ impl Bank {
     }
 
     pub fn load(bytes: &[u8], filename: String) -> Result<(Self, Song), String> {
-        let file: BankFile = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
-        if file.format != FORMAT {
-            return Err("Unrecognised music cue bank version".into());
-        }
-        let mut cues = Vec::with_capacity(file.cues.len());
+        let (active, saved) = BankFile::decode(bytes)?;
+        let mut cues = Vec::with_capacity(saved.len());
         let mut current = None;
-        let mut labels = std::collections::HashSet::new();
-        for (index, saved) in file.cues.into_iter().enumerate() {
-            let SavedCue { label, mut score } = saved;
-            if !label.starts_with("cue_")
-                || label.len() == 4
-                || zx_gfx::export::label(&label) != label
-                || !labels.insert(label.to_ascii_lowercase())
-            {
-                return Err(format!("Invalid or duplicate game label {label:?}"));
-            }
-            if !score.samples.is_empty() || !score.ornaments.is_empty() {
-                return Err(format!("{label} has private instruments in a shared bank"));
-            }
-            score.samples.clone_from(&file.samples);
-            score.ornaments.clone_from(&file.ornaments);
-            check_song(&score, &label)?;
-            let parked = if label == file.selected {
-                current = Some((index, score));
+        for (i, SavedCue { label, mut score }) in saved.into_iter().enumerate() {
+            let parked = if i == active {
+                current = Some(score);
                 None
             } else {
                 score.samples.clear();
@@ -161,8 +119,7 @@ impl Bank {
             };
             cues.push(Cue { label, parked });
         }
-        let (active, song) = current.ok_or("The selected cue is missing")?;
-        Ok((Self { cues, active, filename }, song))
+        Ok((Self { cues, active, filename }, current.expect("validated selected cue")))
     }
 
     fn assembly(&self, current: &Song) -> Result<String, String> {
@@ -213,7 +170,7 @@ impl MusicStudio {
             });
             if ui.button("Save bank…").clicked() {
                 match bank.save(&self.song) {
-                    Ok(data) => actions.push(Action::SaveBytes { name: format!("{}.fcues", bank.filename), data }),
+                    Ok(data) => actions.push(Action::SaveMusicAs { name: format!("{}.fcues", bank.filename), data }),
                     Err(e) => self.status = e,
                 }
             }
@@ -246,6 +203,7 @@ impl MusicStudio {
                 )
                 .clicked()
             {
+                self.source = None;
                 self.bank = Some(Bank::new(&self.song));
                 self.reset_cue_view();
                 self.status.clear();
@@ -309,7 +267,7 @@ mod tests {
         config::{TabId, UiMode},
         script::Harness,
     };
-    use zx_music::{Cell, Pattern, Pt3Player, SampleTick};
+    use zx_music::{Cell, Ornament, Pattern, Pt3Player, Sample, SampleTick};
 
     fn first_frame(song: &Song) -> [u8; 14] {
         Pt3Player::new(&zx_music::to_pt3(song).unwrap()).next_frame().regs
@@ -351,6 +309,17 @@ mod tests {
             assert_eq!(&restored.song(i, &selected), expected);
         }
 
+        let asset = zxc::project::assets::compile("score", "music/score.fcues", &bytes).unwrap();
+        let data = z80_asm::assemble(&format!("ORG #8000\n{}", asset.assembly)).unwrap();
+        for (i, cue) in restored.cues.iter().enumerate() {
+            let name = format!("score_{}", cue.label);
+            let start = data.symbol(&name).unwrap();
+            let [lo, hi] = start.to_le_bytes();
+            let entry = 0x8000 + 2 * i as u16;
+            assert_eq!((data.bytes_at(entry), data.bytes_at(entry + 1)), (Some(lo), Some(hi)));
+            let module = zx_music::to_pt3(&orig[i]).unwrap();
+            assert!(module.into_iter().enumerate().all(|(offset, byte)| data.bytes_at(start + offset as u16) == Some(byte)));
+        }
         let source = restored.assembly(&selected).unwrap();
         let binary = z80_asm::assemble(&format!("ORG #8000\n{source}")).unwrap();
         for (i, cue) in restored.cues.iter().enumerate() {
@@ -413,7 +382,7 @@ mod tests {
             .actions
             .iter()
             .find_map(|a| match a {
-                Action::SaveBytes { name, data } if name.ends_with(".fcues") => Some(data.clone()),
+                Action::SaveMusicAs { name, data } if name.ends_with(".fcues") => Some(data.clone()),
                 _ => None,
             })
             .unwrap();

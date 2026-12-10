@@ -1,0 +1,147 @@
+# Unit tests of Kit's isometric rooms (games/kit/iso.asm), one or more
+# per public routine, with the cost each may take. They run on
+# Cogwhistle (games/cogwhistle), which includes the module: tests/unit.rs
+# in ferrite-games serves this file as Cogwhistle's tests/isometric.toml. In a
+# project of your own, copy it to tests/ and give [setup] your start-up
+# routine.
+#
+# Each test starts from the game loaded and stopped at its entry point,
+# then [setup]: Cogwhistle's `cw_init` (kit_init, sav_init, input_init,
+# iso_init): no objects, no room (the room's size 96 x 96 units). Object
+# records are 16 bytes at ISO_TAB (flags, x, y, z, w, d, h, kind, gfx,
+# then iso_frame's col, cols, top, lines, src). Flags: ISO_SHOWN 1,
+# ISO_STATIC 2, ISO_SOLID 4, ISO_PUSH 8, ISO_PUSHER 16, ISO_MOVED 128.
+# The exhaustive tests (the spike against the Rust reference, moves,
+# pushes, falls) are tests/iso.rs in ferrite-games.
+
+model = "48k"
+
+[setup]
+call = "_cw_init"
+max_tstates = 3000000
+
+[[test]]
+name = "iso_obj: slot 3's record"
+routine = "iso_obj"
+registers = { A = 3 }
+expect = { HL = "ISO_TAB+48" }
+max_cost = 41
+
+[[test]]
+name = "iso_init: no objects, the room 96 x 96"
+routine = "iso_init"
+memory = [{ address = "ISO_TAB", bytes = [0xFF, 0xFF] }, { address = "ISO_TAB+240", bytes = [0xFF] }]
+expect_memory = [{ address = "ISO_TAB", bytes = [0] }, { address = "ISO_TAB+240", bytes = [0] }, { address = "iso_xmax", bytes = [96, 96] }]
+max_cost = 24000
+
+[[test]]
+name = "iso_new: the porter's record into slot 2, moved"
+routine = "iso_new"
+registers = { A = 2, DE = "cw_kinds+20" }
+expect_memory = [{ address = "ISO_TAB+33", bytes = [0, 0, 0, 8, 8, 14, 2] }]
+max_cost = 440
+
+[[test]]
+name = "iso_mark: slot 1 moved"
+routine = "iso_mark"
+registers = { A = 1 }
+memory = [{ address = "ISO_TAB+16", bytes = [5] }]
+expect_memory = [{ address = "ISO_TAB+16", bytes = [133] }]
+max_cost = 79
+
+[[test]]
+name = "iso_hide: slot 1 neither drawn nor solid, erased at the next frame"
+routine = "iso_hide"
+registers = { A = 1 }
+memory = [{ address = "ISO_TAB+16", bytes = [5] }]
+expect_memory = [{ address = "ISO_TAB+16", bytes = [128] }]
+max_cost = 74
+
+[[test]]
+name = "iso_gfx: slot 1 shows another frame"
+routine = "iso_gfx"
+registers = { A = 1, DE = 0x1234 }
+memory = [{ address = "ISO_TAB+16", bytes = [5] }]
+expect_memory = [{ address = "ISO_TAB+16", bytes = [133] }, { address = "ISO_TAB+24", value = 0x1234, size = 2 }]
+max_cost = 112
+
+[[test]]
+name = "iso_move: stopped by the room's edge along x"
+routine = "iso_move"
+registers = { A = 0, E = 0xFC, C = 0 }
+memory = [{ address = "ISO_TAB", bytes = [5, 2, 14, 0, 8, 8, 12, 0] }]
+expect = { A = 5 }
+expect_memory = [{ address = "ISO_TAB+1", bytes = [0, 14] }]
+max_cost = 6000
+
+[[test]]
+name = "iso_move: a pusher pushes a crate 4 units along x"
+routine = "iso_move"
+registers = { A = 0, E = 4, C = 0 }
+memory = [{ address = "ISO_TAB", bytes = [21, 4, 14, 0, 8, 8, 12, 0] }, { address = "ISO_TAB+16", bytes = [13, 12, 12, 0, 12, 12, 12, 1] }]
+expect = { A = 16 }
+expect_memory = [{ address = "ISO_TAB+1", bytes = [8] }, { address = "ISO_TAB+17", bytes = [16] }]
+max_cost = 12000
+
+[[test]]
+name = "iso_move: not a pusher, the crate is a wall"
+routine = "iso_move"
+registers = { A = 0, E = 4, C = 0 }
+memory = [{ address = "ISO_TAB", bytes = [5, 4, 14, 0, 8, 8, 12, 0] }, { address = "ISO_TAB+16", bytes = [13, 12, 12, 0, 12, 12, 12, 1] }]
+expect = { A = 1 }
+expect_memory = [{ address = "ISO_TAB+1", bytes = [4] }, { address = "ISO_TAB+17", bytes = [12] }]
+max_cost = 8000
+
+[[test]]
+name = "iso_fall: down 4 in the air"
+routine = "iso_fall"
+registers = { A = 0, E = 0xFC }
+memory = [{ address = "ISO_TAB", bytes = [5, 40, 40, 10, 8, 8, 12, 0] }]
+expect = { A = 0 }
+expect_memory = [{ address = "ISO_TAB+3", bytes = [6] }]
+max_cost = 5000
+
+[[test]]
+name = "iso_fall: onto a crate's top"
+routine = "iso_fall"
+registers = { A = 0, E = 0xFC }
+memory = [{ address = "ISO_TAB", bytes = [5, 40, 40, 14, 8, 8, 12, 0] }, { address = "ISO_TAB+16", bytes = [13, 38, 38, 0, 12, 12, 12, 1] }]
+expect = { A = 1 }
+expect_memory = [{ address = "ISO_TAB+3", bytes = [12] }]
+max_cost = 5000
+
+[[test]]
+name = "iso_touch: the crate next to slot 0, then nothing"
+routine = "iso_touch"
+registers = { A = 0, E = 0 }
+memory = [{ address = "ISO_TAB", bytes = [5, 4, 14, 0, 8, 8, 12, 0] }, { address = "ISO_TAB+16", bytes = [13, 12, 12, 0, 12, 12, 12, 1] }]
+expect = { A = 1 }
+max_cost = 4600
+
+[[test]]
+name = "iso_touch: from slot 2 on, nothing touches"
+routine = "iso_touch"
+registers = { A = 0, E = 2 }
+memory = [{ address = "ISO_TAB", bytes = [5, 4, 14, 0, 8, 8, 12, 0] }, { address = "ISO_TAB+16", bytes = [13, 12, 12, 0, 12, 12, 12, 1] }]
+expect = { A = 255 }
+max_cost = 4600
+
+[[test]]
+name = "iso_frame: nothing moved, nothing drawn"
+routine = "iso_frame"
+expect = { A = 0 }
+max_cost = 1240
+
+[[test]]
+name = "iso_frame: the porter shown: one rectangle"
+routine = "iso_frame"
+memory = [{ address = "ISO_TAB", bytes = [129, 40, 40, 0, 8, 8, 14, 2] }, { address = "ISO_TAB+8", value = "cw_f_hero", size = 2 }]
+expect = { A = 1 }
+max_cost = 40000
+
+[[test]]
+name = "iso_room: the landing's 6 blocks, drawn"
+routine = "iso_room"
+registers = { HL = "cw_room_landing" }
+expect = { A = 6, flags = "NC" }
+max_cost = 1120000

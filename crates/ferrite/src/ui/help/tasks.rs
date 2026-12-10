@@ -22,14 +22,19 @@ tasks! {
         "Choose Edit source, make an edit, then choose Build & Run.",
         "Read Build output for the result. Open the first error to return to its source line.",
         "When you finish, choose File → Close project. You can reopen the game from Recent projects."]),
+    GAME_ASSETS => ("Use a sprite or song in your game", "project build assets import label music PT3 FCUES sprite ZXA screen binary include assets.h assets.bas", "Use in game connects an editable file to Build & Run.", [
+        "Open a game project. In Tracker, Piano roll or the graphics Asset editor choose Use in game…. To choose an existing file, open Project → Game assets → Add asset….",
+        "Choose a project filename and a game label, such as title_music. Save the song or sprite after each edit, then choose Build & Run.",
+        "Assembly uses the label directly. C includes assets.h and BASIC includes assets.bas. Sending the tune to a player or drawing the sprite is part of your game.",
+        "Project → Game assets shows the linked byte count after a build. Click a label to rename it or remove it from the build while keeping its file."]),
     ANTHOLOGY => ("Play and edit an anthology game", "anthology collection example source projects twenty games learn game kit bare assembly BASIC C", "Each game includes editable source and a ferrite-game.toml that opens directly in Studio.", [
         "Open the games/anthology folder in the source checkout or the installed example collection. Keep the shared support folders beside the game folders.",
         "Choose File → Open project… and select the ferrite-game.toml in a game’s folder. Choose Build & Run, then click the Spectrum picture to use the game’s keys.",
         "Choose Edit source to change a rule. Build & Run again to play your version. If the installed examples are read-only, copy the game collection to a writable folder first."]),
     WORKSPACE => ("Arrange the Studio and Spectrum", "layout monitor dock second display screen back default keyboard focus", "Drag the divider to give the tool or the Spectrum more room.", [
-        "Choose Music studio or Graphics studio from Tools. Workspace places the Spectrum on either side.",
-        "Choose Spectrum in separate window and move the window to your second display. Dock Spectrum brings it back.",
-        "Back to Studio returns to the coding layout. View → Reset layout restores the default docks."]),
+        "Open a tab from Tools → Music or Tools → Graphics. Drag its header to the left, right or bottom dock, or right-click the header and choose a dock.",
+        "Choose View → Spectrum in separate window and move the window to your second display. Dock Spectrum brings it back.",
+        "Ferrite remembers your arrangement. Choose View → Reset layout to restore the default docks."]),
     PLAY => ("Open and control a Spectrum game", "play keyboard keys joystick focus tape load emulator", "Click the Spectrum picture to send it your keyboard input.", [
         "Choose File → Open and select a tape, disk or snapshot, or choose a title in the Library.",
         "Open Help → This game's controls to see its keys. Select a joystick in Input when the game needs one.",
@@ -39,7 +44,7 @@ tasks! {
         "Search for a title or narrow the filters. Scroll the collection to see further matches.",
         "Select a title, check its machine and file, and choose Play. The game's instructions open separately when available."]),
     TRACKER => ("Insert or change a tracker note", "music tracker mouse pitch melody row instrument note off replace clear delete", "Click a note cell, then click the pitch on the little piano.", [
-        "In Music Studio choose Tracker. Find the row and the note column under A, B or C.",
+        "Choose Tools → Music → Tracker. Find the row and the note column under A, B or C.",
         "Click the note cell. Pick an octave and click a white or black key to insert or replace the pitch.",
         "Choose Clear to remove the event, or Note off to silence the channel at that row. Choose Pattern to hear it."]),
     ROLL => ("Draw notes and drums on the piano roll", "music percussion pitch vertical horizontal scroll mouse kick snare hat timeline", "Drag a note to move it and right-click to remove it.", [
@@ -47,7 +52,7 @@ tasks! {
         "Scroll up or down for pitches. Shift plus the wheel scrolls through time. Follow playback keeps the playing row visible.",
         "Under Sound choose Kick, Snare or Hi-hat. Click the note grid where the hit should fall. Play the pattern to hear it."]),
     PIANO => ("Audition a pitch on the keyboard", "music piano octave keys live tuning frequency", "The piano lets you hear the selected pitch before entering a note.", [
-        "Open Piano in Music Studio, or show Keyboard in the workspace menu.",
+        "Choose Tools → Music → Piano. Dock the keyboard beside Tracker or Piano roll to keep both visible.",
         "Click a white or black key and watch the last-played note. Change octave to move the typing keyboard's range.",
         "Enter a note in Tracker or Piano roll when you want to keep it in the song."]),
     SCOPES => ("Watch a song play on the scopes", "music oscilloscope analyzer analyser spectrum waveform spectrogram registers sound playback", "Start playback to see the waveform and pitch content of the sound you are hearing.", [
@@ -55,7 +60,7 @@ tasks! {
         "Use Spectrum for the current frequency balance and Spectrogram for its change over time.",
         "After stopping, use the frame control to inspect a moment in the captured performance."]),
     MACHINES => ("Compare two sound machines", "music AY 128K beeper 48K A/B audition mixer mute solo", "Compare a tune on the intended machine before exporting it.", [
-        "Choose Machines in Music Studio and select the target for A and B.",
+        "Choose Tools → Music → Machines and select the target for A and B.",
         "Play your material on each target. Mute or solo channels to isolate the sound you are comparing.",
         "Open Scopes to inspect waveforms and registers. A stock 48K uses the beeper and a 128K includes the AY."]),
     SAMPLE => ("Shape an AY instrument", "music sample volume tone noise envelope instrument ticks loop", "A tracker sample is a sequence of AY settings, including volume, tone and noise.", [
@@ -73,37 +78,37 @@ tasks! {
     CUES => ("Share instruments across game music cues", "music cue bank title stage loop game over fcues shared instrument", "A cue bank lets several tunes use the same instruments.", [
         "Open Cues and choose Create bank from this song. Give the current cue a name and use Add cue for the next piece.",
         "Switch cues with the cue selector and audition each one after editing a shared instrument.",
-        "Save bank… writes the editable .fcues file. Export cue bank .asm… produces the game data."]),
+        "Use in game… connects the editable bank to the game build. Save bank… also writes a standalone .fcues file."]),
     MUSIC_EXPORT => ("Save a tune and use it in a project", "music PT3 save reopen export player AY WAV tape MIDI", "Keep the editable song as well as any audio you render.", [
         "Use .pt3… to write the current song. For multiple cues with shared instruments, use Save bank… in Cues.",
         "Use Open… to reopen the saved file and play the same position to check the result.",
         "Use Export for player source, a playable tape or WAV audio, according to what the game or listener needs."]),
     COMPOSE => ("Audition a co-composer proposal", "music AI prompt algorithmic compose phrase regenerate discard apply", "Audition the draft before applying it to the tracker.", [
-        "Open Co-composer in Music Studio. Describe the mood, rhythm or phrase in its prompt field.",
+        "Choose Tools → Music → Co-composer. Describe the mood, rhythm or phrase in its prompt field.",
         "Select the generator and produce a draft. Audition the proposed phrase against the current song.",
         "Discard it to try another draft, or apply the one you want and inspect its notes in the tracker."]),
     CONVERT => ("Convert a picture to a Spectrum screen", "graphics converter PNG JPEG GIF SCR dithering 8×8 clash attributes", "Check the full-size Spectrum preview around cell boundaries before saving.", [
-        "In Graphics Studio choose Image converter → Open picture… and select the source image.",
+        "Choose Tools → Graphics → Image converter, then Open picture… and select the source image.",
         "Adjust the conversion while comparing the source and the Spectrum colours. On the classic ULA each 8×8 cell shares its ink and paper.",
         "Choose Send to the emulator for an in-machine check, or Save .scr… to keep the screen."]),
     SPRITES => ("Draw and export a masked sprite", "graphics paint transparent mask sprite frame export Kit", "Preview the mask over a contrasting background to spot opaque corners.", [
-        "In Graphics Studio open Sprites and choose the sprite you want to edit.",
+        "Choose Tools → Graphics → Sprites and choose the sprite you want to edit.",
         "Paint its visible pixels and edit its mask. Inspect the edges against the background.",
         "Choose Export and the format your project uses. Keep an editable asset for revisions."]),
     ANIM => ("Animate a sprite and retain its timing", "graphics Aseprite atlas JSON animation frame duration hold trim pivot hotspot tags PNG", "Unequal frame holds can give a walk a planted foot and a quick passing pose.", [
-        "In Graphics Studio → Editor, open a .zxa or .anim document. Choose Import… → Aseprite animation… and pick the atlas JSON with its companion PNG.",
+        "In Tools → Graphics → Asset editor, open a .zxa or .anim document. Choose Import… → Aseprite animation… and pick the atlas JSON with its companion PNG.",
         "Review the import before applying it. Inspect the frame order, holds and alignment while the animation plays.",
         "Save and reopen the asset. Export the version your game uses and check the animation at game size."]),
     TILES => ("Cut a reusable tile set", "graphics tiles cutter sheet atlas image duplicate map", "Set the cell size to match the source sheet before cutting tiles.", [
-        "Open Tiles in Graphics Studio and load the source picture.",
+        "Choose Tools → Graphics → Tiles and load the source picture.",
         "Choose the tile dimensions and inspect the set, especially repeated tiles and cell boundaries.",
         "Export the tile data and map you need. Use the room editor for an editable game layout."]),
     ROOMS => ("Bring a Tiled room into the game", "graphics Tiled TMJ TSJ map import tileset objects entities exits rooms spawn play", "An editable map retains tiles and object positions, so test both after import.", [
-        "In Graphics Studio → Editor, open a .zxa or .anim document and choose Import… → Tiled room…. Keep its external tileset and image beside it at the paths recorded by Tiled.",
+        "In Tools → Graphics → Asset editor, open a .zxa or .anim document and choose Import… → Tiled room…. Keep its external tileset and image beside it at the paths recorded by Tiled.",
         "Review the preview and any unsupported features before applying. Inspect empty cells, the player start and exits.",
         "Save and reopen the asset, then use Play from here in the room editor to check the placement."]),
     FONT => ("Edit a Spectrum character font", "graphics UDG CHARS font glyph typeface character bitmap", "Test several neighbouring letters together to check their spacing.", [
-        "Open Font in Graphics Studio. Start with a font file or import an image of the glyphs.",
+        "Choose Tools → Graphics → Font. Start with a font file or import an image of the glyphs.",
         "Select a character, paint its 8×8 pixels and review the text preview.",
         "Export the font data and point the game at the exported table."]),
     CLASH => ("Inspect pixels and colour clash", "graphics pixel art palette ink paper flash bright clash attribute cell", "One bright flag and one ink/paper pair apply to a whole classic Spectrum cell.", [
@@ -153,14 +158,15 @@ tasks! {
     SETTINGS => ("Find a setting and recover the layout", "settings preferences default studio layout reset text size restore", "Use View → Reset layout if a dock or editor has been moved out of sight.", [
         "Open File → Settings and search for the behaviour you want to change.",
         "Check whether the setting applies to this game or to the defaults.",
-        "Use View to adjust text size or reset the docks. Back to Studio leaves a creative workspace."]),
+        "Use View to adjust text size or reset the docks. Right-click a tab header to move it to another dock."]),
     OPERATOR => ("Operate Ferrite as an AI assistant", "agent operator guide host guest MCP tools provider CLI machine workflow", "The operator guide is available inside Studio and through the local MCP server.", [
         "Open Help → Documentation and choose Studio and Spectrum. Read the Ferrite AI operator guide for the differences between the host, the game project and the guest.",
-        "In a tool-enabled Designer session, call project_info and read_manual with topic studio. Use screenshot for the guest or attach the current Studio window for studio_view.",
+        "In a tool-enabled Designer session, call project_info, then search read_manual for a subject or Kit symbol. Find specialist operations with find_tools. Use screenshot for the guest or attach the current Studio window for studio_view.",
         "Follow the project learning loop to build and play Candle Census, or the host learning loop to drive the Studio and verify the visible result."]),
-    DESIGNER => ("Review an AI proposal", "AI designer credentials provider CLI prompt proposal context screenshot patch apply review", "Read the proposed changes and their cost before applying them.", [
+    DESIGNER => ("Review an AI proposal", "AI designer Gemini CLI Google login Ollama LM Studio llama.cpp local model credentials provider CLI prompt proposal context screenshot patch apply review", "Read the proposed changes and their cost before applying them.", [
         "Open the project before starting the AI designer so the request has the right game context.",
-        "Select the provider and review what will be sent. Describe the goal and the behaviour you expect.",
+        "Choose Brain. For Ollama, LM Studio or llama.cpp, start the local server and choose Find models, or type the tool-calling model ID. For Gemini CLI, sign in with Google in the gemini terminal app and select Gemini CLI in Brain. For a hosted API, expand API key.",
+        "Ask which machine and source file the project uses. The Designer can read the manifest and Ferrite manual. Enable Model accepts images for a vision model.",
         "Inspect the proposal, accept or reject it, and build and run the result."]),
     PLAYTEST => ("Run a repeatable playtest", "playtest robot steered input game test replay report", "Repeat the same inputs on the same machine when comparing two builds.", [
         "Load the project or build and select the intended Spectrum model.",
@@ -195,6 +201,23 @@ pub(in crate::ui) fn for_tab(tab: TabId) -> Task {
         Memory | Graphics | MemBudget => MEMORY,
         Profiler | Budget | Stats => PERF,
         SoundChip => SCOPES,
+        Tracker => TRACKER,
+        PianoRoll => ROLL,
+        Piano => PIANO,
+        Machines => MACHINES,
+        Scopes => SCOPES,
+        Samples => SAMPLE,
+        Ornaments => ORNAMENT,
+        BeeperEffects => BEEPER,
+        MusicExport => MUSIC_EXPORT,
+        Cues => CUES,
+        Composer => COMPOSE,
+        SignalMonitors => SCOPES,
+        ImageConverter => CONVERT,
+        Sprites => SPRITES,
+        AssetEditor => ANIM,
+        Tiles => TILES,
+        Font => FONT,
         Studio => ANIM,
         Export => GRAPHICS_EXPORT,
         SpriteImport => SPRITES,

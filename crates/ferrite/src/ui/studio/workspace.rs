@@ -95,7 +95,7 @@ mod tests {
         let saved = h.cfg.ui.layout.clone();
         h.ui.open_tab(TabId::Music);
         assert!(h.run("wait 3\nexpect visible music", 20).is_empty());
-        h.ui.show_sprite_editor();
+        h.ui.open_tab(TabId::Studio);
         let errors = h.run("wait 3\nexpect text \"Graphics Studio\"\nexpect visible studio\nexpect hidden music\nclick \"Back to Studio\"\nwait 3\nexpect visible project", 50);
         assert!(errors.is_empty(), "{errors:?}");
         let now = &h.cfg.ui.layout;

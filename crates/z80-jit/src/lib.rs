@@ -449,6 +449,10 @@ impl Engine for LlvmEngine {
     fn name(&self) -> &'static str {
         "LLVM"
     }
+
+    fn compiled_calls(&self) -> u64 {
+        self.inner.stats.calls
+    }
 }
 
 /// `z80::Bus` for the interpreted path: memory through the map pointers,

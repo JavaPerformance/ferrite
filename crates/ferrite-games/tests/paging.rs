@@ -1,9 +1,9 @@
 //! 128K paging and the frame interrupt (games/kit/core.asm, "Paging").
 //!
-//! Kit 1's `page_c000` and `show_screen` wrote port $7FFD between DI and
+//! the base Kit's `page_c000` and `show_screen` wrote port $7FFD between DI and
 //! EI, about 50 T with interrupts off: longer than the interrupt pulse
 //! (36 T on the 128K, 32 T on the +2A/+3), so a call made just before the
-//! frame interrupt lost it (docs/kit2/PLAN.md, experiment E4: 21 of 160
+//! frame interrupt lost it (21 of 160
 //! entry points on the 128K, 25 on the +3). The Kit now never turns
 //! interrupts off to page. These tests enter the routines at every T-state
 //! in the 240 T before the frame interrupt, in the real machine with the
@@ -40,7 +40,7 @@ const WINDOW: u32 = 240;
 /// The 128K models (the Kit pages on all of them).
 const MODELS_128: [Model; 5] = [Model::Spectrum128k, Model::SpectrumPlus2, Model::SpectrumPlus2A, Model::SpectrumPlus3, Model::Pentagon128];
 
-/// Kit 1's paging routines before the fix (games/kit/core.asm until
+/// the base Kit's paging routines before the fix (games/kit/core.asm until
 /// 2026-12-06), with `bank_port` holding the whole port value.
 const OLD_ROUTINES: &str = "
 old_page_c000:

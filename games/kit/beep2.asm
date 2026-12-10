@@ -1,10 +1,10 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - beep2 (b2_): two-voice beeper music for the 48K.
+; Ferrite Game Kit - beep2 (b2_): two-voice beeper music for the 48K.
 ; Title and menu music: the song plays while b2_play runs, taking all of
 ; the CPU, with interrupts off. Songs come from zx-music's AY-to-beeper
 ; converter (zx_music::beeper_music::to_beeper, then to_asm, to_c or
 ; to_basic; the studio's music tab plays them: "48K beeper"), so a 128K
-; tune and its 48K version are one song. docs/kit2/BEEPER.md has more.
+; tune and its 48K version are one song. docs/kit/BEEPER.md has more.
 ;
 ;       ld hl,song_title        ; zx-music export (any address)
 ;       ld de,title_hook        ; called once a tick (50 Hz); 0 = stop on
@@ -48,7 +48,7 @@
 ; or the music is flat or sharp by about 2.5 cents per 100 T off. A hook
 ; that needs longer work stops the music, does it and calls b2_cont.
 ;
-; The 48K sound rule (docs/kit2/BEEPER.md): music only ever uses time
+; The 48K sound rule (docs/kit/BEEPER.md): music only ever uses time
 ; that animation and gameplay leave free. b2_play takes the CPU, so it is
 ; for screens that stand still. A screen that moves on the 128K plays b2_
 ; in frame_sync's idle time instead, until the frame's interrupt (the

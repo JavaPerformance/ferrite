@@ -1,9 +1,9 @@
 ; =====================================================================
-; K6's scrolling spike (docs/kit2/K6.md, "The spike"): prototypes of the
-; modes in docs/kit2/PLAN.md §4.11, measured before scroll.asm was
+; K6's scrolling spike (docs/kit/SCROLLING.md, "The spike"): prototypes of the
+; scrolling modes, measured before scroll.asm was
 ; written. A stand-alone program (no Kit): IM 2 with an empty interrupt
 ; routine; each mode is set up, then run for STEPS updates, one an
-; interrupt. crates/ferrite-games/tests/kit6_spike.rs times every update
+; interrupt. crates/ferrite-games/tests/scrolling_spike.rs times every update
 ; (from spike_call to spike_back) on the 48K and the 128K, contention
 ; included, and checks every mode's picture against a Rust model.
 ;

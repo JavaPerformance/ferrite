@@ -112,6 +112,25 @@ pub enum TapeCmd {
     Eject,
 }
 
+impl TapeCmd {
+    /// Apply a deck control and acknowledge Play only if the tape can run.
+    pub fn apply(self, machine: &mut zx::Machine) -> Option<Event> {
+        match self {
+            Self::Play => {
+                machine.tape_play();
+                if machine.tape_summary().is_some_and(|t| t.playing) {
+                    return Some(Event::TapePlaying);
+                }
+            }
+            Self::Stop => machine.tape_stop(),
+            Self::Rewind => machine.tape_rewind(),
+            Self::Seek(block) => machine.tape_seek(block),
+            Self::Eject => machine.tape_eject(),
+        }
+        None
+    }
+}
+
 pub enum Command {
     /// Spectrum keys held on the PC keyboard (bit per `zx::Key`).
     Keys(u64),
@@ -314,6 +333,8 @@ pub enum Event {
     DebugStop(Option<zx::StopReason>),
     /// `StopAtFrame` reached.
     Stopped(u64),
+    /// The user pressed Play and the deck is playing.
+    TapePlaying,
     /// `RestartTape` done: how the tape now starts (None on the 48K models).
     TapeRestarted(Option<zx::TapeStart>),
     /// Bytes from the Interface 1's RS232 port.
@@ -1543,12 +1564,8 @@ impl Emu {
                 self.update_resume_threshold();
             }
             Command::Tape(t) => {
-                match t {
-                    TapeCmd::Play => self.machine.tape_play(),
-                    TapeCmd::Stop => self.machine.tape_stop(),
-                    TapeCmd::Rewind => self.machine.tape_rewind(),
-                    TapeCmd::Seek(b) => self.machine.tape_seek(b),
-                    TapeCmd::Eject => self.machine.tape_eject(),
+                if let Some(event) = t.apply(&mut self.machine) {
+                    self.shared.event(event);
                 }
                 self.tape_dirty = true;
             }

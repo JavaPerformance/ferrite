@@ -465,7 +465,7 @@ fn asm_reach(
 /// could be banked (M8.1; `None`: it may go into a bank). A function that
 /// reaches hand-written code, directly or through compiled functions, or
 /// calls through a function pointer stays: that code may page $C000
-/// itself (the Kit's double buffer pages bank 7 there, Sprites 2 bank 0)
+/// itself (the Kit's double buffer pages bank 7 there, Sprites bank 0)
 /// or expect a bank there (the back screen, sprite data, glyph planes,
 /// the mirror), and in a bank it would run with its own bank at $C000
 /// instead (Glimmerwood 2 with `banks = [1]` crashed in spr2_blit).

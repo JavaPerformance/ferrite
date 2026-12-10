@@ -769,9 +769,9 @@ the originals.
 
 The whole `ferrite-games` suite was run with the final emulator. Showcase
 (all 17 tests, including `release_tapes_match_the_sources`), gauges,
-hwtest, kit, kit3, kit4, kit_basic, kit_c and swarm pass. Two tests fail
+hwtest, kit, sprite_actors, tile_maps, kit_basic, kit_c and swarm pass. Two tests fail
 because of Kit work that was going on at the same time: Rooms' picture test,
-and kit5's temporary `zz_strip_tmp`, which needs an environment variable.
+and front_end's temporary `zz_strip_tmp`, which needs an environment variable.
 The Kit work also rewrote the Swarm and Rooms goldens; these fixes did
 not. On both, the trapped load and the real-signal load give
 the same RAM at `_main` and the same picture 50, 700, 3,000, 6,000 and
@@ -989,13 +989,13 @@ a blank-screen hang (trap and exact alike).
 $FF in both "banks", so the paging test sees no change. Measured with
 `tests/frame.rs` (`fr_detect_names_every_model`, which prints it): on
 the 16K `fr_detect` answers 5 but `machine` stays 1. That is not
-harmless as docs/kit2/PROGRESS.md says: `db_enable` turns double
+harmless here because `db_enable` turns double
 buffering on (drawing into a bank 7 that is not there), `snd_init` takes
 the AY path (silence on a 16K, no beeper) and `bankres` tries bank
-copies. Not changed here: Kit 1 must stay bit-identical
-(`kit1_identity.rs`, Glimmerwood's release tapes) and `frame.asm` is in
+copies. Not changed here: the base Kit must stay bit-identical
+(`kit_image_identity.rs`, Glimmerwood's release tapes) and `frame.asm` is in
 HWTEST, whose goldens must not change. Suggested fix for the Kit's
-owner: in `fr_detect`'s 16K branch also store 0 in `machine` (Kit 2
+owner: in `fr_detect`'s 16K branch also store 0 in `machine` (Kit
 programs call it), or an opt-in `IFDEF` RAM test at $C000 in
 `kit_detect`.
 
@@ -1114,7 +1114,7 @@ signal, LD-BYTES returns from the code block at the same frame as on a
 deck started at the same moment, within 30 T. With the trap, it returns
 at the same T-state of the frame, within 100 T. Without the change, the
 real signal is 18 frames and 12,945 T late. `crates/zx` and `zx-tape`
-passed with the change, as did Kit, `kit1_identity` and showcase.
+passed with the change, as did Kit, `kit_image_identity` and showcase.
 
 **Why it is not applied:** `hwtest::every_model` fails on the Pentagon
 golden. The hardware test's real-signal load has a BASIC loader between

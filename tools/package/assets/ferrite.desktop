@@ -1,10 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Ferrite
+Name=Ferrite Studio
 GenericName=ZX Spectrum emulator
 Comment=Cycle-exact ZX Spectrum emulator and game studio
 Exec=ferrite %F
 Icon=ferrite
+StartupWMClass=ferrite
 Terminal=false
 Categories=Game;Emulator;Development;
 MimeType=application/x-spectrum-tape;application/x-zx-snapshot;

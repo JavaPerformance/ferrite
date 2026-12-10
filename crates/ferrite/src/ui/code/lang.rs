@@ -1656,7 +1656,7 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
     }
 
-    /// A deliberate error typed into a real game (C, C on Kit 2, BASIC):
+    /// A deliberate error typed into a real game (C, C on Kit, BASIC):
     /// after the debounce the check puts a squiggle at the name's span,
     /// with the message as its tooltip; the error gutter has it.
     #[test]

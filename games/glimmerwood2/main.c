@@ -1,9 +1,9 @@
-/* Glimmerwood 2: Glimmerwood (games/showcase, asm) rebuilt in C on Kit 2.
+/* Glimmerwood 2: Glimmerwood (games/showcase, asm) rebuilt in C on Kit.
    The rules are the original's, routine for routine (game.asm, enemies.asm,
    light.asm, hud.asm): the same arithmetic on the same bytes, the same
    calls of rand in the same order, so a replay of the same controls gives
    the same game (tests/glimmerwood2.rs plays one into both). The Kit draws
-   (Sprites 2: Pip and five creatures, painted as the original paints
+   (Sprites: Pip and five creatures, painted as the original paints
    them; the background queue for the light), the K5 front end runs the
    title, menus, hi-scores and the attract mode. Design: README.md. */
 #include <stdint.h>

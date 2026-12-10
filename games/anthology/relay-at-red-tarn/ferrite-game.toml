@@ -7,3 +7,9 @@ source = "main.asm"
 entry = "start"
 formats = ["tap", "tzx"]
 compress = false
+
+[controls]
+start = "Space starts or retries"
+move = "O/P walk west/east, Q/A walk north/south"
+action = "Space plants or reads a signal"
+title = "R returns to the instructions"

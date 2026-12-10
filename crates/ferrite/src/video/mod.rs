@@ -247,13 +247,23 @@ pub enum Outcome {
     Skipped,
 }
 
+/// Receives pixels, dimensions and their publication number together, while the
+/// caller holds its framebuffer lock.
+pub type FrameSink<'a> = dyn FnMut(&[u32], u32, u32, u64) + 'a;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct FrameKey {
+    seq: u64,
+    size: (u32, u32),
+    mono: bool,
+}
+
 /// One frame of input to [`Renderer::render`].
 pub struct FrameInput<'a> {
     /// Hands the newest framebuffer (0xFFRRGGBB pixels, width, height) to
     /// the callback it is given. Its width is 352 for most models and 704
     /// on the Timex TC2048; the picture's shape is the same.
-    #[allow(clippy::type_complexity)]
-    pub framebuffer: &'a mut dyn FnMut(&mut dyn FnMut(&[u32], u32, u32)),
+    pub framebuffer: &'a mut dyn FnMut(&mut FrameSink<'_>),
     pub display: &'a DisplaySettings,
     /// Where the picture goes (physical pixels; `None` = the whole target).
     /// The studio's docks take the rest of the window.
@@ -264,12 +274,9 @@ pub struct FrameInput<'a> {
     pub meta: FrameMeta,
 }
 
-/// The per-frame record (CRT.md 11.2). Without a sequence number a frame
-/// counts as new when its pixels changed.
+/// Timing and display controls for a presentation (CRT.md 11.2).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FrameMeta {
-    /// The emulated frame's number.
-    pub seq: Option<u64>,
     /// The picture jumped (reset, rewind, snapshot load): the frame
     /// history starts again.
     pub discontinuity: bool,
@@ -324,8 +331,8 @@ pub struct Renderer {
     frame_counter: u32,
     /// The signal-side images (made at the first frame).
     signal: Option<SignalImages>,
-    /// The newest frame's identity (its number, or a hash of its pixels).
-    last_frame: Option<u64>,
+    /// The most recent publication uploaded to the raw image ring.
+    last_frame: Option<FrameKey>,
     /// The parameters the newest decoded image was made with.
     last_params: Option<TvParams>,
     /// Mean linear light of the newest frame (raster bloom).
@@ -681,21 +688,24 @@ impl Renderer {
             let last_key = self.last_frame;
             let mut key = last_key;
             let meta = input.meta;
+            let mut restart_history = meta.discontinuity;
             let want_light = input.display.crt.raster_bloom > 0.0;
             let mono = input.display.mono;
             let mut avg_light = None;
-            (input.framebuffer)(&mut |px: &[u32], w: u32, h: u32| {
+            (input.framebuffer)(&mut |px: &[u32], w: u32, h: u32, seq: u64| {
                 let n = (w * h) as usize;
                 if n == 0 || px.len() < n {
                     return;
                 }
                 size = (w, h);
-                let k = match meta.seq {
-                    Some(s) => s ^ ((w as u64) << 48),
-                    None => frame_hash(&px[..n], w),
-                } ^ ((mono as u64) << 47); // switching black and white re-uploads
-                if Some(k) == last_key {
+                let k = FrameKey { seq, size, mono };
+                if Some(k) == last_key && !restart_history {
                     return;
+                }
+                // Flicker detection compares consecutive frames, including identical
+                // pictures. Redrawing one publication never advances this history.
+                if let Some(prev) = last_key {
+                    restart_history |= seq != prev.seq.wrapping_add(1) || prev.mono != mono || prev.size != size;
                 }
                 if frame.staging.size < (n * 4) as u64 {
                     match gpu.create_buffer((n * 4) as u64, avk::BufferUsageFlags::TRANSFER_SRC) {
@@ -766,7 +776,7 @@ impl Renderer {
                 }
             }
             let signal = self.signal.as_mut().unwrap();
-            if meta.discontinuity {
+            if restart_history {
                 signal.restart();
             }
             let sig_fresh = signal.sig_fresh();
@@ -1262,8 +1272,6 @@ impl Drop for Renderer {
     }
 }
 
-/// A frame's identity when the caller gives no number: a 64-bit hash of
-/// its pixels and width (four lanes, so it costs tens of microseconds).
 /// Persistence time of the red and blue phosphors against green's.
 const PERSIST_RED: f32 = 1.5;
 const PERSIST_BLUE: f32 = 0.6;
@@ -1277,23 +1285,6 @@ fn mean_light(px: &[u32]) -> f32 {
         n += 1;
     }
     sum / n.max(1) as f32
-}
-
-fn frame_hash(px: &[u32], w: u32) -> u64 {
-    const K: u64 = 0x9E37_79B9_7F4A_7C15;
-    let mut lanes = [K ^ w as u64, K.rotate_left(17), K.rotate_left(31), K.rotate_left(47)];
-    let (chunks, rest) = px.as_chunks::<8>();
-    for c in chunks {
-        for (i, lane) in lanes.iter_mut().enumerate() {
-            let v = c[2 * i] as u64 | (c[2 * i + 1] as u64) << 32;
-            *lane = (*lane ^ v).wrapping_mul(0x0100_0000_01B3).rotate_left(29);
-        }
-    }
-    let mut h = lanes.iter().fold(px.len() as u64, |h, &l| (h ^ l).wrapping_mul(K).rotate_left(23));
-    for &v in rest {
-        h = (h ^ v as u64).wrapping_mul(K);
-    }
-    h ^ (h >> 29)
 }
 
 /// View a framebuffer as bytes (little-endian 0xFFRRGGBB = B, G, R, A).

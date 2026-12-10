@@ -520,7 +520,6 @@ impl LibraryWindow {
                 self.search(cfg, 0, false);
             }
         }
-        // docs/studio/ux/LIBRARY-UX.md (ui/library_layout.rs).
         self.layout(ui, cfg);
         actions.append(&mut self.out);
     }
@@ -1716,7 +1715,8 @@ mod pane_tests {
         assert!(cols >= 2, "{cols}");
         let id = |p: &Pane, i: usize| p.win.card_id(&p.cfg, i);
         // A click in the pane earlier gave it the keys; the pointer is gone.
-        p.win.local.focused = true;
+        let grid = egui::Id::unique(layout::GRID_ID);
+        p.ctx.memory_mut(|m| m.request_focus(grid));
         p.key(w, egui::Key::ArrowRight);
         assert_eq!(p.win.local.cursor, id(&p, 0), "the first arrow focuses the first card");
         assert!(p.ctx.memory(|m| m.has_focus(egui::Id::unique(layout::GRID_ID))), "the grid holds the keys");
@@ -1738,11 +1738,21 @@ mod pane_tests {
         assert_eq!(p.win.selected, id(&p, 1), "wide, open details follow the focused card");
         p.actions.clear();
         p.key(w, egui::Key::Enter);
-        assert!(
-            p.actions.iter().any(|a| matches!(a, Action::OpenLocal { .. })),
-            "Enter plays: {:?}",
-            p.actions.iter().map(|a| format!("{a:?}")).collect::<Vec<_>>()
-        );
+        let path = p.actions.iter().find_map(|a| match a {
+            Action::OpenLocal { path, member: None } => Some(path),
+            _ => None,
+        }).expect("Enter plays the selected local file");
+        let mut machine = zx::Machine::new(zx::Model::Spectrum48k);
+        let info = machine.load_file(path.to_str().unwrap(), &std::fs::read(path).unwrap()).unwrap();
+        // The launching grid stays visible. Its old click must not reclaim the keyboard.
+        p.win.local.focused = true;
+        let mut studio = super::super::Ui::new();
+        studio.focus.set(&p.ctx, crate::ui::focus::Owner::Tool);
+        studio.media_loaded(&p.ctx, info.kind);
+        assert!(studio.focus.spectrum_has_keys());
+        p.frame(w, Vec::new());
+        assert!(p.ctx.memory(|m| m.focused().is_none()), "the Library reclaimed focus after Play");
+        p.ctx.memory_mut(|m| m.request_focus(grid));
         p.key(w, egui::Key::Escape);
         assert_eq!(p.win.selected, None, "Esc closes the details");
         // `/` focuses the search (and is not typed into it); Esc gives the

@@ -1,7 +1,7 @@
 # Rooms' sprites: Pip (the player, 8 x 14 like its body in the physics),
 # the crawler and the bat (enemies), the lift (a moving platform). The
 # studio's animation editor opens this file; ferrite_games::rooms builds
-# the Sprites 2 frames from it (gen/sprites.asm, in the mirror region).
+# the animation frames from it (gen/sprites.asm, in the mirror region).
 # Rows: # ink, . paper (opaque), space transparent; `outline` makes the
 # mask from the ink with a one-pixel border. Left-facing frames are
 # build-time mirrors (drawn at full speed).

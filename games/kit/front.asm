@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 5 - front (fe_): a whole front end on scene, ui,
+; Ferrite Game Kit - front (fe_): a whole front end on scene, ui,
 ; hiscore, replay and save: the title page with its menu (start,
 ; controls, redefine keys, hi-scores, save and load the scores), the
 ; hi-score page, hi-score entry after a game, and the attract mode,

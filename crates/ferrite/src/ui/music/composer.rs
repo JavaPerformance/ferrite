@@ -5,7 +5,7 @@ use crate::config::AiCfg;
 pub(in crate::ui) struct ComposerEnv<'a> {
     pub ai: &'a mut AiCfg,
     pub overview: &'a str,
-    pub designer_key: Option<&'a str>,
+    pub designer_key: Option<(super::providers::Hosted, &'a str)>,
 }
 use serde_json::{Value, json};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -41,8 +41,8 @@ pub(super) struct Composer {
     message: String,
 }
 
-fn post(agent: &ureq::Agent, api: &str, body: Value) -> Result<Value, String> {
-    let address = format!("http://127.0.0.1:11434/api/{api}");
+fn post(agent: &ureq::Agent, port: u16, api: &str, body: Value) -> Result<Value, String> {
+    let address = format!("http://127.0.0.1:{port}/api/{api}");
     let mut response = agent
         .post(address)
         .header("Content-Type", "application/json")
@@ -53,6 +53,7 @@ fn post(agent: &ureq::Agent, api: &str, body: Value) -> Result<Value, String> {
 }
 
 pub(super) fn ollama(
+    port: u16,
     model: &str,
     prompt: &str,
     image: Option<&[u8]>,
@@ -65,7 +66,7 @@ pub(super) fn ollama(
         .timeout_global(Some(Duration::from_secs(150)))
         .build()
         .new_agent();
-    let info = post(&agent, "show", json!({"model": model}))?;
+    let info = post(&agent, port, "show", json!({"model": model}))?;
     let model_info = info.get("model_info").and_then(Value::as_object);
     if info.get("remote_host").and_then(Value::as_str).is_some_and(|s| !s.is_empty())
         || info.get("remote_model").and_then(Value::as_str).is_some_and(|s| !s.is_empty())
@@ -89,7 +90,7 @@ pub(super) fn ollama(
     if let Some(bytes) = image {
         body["images"] = json!([crate::release::inlay::base64(bytes)]);
     }
-    post(&agent, "generate", body)?["response"]
+    post(&agent, port, "generate", body)?["response"]
         .as_str()
         .map(str::to_owned)
         .ok_or_else(|| "Ollama returned no composition.".into())
@@ -114,18 +115,7 @@ fn parse_notes(answer: &str) -> Result<Events, String> {
 
 impl MusicStudio {
     pub(in crate::ui) fn view_name(&self) -> &'static str {
-        match self.tab {
-            super::Tab::Tracker => "Tracker",
-            super::Tab::Cues => "Cues",
-            super::Tab::PianoRoll => "Piano roll",
-            super::Tab::Piano => "Piano",
-            super::Tab::Machines => "Machines",
-            super::Tab::Analysis => "Analysis",
-            super::Tab::Samples => "Samples",
-            super::Tab::Ornaments => "Ornaments",
-            super::Tab::Effects => "Beeper effects",
-            super::Tab::Export => "Export",
-        }
+        self.tab.info().title
     }
 
     pub(in crate::ui) fn capture_pending(&self) -> bool {
@@ -181,8 +171,7 @@ impl MusicStudio {
             .map(|(m, _)| m)
             .unwrap_or_default();
         format!(
-            "{}\n\nFerrite tracker manual excerpt{}\nStudio state: {overview}\nComposition settings and user brief: {music}\n\nCurrent pattern (nonempty rows; omitted rows sustain):\nROW ENV N | A SEOV effect | B SEOV effect | C SEOV effect\n{lines}\n\nCompose an original phrase for this brief and target. Return only JSON with one key \"voices\": exactly three arrays for A, B, C. Each contains [row,pitch] pairs in strictly increasing row order, with at least one note per unlocked voice. Rows start at zero and must fit this pattern. C1=0, C4=36, B8=95. Honor locked channels and the keep-rhythm setting. Use the seed to vary your phrase.",
-            crate::ui::ai_turn_reference(),
+            "You are composing for Ferrite’s ZX Spectrum tracker. The stock 48K has a one-bit beeper. The 128K AY has three tone channels, shared noise and a shared envelope. An empty pitch sustains and R-- releases.\n\nFerrite tracker manual excerpt{}\nStudio state: {overview}\nComposition settings and user brief: {music}\n\nCurrent pattern (nonempty rows; omitted rows sustain):\nROW ENV N | A SEOV effect | B SEOV effect | C SEOV effect\n{lines}\n\nCompose an original phrase for this brief and target. Return only JSON with one key \"voices\": exactly three arrays for A, B, C. Each contains [row,pitch] pairs in strictly increasing row order, with at least one note per unlocked voice. Rows start at zero and must fit this pattern. C1=0, C4=36, B8=95. Honor locked channels and the keep-rhythm setting. Use the seed to vary your phrase.",
             model
         )
     }
@@ -481,7 +470,7 @@ mod tests {
         music.tracker.row = 11;
         let state = r#"{"emulated_machine":"ZX Spectrum 48K","workspace":"Music Studio"}"#;
         let brief = music.composition_brief(state);
-        assert!(brief.contains("Ferrite AI operator guide"));
+        assert!(!brief.contains("Ferrite AI operator guide"));
         assert!(!brief.contains("cat >"), "the composer needs the overview only");
         for detail in [
             state,

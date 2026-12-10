@@ -4,6 +4,8 @@
   "description": "Ferrite's language service (zx-lang-server: T-states per line, ;@ contracts on hover, live errors, rename across asm, C and BASIC) and debugger (ferrite --dap) for ZX Spectrum game projects.",
   "version": "0.1.0",
   "publisher": "ferrite",
+  "author": "Paul Anderson",
+  "license": "MIT",
   "private": true,
   "engines": {
     "vscode": "^1.75.0"

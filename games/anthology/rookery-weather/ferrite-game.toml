@@ -14,3 +14,9 @@ ink = 7
 opt = "speed"
 org = 32768
 heap = 0
+
+[controls]
+select = "Q/A reserve a lane, O/P choose a windbreak"
+windbreak = "Space turns the selected flag"
+restart = "R"
+sound = "M toggles sound"

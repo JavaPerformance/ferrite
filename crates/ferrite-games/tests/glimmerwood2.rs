@@ -8,7 +8,7 @@ use ferrite_games::glimmerwood2;
 use ferrite_games::harness::{png, shots_dir, Game};
 use std::collections::HashMap;
 
-use ferrite_games::kit5::{tap, until_scene, until_update, FE_ATTRACT, FE_PLAY, FE_TITLE};
+use ferrite_games::front_end::{tap, until_scene, until_update, FE_ATTRACT, FE_PLAY, FE_TITLE};
 use ferrite_games::showcase;
 use zx::{Key, Machine, Model, Options};
 
@@ -355,8 +355,7 @@ fn show(g_syms: &[(String, u16)], r: &Torn) -> String {
 /// never tears; the rate is measured and held to today's (about 2,260
 /// updates, 37.7 a second; the Kit's `overruns` counts only the updates
 /// that began two frames after the last). The 50 fps target is
-/// `fifty_fps_on_the_128k`, ignored until it holds (docs/kit2/PROGRESS.md
-/// K18).
+/// `fifty_fps_on_the_128k`, ignored until it holds.
 #[test]
 fn soak_and_beam_on_the_128k() {
     let (r, overruns) = soak(Model::Spectrum128k, 3000);
@@ -369,7 +368,7 @@ fn soak_and_beam_on_the_128k() {
 
 /// The target: 50 fps in the soak, an update every frame and no overruns
 /// (fails today: about 2,260 updates in 3,000 frames of play, 710
-/// overruns; docs/kit2/PROGRESS.md K18).
+/// overruns).
 #[test]
 #[ignore]
 fn fifty_fps_on_the_128k() {

@@ -1,7 +1,7 @@
 ; =====================================================================
-; Ferrite Game Kit 2 - tsound (ts_): Kit 2 sound on every AY there is.
+; Ferrite Game Kit - tsound (ts_): Kit sound on every AY there is.
 ; * have_ay: an AY on a 48K (snd_ay48) plays the Kit's AY music, as the
-;   128K does (Kit 1's snd_isr asks `machine` and stays as it was).
+;   128K does (the base Kit's snd_isr asks `machine` and stays as it was).
 ; * TurboSound: a second AY gives the song's voices D-F; with one AY the
 ;   song plays its first three voices (A-C), the fallback.
 ; * The note table per AY clock: a 48K's add-on AY and the Pentagon's

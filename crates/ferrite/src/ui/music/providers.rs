@@ -7,7 +7,7 @@ use ureq::http::HeaderValue;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub(super) enum Hosted {
+pub(crate) enum Hosted {
     Anthropic,
     OpenAi,
     Gemini,
@@ -21,7 +21,7 @@ impl Hosted {
     pub(super) const ALL: [Self; 7] =
         [Self::Anthropic, Self::OpenAi, Self::Gemini, Self::Mistral, Self::Xai, Self::DeepSeek, Self::Groq];
 
-    pub(super) fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Anthropic => "Anthropic",
             Self::OpenAi => "OpenAI",
@@ -33,7 +33,7 @@ impl Hosted {
         }
     }
 
-    pub(super) fn default_model(self) -> &'static str {
+    pub(crate) fn default_model(self) -> &'static str {
         match self {
             Self::Anthropic => "claude-sonnet-5-5",
             Self::OpenAi => "gpt-4.1-mini",
@@ -57,7 +57,7 @@ impl Hosted {
         }
     }
 
-    pub(super) fn env_var(self) -> &'static str {
+    pub(crate) fn env_var(self) -> &'static str {
         match self {
             Self::Anthropic => "ANTHROPIC_API_KEY",
             Self::OpenAi => "OPENAI_API_KEY",
@@ -83,7 +83,7 @@ impl Hosted {
         keyring::Entry::new("ferrite", account).map_err(|_| "Could not open the OS keyring.".into())
     }
 
-    pub(super) fn resolve_key(self, session: &str) -> Result<String, String> {
+    pub(crate) fn resolve_key(self, session: &str) -> Result<String, String> {
         if !session.trim().is_empty() {
             return Ok(session.trim().to_owned());
         }
@@ -109,7 +109,7 @@ impl Hosted {
 
     /// Save an explicitly supplied key, or forget the provider's saved key.
     #[cfg(feature = "ai")]
-    pub(super) fn store_key(self, key: Option<&str>) -> Result<(), String> {
+    pub(crate) fn store_key(self, key: Option<&str>) -> Result<(), String> {
         let key = key.map(str::trim);
         if key == Some("") {
             return Err("Enter an API key before saving it.".into());
@@ -128,11 +128,11 @@ impl Hosted {
     }
 
     #[cfg(not(feature = "ai"))]
-    pub(super) fn store_key(self, _key: Option<&str>) -> Result<(), String> {
+    pub(crate) fn store_key(self, _key: Option<&str>) -> Result<(), String> {
         Err("This build has no OS keyring support. Use a session key or environment variable.".into())
     }
 
-    fn endpoint(self, model: &str) -> Result<String, String> {
+    pub(crate) fn endpoint(self, model: &str) -> Result<String, String> {
         if model.trim().is_empty() {
             return Err("Enter a model name.".into());
         }
@@ -300,6 +300,20 @@ pub(super) fn custom_request(
         .filter(|s| !s.trim().is_empty())
         .ok_or("The custom endpoint returned no generated text.")?;
     Ok(text.to_owned())
+}
+
+pub(super) fn local_request(port: u16, model: &str, prompt: &str, png: Option<&[u8]>) -> Result<String, String> {
+    if model.trim().is_empty() { return Err("Select a local model in the AI Designer.".into()); }
+    let mut body = Hosted::OpenAi.body(model, prompt, png)?;
+    if let Some(obj) = body.as_object_mut() { obj.remove("max_completion_tokens"); }
+    let agent = ureq::Agent::config_builder().proxy(None).max_redirects(0)
+        .timeout_global(Some(Duration::from_secs(150))).build().new_agent();
+    let mut res = agent.post(format!("http://127.0.0.1:{port}/v1/chat/completions"))
+        .header("content-type","application/json").send(body.to_string().as_bytes())
+        .map_err(|_| format!("Local model request failed. Check the server and model on port {port}."))?;
+    if !res.status().is_success() { return Err("Local model server rejected the request.".into()); }
+    let raw = res.body_mut().with_config().limit(2 * 1024 * 1024).read_to_string().map_err(|_| "Could not read the model response.")?;
+    Hosted::OpenAi.answer(&serde_json::from_str(&raw).map_err(|_| "Invalid local model response.")?)
 }
 
 fn send(backend: Hosted, label: &str, url: &str, key: &str, body: Value) -> Result<Value, String> {

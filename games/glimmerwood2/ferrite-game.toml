@@ -1,5 +1,5 @@
 # Glimmerwood 2: Kit stage K18, the showcase. Glimmerwood (games/showcase,
-# asm) rebuilt in C on Kit 2: Sprites 2, collision and the framework (the
+# asm) rebuilt in C on Kit: Sprites, collision and the framework (the
 # K5 front end), on the original's assets (ferrite_games::glimmerwood2
 # makes gen/ from them). The rules are the original's, checked by a
 # replay test shared with it (crates/ferrite-games/tests/glimmerwood2.rs).
@@ -12,7 +12,7 @@ model    = "128k"
 models   = ["128k"]   # the 48K: see README.md (the C program does not fit)
 best     = "128k"
 source   = "main.c"
-sources  = ["data.asm", "mirror.asm", "cold.asm"]   # cold.asm: the front end (Kit 5)
+sources  = ["data.asm", "mirror.asm", "cold.asm"]   # cold.asm: the Kit front end
 formats  = ["tap"]
 border   = 0
 paper    = 0
@@ -26,7 +26,7 @@ next = true          # zxc M7.1 optimisations (opt-in per game)
 
 [kit]
 path    = "../kit"
-modules = ["core", "screen", "bg", "sprites", "input", "sound", "util", "frame", "sprites2", "bank", "input2", "replay", "hiscore", "scene", "ui", "save", "front"]
+modules = ["core", "screen", "bg", "sprites", "input", "sound", "util", "frame", "sprite_frames", "bank", "input2", "replay", "hiscore", "scene", "ui", "save", "front"]
 glyphs  = 0xF800
 strip   = true
 spr_slots = 6

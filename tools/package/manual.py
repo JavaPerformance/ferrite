@@ -177,9 +177,13 @@ def blocks(nodes):
     return result
 
 
-def parse(md):
+def parse(md, image_dir=Path()):
     doc = subprocess.check_output(["pandoc", "-f", "gfm", "-t", "json"], input=md.encode())
-    return blocks(json.loads(doc)["blocks"])
+    parsed = blocks(json.loads(doc)["blocks"])
+    for block in parsed:
+        if block.kind == "image":
+            block.extra = str(image_dir / block.extra)
+    return parsed
 
 
 def source(path, start="", stop=""):
@@ -193,11 +197,12 @@ def source(path, start="", stop=""):
 
 
 def sources():
-    ws = (ROOT / "docs/manual/workshops.md").read_text()
+    workshops = ROOT / "docs/manual/workshops.md"
+    ws = workshops.read_text()
     book = []
     for section in re.split(r"^## ", ws, flags=re.M)[1:]:
         title, body = section.split("\n", 1)
-        book.append(Chapter(title.strip(), parse(body), True))
+        book.append(Chapter(title.strip(), parse(body, workshops.parent), True))
     def add(title, text):
         text = re.sub(r"/root/thingy/ferrite", "path/to/ferrite", text)
         text = re.sub(r"\(The game tapes are read from [^)]*\)", "", text)
@@ -220,7 +225,7 @@ def sources():
     add("Graphics formats and conversion", source("crates/zx-gfx/README.md", "## API", "## Performance"))
     add("AY modules, instruments and playback", guide.chapter(*guide.CHAPTERS[8]).split("\n", 1)[1])
     add("Making music on the 48K beeper", source("docs/manual/beeper.md").split("\n",1)[1]
-        + "\n" + source("docs/kit2/BEEPER.md", "### Converter:", "### Studio:"))
+        + "\n" + source("docs/kit/BEEPER.md", "### Converter:", "### Studio:"))
     add("Building a room and a road", guide.chapter(*guide.CHAPTERS[10]) + "\n# Tideway\n"
         + source("games/tideway/README.md", "## Play", "## Sound")
         + "\n## Giving vehicles a voice\n"
@@ -237,7 +242,7 @@ def sources():
     modules = dict(s.split("\n", 1) for s in contracts[1:])
     groups = [
         ("Core, frames and input", "core frame input input2 sched util"),
-        ("Drawing and the screen", "screen bg pixel sprites sprites2 stamp"),
+        ("Drawing and the screen", "screen bg pixel sprites sprite_frames stamp"),
         ("Actors, collision and rooms", "actor collide plat map scroll camera"),
         ("Sound, banks and storage", "sound ay48 tsound drums beep2 b2slice bank bankres save"),
         ("Worlds and interfaces", "front hiscore scene script ui world road wire maths"),
@@ -373,17 +378,17 @@ def illustration(ctx, path, caption, top, height):
     write(ctx, LEFT, top+h*scale+12, caption, 8.8, ink=SOFT)
 
 
-def frame(ctx, number, section):
+def frame(ctx, number, section, publication="FERRITE  /  STUDIO MANUAL"):
     rect(ctx, LEFT, 42, WIDTH, .8, RULE)
-    write(ctx, LEFT, 25, "FERRITE  /  STUDIO MANUAL", 9, ink=TEAL, bold=True)
+    write(ctx, LEFT, 25, publication, 9, ink=TEAL, bold=True)
     write(ctx, 425, 25, section, 9, ink=SOFT, width=120)
     rect(ctx, LEFT, 799, WIDTH, .6, RULE)
     write(ctx, LEFT, 807, "ZX Spectrum   /   English edition", 8.2, ink=SOFT)
     write(ctx, 510, 805, str(number), 10.5, ink=TEAL, bold=True)
 
 
-def draw_content(ctx, c, number, seq):
-    frame(ctx, number, "WORKSHOP" if c.workshop else "REFERENCE")
+def draw_content(ctx, c, number, seq, publication="FERRITE  /  STUDIO MANUAL", section=None):
+    frame(ctx, number, section or ("WORKSHOP" if c.workshop else "REFERENCE"), publication)
     height = write(ctx, LEFT, 53, c.title, 23, font=SERIF, bold=True)
     if height > 53:
         raise ValueError(f"Title too tall: {c.title}")
@@ -460,9 +465,9 @@ def index(chapters):
     return sorted(seen.items(), key=lambda item: item[0].lower())
 
 
-def draw_index(ctx, n, idx):
-    frame(ctx, n, "INDEX")
-    write(ctx, LEFT, 54, "Subject and routine index", 26, SERIF, bold=True)
+def draw_index(ctx, n, idx, publication="FERRITE  /  STUDIO MANUAL", title="Subject and routine index"):
+    frame(ctx, n, "INDEX", publication)
+    write(ctx, LEFT, 54, title, 26, SERIF, bold=True)
     width = 242
     rows = (len(idx)+1)//2
     for i,(name, page) in enumerate(idx):
@@ -496,7 +501,7 @@ def main():
         surface = cairo.PDFSurface(str(tmp), W, H)
         for key, val in [
             (cairo.PDF_METADATA_TITLE, "Ferrite Studio Manual"),
-            (cairo.PDF_METADATA_AUTHOR, "Ferrite"),
+            (cairo.PDF_METADATA_AUTHOR, "Paul Anderson"),
             (cairo.PDF_METADATA_SUBJECT, "Create games for the ZX Spectrum"),
             (cairo.PDF_METADATA_CREATE_DATE, "2026-12-09T00:00:00Z"),
             (cairo.PDF_METADATA_MOD_DATE, "2026-12-09T00:00:00Z"),

@@ -4,13 +4,17 @@
 # workspace and have no platform dependencies. z80-jit and zx-basic use LLVM
 # and are only built when asked for (-p, or --workspace). The desktop application `crates/ferrite` is its own
 # workspace (it pulls in winit/ash/cpal/egui) and depends on `zx` by path.
+[workspace.package]
+authors = ["Paul Anderson"]
+license = "MIT"
+
 [workspace]
 resolver = "3"
 members = [
     "crates/z80", "crates/zx", "crates/zx-sound", "crates/zx-tape", "crates/zx-fdc", "crates/z80-asm",
     "crates/zx-divmmc", "crates/zx-beta", "crates/zx-peripherals", "crates/zx-netplay",
     "crates/zx-pack", "crates/zx-gfx", "crates/zx-music", "crates/zx-unit", "crates/ferrite-games",
-    # The graphics studio's asset model (docs/studio/U5.md).
+    # The graphics studio's asset model.
     "crates/zx-assets",
     # Whole-session time travel (docs/studio/S4.md).
     "crates/zx-history",
@@ -19,9 +23,9 @@ members = [
     # The compilers (docs/compilers/DESIGN.md): pure Rust, built by default.
     "crates/zx-romfp", "crates/zxc", "crates/zxc-ir", "crates/zxc-z80", "crates/zxc-c", "crates/zxc-rt",
     "crates/zxc-contract", "crates/zxc-debug", "crates/zxc-basic", "crates/zxdb",
-    # The studio's language service (docs/studio/UPLAN.md, U7.3): no UI.
+    # The studio's language service: no UI.
     "crates/zx-lang",
-    # The language service over LSP for other editors (UPLAN.md, U7.5).
+    # The language service over LSP for other editors.
     "crates/zx-lang-lsp",
     # The compatibility sweep (docs/compat/SWEEP.md): not built by default.
     "crates/zx-sweep",

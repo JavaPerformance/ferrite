@@ -1,5 +1,5 @@
 ; =====================================================================
-; Ferrite Game Kit 4 - platform physics (pf_): a body (pf_body) that
+; Ferrite Game Kit - platform physics (pf_): a body (pf_body) that
 ; walks, jumps and falls through the map's tiles (map.asm: map_at):
 ; acceleration and deceleration, a variable jump (gravity is lighter
 ; while the button is held on the way up), coyote time (a jump is still
@@ -20,7 +20,7 @@
 ; may leave by any side, map_at is empty there); fractions of 1/256 px;
 ; velocities in 1/256 px a frame (8.8). The same arithmetic is in
 ; zx-assets' map physics (jump arcs and reachability in the map studio):
-; tests/kit4.rs runs both and compares them.
+; tests/tile_maps.rs runs both and compares them.
 ;
 ; One frame (pf_step):
 ;   1. riding a moving platform that moved: moved with it
