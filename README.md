@@ -6,9 +6,9 @@ The links above go live when **1.0.0-rc.3** is published. [All public releases](
 
 Boot a ZX Spectrum, write a game in BASIC, C or Z80 assembly, and step through it in the debugger. **Ferrite BASIC is our independent Rust implementation of the Boriel ZX BASIC dialect.** José Manuel Rodríguez de la Rosa (“Boriel”) created the language and developed the upstream compiler with the Boriel BASIC contributors. Ferrite also includes a C compiler for the Z80 and a Game Kit for all three languages. Across 24 typed BASIC benchmarks on the emulated 48K, Ferrite BASIC’s generated code ran **3.67× as fast as Boriel zxbc** (geometric mean, zxbc 1.19.0 at `-O2`). [Ferrite timings](crates/zxc/bench/baseline.txt) · [Boriel timings](crates/zxc/bench/scoreboard.txt)
 
-[![Ferrite Studio with the ZX Spectrum 48K startup screen between the Project and AI Designer panels](docs/studio/ux/02-studio-first-run-default-window.png)](docs/studio/ux/02-studio-first-run-default-window.png)
+[![Ferrite Studio showing the game Library, a ZX Spectrum 48K at startup and the AI Designer](docs/screenshots/emulator-library.png)](docs/screenshots/emulator-library.png)
 
-*A freshly booted 48K Spectrum in Ferrite Studio, with the project on the left and the AI Designer on the right.*
+*The 48K startup screen with the CRT filter, the game Library on the left and the AI Designer on the right.*
 
 - **Ferrite BASIC.** Compile typed BASIC to Z80 machine code and load its tape on the Spectrum. The compiler, runtime and BASIC include files ship with Ferrite. [BASIC user guide](docs/programming/basic-user.md) · [Boriel attribution and licences](licenses/boriel/README.md)
 - **A new C compiler for the Z80.** Write the game logic in C, call your assembly routines and step through the result in the source debugger. [C compiler and tools](crates/zxc/README.md)
