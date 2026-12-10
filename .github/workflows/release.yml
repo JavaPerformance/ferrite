@@ -3,6 +3,10 @@ name: Build Ferrite release
 on:
   workflow_dispatch:
     inputs:
+      locally_verified_commit:
+        description: Full commit SHA that passed the local release build and tests
+        required: true
+        type: string
       publish:
         description: Publish the checked packages to a new release on this version tag
         type: boolean
@@ -36,9 +40,14 @@ jobs:
       - id: read
         name: Check source and version
         env:
+          VERIFIED_COMMIT: ${{ inputs.locally_verified_commit }}
           PUBLISH: ${{ inputs.publish || false }}
           DESTINATION: ${{ vars.FERRITE_RELEASE_REPOSITORY || github.repository }}
         run: |
+          if [[ "$VERIFIED_COMMIT" != "$GITHUB_SHA" ]]; then
+            echo "Run the local build and tests on this exact commit before starting a release." >&2
+            exit 1
+          fi
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/ferrite/Cargo.toml","rb"))["package"]["version"])')
           [[ "$DESTINATION" =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$ ]] || { echo "Expected FERRITE_RELEASE_REPOSITORY in owner/repo form."; exit 1; }
           for asset in Ferrite-Windows-x86_64.zip Ferrite-macOS-arm64.zip Ferrite-macOS-x86_64.zip Ferrite-Linux-x86_64.tar.gz; do
@@ -145,7 +154,7 @@ jobs:
 
   macos:
     name: Build and test macOS ${{ matrix.arch }}
-    needs: resources
+    needs: [package-linux, windows-smoke]
     strategy:
       fail-fast: false
       matrix:
