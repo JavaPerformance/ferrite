@@ -2767,19 +2767,28 @@ pub(crate) mod tests {
         h.send(Command::SetSpeed(Speed::Unlimited));
         h.send(Command::Watch { tape: false, debug: Some(DebugView::default()) });
         wait_for(&h, "BASIC prompt", 30.0, |s| s.frame >= 200);
-        let ink = |d: &DebugSnapshot| d.mem[0x4000..0x5800].iter().filter(|&&b| b != 0).count();
-        let before = ink(&debug_state(&h));
+        // Capture the greeting before BASIC resumes and can redraw the screen.
+        let border_loop = a.symbol("start.border").unwrap();
+        h.send(Command::Debug(DebugCmd::SetBreakpoints(vec![Breakpoint {
+            addr: border_loop, condition: String::new(), enabled: true,
+        }])));
         h.send(Command::SetPaused(true));
+        let caller = wait_for(&h, "paused BASIC", 30.0, |s| s.paused && s.debug.is_some()).debug.unwrap().cpu;
         h.send(Command::Debug(DebugCmd::Write(a.chunks.clone())));
         h.send(Command::Debug(DebugCmd::Call(a.entry.unwrap())));
         h.send(Command::Debug(DebugCmd::Run));
-        let f = h.status().frame;
-        wait_for(&h, "program ran", 30.0, |s| s.frame > f + 400);
-        let d = debug_state(&h);
+        let d = wait_for(&h, "example finished its print loop", 30.0, |s| {
+            s.debug_stopped && s.debug.as_ref().is_some_and(|d| d.cpu.pc == border_loop)
+        }).debug.unwrap();
         assert_eq!(&d.mem[0x8000..0x8000 + a.chunks[0].1.len()], &a.chunks[0].1[..]);
-        assert!(ink(&d) > before + 50, "nothing printed ({before} -> {})", ink(&d));
-        // Back in the ROM's editor loop, not lost in RAM.
-        assert!(d.cpu.pc < 0x4000, "PC ${:04X}", d.cpu.pc);
+        let text = screen_text(&d.mem);
+        assert!(text.contains("HELLO FROM FERRITE!"), "example greeting missing from the Spectrum bitmap:\n{text}");
+        h.send(Command::Debug(DebugCmd::StepOut));
+        let returned = wait_for(&h, "example returned to BASIC", 30.0, |s| {
+            s.debug_stopped && s.frame >= d.frame + 249
+        }).debug.unwrap();
+        assert!(caller.pc < 0x4000, "expected a ROM caller");
+        assert_eq!((returned.cpu.pc, returned.cpu.sp), (caller.pc, caller.sp));
     }
 
     #[test]
@@ -2856,7 +2865,6 @@ pub(crate) mod tests {
     }
 
     /// The 32x24 text on the screen of a 48K memory snapshot (ROM font).
-    #[cfg(feature = "llvm")]
     fn screen_text(mem: &[u8]) -> String {
         let font = &mem[0x3D00..0x4000];
         let mut out = String::new();

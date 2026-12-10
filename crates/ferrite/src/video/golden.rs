@@ -30,11 +30,13 @@ pub struct Case {
     /// Largest mean absolute difference (0-255 per channel) and share of
     /// channel values more than 6 apart that still pass.
     pub tolerance: (f64, f64),
+    /// Check every pixel against the unprocessed nearest-neighbour pattern.
+    pub exact_nearest: bool,
 }
 
 impl Case {
     pub fn new(name: impl Into<String>, size: (u32, u32), cfg: Config) -> Case {
-        Case { name: name.into(), size, pattern: "bars", frames: 3, cfg, tolerance: (0.5, 0.002) }
+        Case { name: name.into(), size, pattern: "bars", frames: 3, cfg, tolerance: (0.5, 0.002), exact_nearest: false }
     }
 }
 
@@ -88,17 +90,20 @@ pub fn render(case: &Case) -> Option<Readback> {
     last
 }
 
-/// The three crops of a render, side by side (RGBA).
-pub fn crops(rb: &Readback, ds: &DisplaySettings) -> (u32, u32, Vec<u8>) {
+fn crop_origins(rb: &Readback, ds: &DisplaySettings, cw: u32, ch: u32) -> [(u32, u32); 3] {
     let pic = letterbox_in(PxRect::full(rb.width, rb.height), ds);
-    let (cw, ch) = (CROP.0.min(rb.width), CROP.1.min(rb.height));
-    let spots = [(0.0, 0.0), (0.12, 0.47), (0.55, 0.70)];
-    let mut out = vec![0u8; (cw * 3 * ch * 4) as usize];
-    for (i, (fx, fy)) in spots.into_iter().enumerate() {
+    [(0.0, 0.0), (0.12, 0.47), (0.55, 0.70)].map(|(fx, fy)| {
         let x0 = (pic.x as f64 + fx * pic.w as f64) as i64;
         let y0 = (pic.y as f64 + fy * pic.h as f64) as i64;
-        let x0 = x0.clamp(0, (rb.width - cw) as i64) as u32;
-        let y0 = y0.clamp(0, (rb.height - ch) as i64) as u32;
+        (x0.clamp(0, (rb.width - cw) as i64) as u32, y0.clamp(0, (rb.height - ch) as i64) as u32)
+    })
+}
+
+/// The three crops of a render, side by side (RGBA).
+pub fn crops(rb: &Readback, ds: &DisplaySettings) -> (u32, u32, Vec<u8>) {
+    let (cw, ch) = (CROP.0.min(rb.width), CROP.1.min(rb.height));
+    let mut out = vec![0u8; (cw * 3 * ch * 4) as usize];
+    for (i, (x0, y0)) in crop_origins(rb, ds, cw, ch).into_iter().enumerate() {
         for y in 0..ch {
             let src = (((y0 + y) * rb.width + x0) * 4) as usize;
             let dst = ((y * cw * 3 + i as u32 * cw) * 4) as usize;
@@ -106,6 +111,42 @@ pub fn crops(rb: &Readback, ds: &DisplaySettings) -> (u32, u32, Vec<u8>) {
         }
     }
     (cw * 3, ch, out)
+}
+
+/// Nearest-neighbour at fractional scales can select either texel only
+/// when the output pixel centre is exactly on their shared edge. Check the
+/// saved image and the GPU result independently against the Spectrum frame.
+fn check_nearest(case: &Case, rb: &Readback, ds: &DisplaySettings, got: &[u8], want: &[u8]) -> Option<String> {
+    let pic = letterbox_in(PxRect::full(rb.width, rb.height), ds);
+    let [sx, sy, sw, sh] = ds.crop;
+    let source = patterns::pattern(case.pattern, case.frames - 1).expect("nearest test pattern");
+    let samples = |pixel: u32, source_len: u32, output_len: u32| {
+        let numerator = (2 * pixel + 1) * source_len;
+        let denominator = 2 * output_len;
+        let index = numerator / denominator;
+        (index - u32::from(numerator % denominator == 0))..=index
+    };
+    let (cw, ch) = (CROP.0.min(rb.width), CROP.1.min(rb.height));
+    for (i, (x0, y0)) in crop_origins(rb, ds, cw, ch).into_iter().enumerate() {
+        for y in 0..ch {
+            for x in 0..cw {
+                let offset = ((y * cw * 3 + i as u32 * cw + x) * 4) as usize;
+                let u = x0 + x - pic.x as u32;
+                let v = y0 + y - pic.y as u32;
+                for (name, bytes) in [("render", got), ("golden", want)] {
+                    let colour = &bytes[offset..offset + 3];
+                    let valid = samples(v, sh, pic.h).any(|row| samples(u, sw, pic.w).any(|col| {
+                        let pixel = source[(sy + row) as usize * zx::SCREEN_WIDTH + (sx + col) as usize];
+                        pixel.to_be_bytes()[1..] == *colour
+                    }));
+                    if !valid {
+                        return Some(format!("{name} has RGB {colour:?} at ({}, {}), outside the nearest source colours", x0 + x, y0 + y));
+                    }
+                }
+            }
+        }
+    }
+    None
 }
 
 pub fn read_png(path: &Path) -> Option<(u32, u32, Vec<u8>)> {
@@ -157,7 +198,17 @@ pub fn check(cases: &[Case]) -> Vec<String> {
         };
         let (mean, share) = if (gw, gh) == (w, h) { difference(&got, &want) } else { (255.0, 1.0) };
         eprintln!("golden {}: mean difference {mean:.3}, {:.4} % of values off by more than 6", case.name, share * 100.0);
-        if mean > case.tolerance.0 || share > case.tolerance.1 {
+        let error = if (gw, gh) != (w, h) {
+            Some(format!("golden size {gw}×{gh}, rendered {w}×{h}"))
+        } else if case.exact_nearest {
+            check_nearest(case, &rb, &ds, &got, &want)
+        } else if mean > case.tolerance.0 || share > case.tolerance.1 {
+            Some(format!("mean difference {mean:.3} (allowed {}), {:.4} % off by more than 6 (allowed {:.4} %)",
+                case.tolerance.0, share * 100.0, case.tolerance.1 * 100.0))
+        } else {
+            None
+        };
+        if let Some(error) = error {
             let out = out_dir();
             std::fs::create_dir_all(&out).unwrap();
             let got_path = out.join(format!("{}.png", case.name));
@@ -173,14 +224,7 @@ pub fn check(cases: &[Case]) -> Vec<String> {
                     .collect();
                 crate::screenshot::write_png(&out.join(format!("{}-diff.png", case.name)), w, h, &diff).unwrap();
             }
-            failures.push(format!(
-                "{}: mean difference {mean:.3} (allowed {}), {:.4} % off by more than 6 (allowed {:.4} %); render in {}",
-                case.name,
-                case.tolerance.0,
-                share * 100.0,
-                case.tolerance.1 * 100.0,
-                got_path.display()
-            ));
+            failures.push(format!("{}: {error}; render in {}", case.name, got_path.display()));
         }
     }
     let (errors, _) = crate::validation_counts();
@@ -219,6 +263,7 @@ pub fn filter_cases() -> Vec<Case> {
     for (size, tag) in [(HD, "1080p"), (UHD, "4k")] {
         for (f, name) in [(Filter::Sharp, "sharp"), (Filter::Smooth, "smooth"), (Filter::Crt, "crt"), (Filter::Pal, "pal")] {
             let mut case = Case::new(format!("{name}-{tag}"), size, filter_cfg(f));
+            case.exact_nearest = f == Filter::Sharp;
             if f == Filter::Pal {
                 case.tolerance = PAL_V1;
             }
