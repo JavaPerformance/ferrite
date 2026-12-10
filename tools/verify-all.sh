@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Full local release gate. Usage: tools/verify-all.sh [new or existing log directory]
 set -u
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+    echo "The full regression suite, including the 10,000-program fuzz test, runs locally." >&2
+    exit 2
+fi
 root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 out=${1:-"$root/tmp/verify"}
 mkdir -p "$out" || exit 1
