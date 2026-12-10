@@ -20,6 +20,24 @@ def digest(file):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def verify_game_tapes(resources, collection):
+    prefix = "Ferrite-Spectrum-Games/"
+    entries = collection.read(prefix + "TAP-SHA256.txt").decode("utf-8").splitlines()
+    listed = set()
+    for entry in entries:
+        expected, relative = entry.split("  ", 1)
+        name = prefix + relative
+        data = collection.read(name)
+        if name in listed or hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f"Invalid standalone tape checksum entry: {relative}")
+        if (resources / relative).read_bytes() != data:
+            raise ValueError(f"Mac and standalone game builds differ: {relative}")
+        listed.add(name)
+    tapes = [name for name in collection.namelist() if name.endswith(".tap")]
+    if not listed or len(tapes) != len(listed) or set(tapes) != listed:
+        raise ValueError("Standalone tape files differ from their checksum manifest")
+
+
 def main(app, native, shared, output):
     root = Path(__file__).resolve().parents[2]
     arch = platform.machine()
@@ -66,12 +84,7 @@ def main(app, native, shared, output):
     llvm_sdk.check_studio(studio)
     subprocess.run([studio, "--test-llvm"], check=True, timeout=120)
     with zipfile.ZipFile(shared / "documents/Ferrite-Spectrum-Games.zip") as collection:
-        tapes = [name for name in collection.namelist() if name.endswith(".tap")]
-        if len(tapes) != 22:
-            raise ValueError("Expected 22 tape images in the standalone game collection")
-        for name in tapes:
-            if (resources / name.split("/", 1)[1]).read_bytes() != collection.read(name):
-                raise ValueError(f"Mac and standalone game builds differ: {name}")
+        verify_game_tapes(resources, collection)
     info.update(packaged_binary_sha256=shipped, moltenvk_version="1.4.1", moltenvk_sha256=digest(driver),
                 signing="ad hoc")
     output.write_text(json.dumps(info, indent=2) + "\n")
