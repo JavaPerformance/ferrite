@@ -2303,11 +2303,11 @@ impl Ui {
                 self.open_tab(TabId::Studio);
                 ui.close();
             }
-            if ui.button("Play report…").on_hover_text("Robot players play the project's game and write a report (S8)").clicked() {
+            if ui.button("Play report…").on_hover_text("Run automated players on the project’s game and read their findings").clicked() {
                 self.play_report.open = true;
                 ui.close();
             }
-            if ui.button("Study…").on_hover_text("Learning from the masters (S7): a labelled, reassemblable study of a game you own, from your session").clicked() {
+            if ui.button("Study…").on_hover_text("Analyse your recorded session and generate a labelled Z80 listing for a game you own").clicked() {
                 self.study.open = true;
                 ui.close();
             }

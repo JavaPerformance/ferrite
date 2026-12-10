@@ -33,7 +33,7 @@ ferrite --headless --test-ui --frames 300 --size 1600x1000 \
         --model 128k --filter pal --screenshot /tmp/x/shot.png games/showcase/glimmerwood.tap
 ```
 - **The outputs:** `shot.png` is the emulator's framebuffer. `shot-gpu.png` is the GPU read-back of the whole rendered window: menu bar, statistics overlay, filters, CRT and bezel. **Look at the PNGs.**
-- `--test-ui` shows the menus and overlay. `--filter sharp|smooth|crt|pal`. `--pattern bars|dither|gigascreen|cycle3|sprite|scroll|flash|flat` shows a test pattern instead of the Spectrum's picture.
+- `--test-ui` shows the menus and overlay. `--filter sharp|smooth|crt|pal`. `--pattern NAME` renders a display test pattern. Run `ferrite --help` for the available patterns.
 - **Windowed smoke test:** `--exit-after N [--resize-test]`. It opens a real window on the user's desktop, so don't, unless asked.
 
 ### UI scripts: click through the real UI, deterministically
@@ -100,7 +100,7 @@ The tools, by group (the registry is `crates/ferrite-ai/src/tools/*.rs`):
 |---|---|
 | `--playtest PATH --runs N --minutes M --machines 48k,128k [--policies …] --seed S --threads 4 --out DIR` | Robot players. Findings, replays and `report.html`/`report.md`. |
 | `--perf-replay FILE` (.fzr or .rzx), `--perf-report DIR` | The game loop, the worst updates, and time per routine. |
-| `--study PATH --session … --study-out DIR [--study-seconds/--study-policy/--study-seed]` | Learning from a game: disassembly with proof, routines, counters. |
+| `--study FILE --study-out DIR` | Generate a labelled listing and check that it reassembles. Add `--session FILE.fzr` to study a recording, or configure the automated player with `--study-seconds`, `--study-policy` and `--study-seed`. |
 | `--test-project DIR [--measure] [--test-filter T]` | The project's Z80 unit tests (`tests/*.toml`). `--measure` prints T-states against `;@ cost`. |
 | `--release DIR --release-outputs web,play,divmmc,inlay\|none` | The release: tap, tzx, wav, +3 disk and TR-DOS disk, each loaded and checked; the web page; `play` makes the page playable (the wasm emulator). It writes into `DIR/release/<date>`; move it to `tmp/`. |
 | `--detect [--json] FILES` | What files are: tapes, snapshots, disks. |

@@ -9,10 +9,23 @@ use crate::config::{Aspect, Border, Config, Filter, PresentMode, Tape128};
 const MODEL_IDS: [&str; 8] = ["16k", "48k", "128k", "plus2", "plus2a", "plus3", "pentagon", "tc2048"];
 
 #[derive(Parser, Debug, Default)]
-#[command(name = "ferrite", version, about = "Ferrite: a ZX Spectrum emulator", long_about = None)]
+#[command(
+    name = "ferrite",
+    version,
+    about = "Ferrite Studio — ZX Spectrum emulator and game development studio for BASIC, C and Z80 assembly",
+    after_long_help = "Examples:
+  ferrite --model 48k game.tap
+  ferrite games/showcase
+  ferrite --headless --frames 150 --screenshot screen.png game.tap
+  ferrite --study game.tap --study-out my-study"
+)]
 pub struct Cli {
-    /// Snapshots, tapes or screens to load (SZX, Z80, SLT, SNA, TAP, TZX, CSW, PZX, WAV, SCR),
-    /// or a game project to open in the studio (its folder or ferrite-game.toml).
+    /// Open Spectrum media or a game project (its folder or ferrite-game.toml).
+    ///
+    /// Load tapes (TAP, TZX, PZX, CSW, WAV), snapshots (SNA, Z80, SZX, SLT), disks
+    /// (DSK, TRD, SCL, FDI, UDI), recordings (RZX, FZR), screens (SCR), ROMs or POKE files.
+    /// ZIP archives containing supported Spectrum media can also be opened.
+    /// MDR cartridges require Interface 1. IMG, MMC, HDF and VHD card images require DivMMC.
     #[arg(value_name = "FILE")]
     pub files: Vec<PathBuf>,
 
@@ -37,14 +50,15 @@ pub struct Cli {
     #[arg(long, value_name = "NAME", value_parser = clap::builder::PossibleValuesParser::new(crate::video::presets::IDS))]
     pub look: Option<String>,
 
-    /// Initial window scale (times the full-border 352x296 frame).
+    /// Set the initial window magnification (1 to 8).
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=8))]
     pub scale: Option<u32>,
 
     /// Integer scaling (whole multiples of the Spectrum pixel only).
     #[arg(long, overrides_with = "no_integer_scaling")]
     pub integer_scaling: bool,
-    #[arg(long, hide = true)]
+    /// Allow the picture to scale by fractional amounts.
+    #[arg(long)]
     pub no_integer_scaling: bool,
 
     /// How much border to show.
@@ -63,8 +77,8 @@ pub struct Cli {
     #[arg(long)]
     pub no_audio: bool,
 
-    /// GPU to use: a name substring or an index from --list-gpus.
-    #[arg(long, value_name = "NAME")]
+    /// Choose a Vulkan GPU by name substring or by index from --list-gpus.
+    #[arg(long, value_name = "NAME_OR_INDEX")]
     pub gpu: Option<String>,
 
     /// Host a netplay game on this UDP port (default 7777).
@@ -79,9 +93,8 @@ pub struct Cli {
     #[arg(long)]
     pub list_gpus: bool,
 
-    /// Write the tape FILE (TAP, TZX, PZX, CSW), or the tape of the game
-    /// project FILE (built), as audio to play into a real Spectrum's EAR
-    /// socket, and exit: 0 written, 2 failed.
+    /// Convert the first tape or game project to a mono WAV for a Spectrum EAR socket.
+    /// A project is built before export. Exit codes are 0 for success and 2 for an error.
     #[arg(long, value_name = "WAV")]
     pub to_wav: Option<PathBuf>,
 
@@ -93,36 +106,32 @@ pub struct Cli {
     #[arg(long, value_name = "BITS", requires = "to_wav", default_value_t = 16, value_parser = parse_wav_bits)]
     pub wav_bits: u16,
 
-    /// Release the game project DIR (U2, the Project tab's Release button):
-    /// its TAP, turbo TZX, WAV and +3 and TR-DOS disks, each loaded in the
-    /// emulator to check that the game starts, and (as the settings'
-    /// [release] or --release-outputs say) a web page, a DivMMC folder and
-    /// a cassette inlay, in DIR/release/<date> with a README. Exit: 0 released and every check passed, 1 a check
-    /// failed, 2 it did not build or could not be written.
+    /// Build and check a game release in DIR/release/<date>.
+    ///
+    /// Creates tape images, audio and disks for the +3 and TR-DOS. The release settings
+    /// or --release-outputs select the extras. Exit codes are 0 if all checks pass,
+    /// 1 if a check fails and 2 for a build or output error.
     #[arg(long, value_name = "DIR")]
     pub release: Option<PathBuf>,
 
-    /// With --release: the optional outputs to make, instead of the
-    /// settings' (a list of web, play, divmmc, inlay; or none; play: the
-    /// web page plays the game, with the web port built).
+    /// Choose optional release outputs as a comma-separated list of web, play, divmmc and inlay.
+    /// Use play for a playable web page or none to omit the extras.
     #[arg(long, value_name = "LIST", requires = "release")]
     pub release_outputs: Option<String>,
 
-    /// List the removable drives (for The Spectrum's USB stick) and exit;
-    /// with --release DIR, copy the release's .tap and .tzx to the FAT32
-    /// USB stick mounted at MOUNT (8.3 names, at its top level). Nothing is
-    /// written without --yes (exit 3: it only says what it would write).
+    /// List removable drives. With --release DIR and a mount path, preview the tape files to copy.
+    ///
+    /// The target must be a mounted FAT32 USB stick. The preview exits with code 3.
+    /// Add --yes to copy the TAP and TZX files to its top level using 8.3 filenames.
     #[arg(long, value_name = "MOUNT", num_args = 0..=1, default_missing_value = "-")]
     pub usb: Option<PathBuf>,
 
-    /// With --usb MOUNT: yes, write the files to the stick.
+    /// Confirm copying the release’s tape files to the specified USB stick.
     #[arg(long, requires = "usb")]
     pub yes: bool,
 
-    /// Print the machine each FILE is best on, how sure (a calibrated
-    /// probability) and the evidence, then exit: 0 all assessed, 2 a file
-    /// could not be. Tapes get two short test runs (about 0.3 s of CPU);
-    /// four threads at most. See crates/zx/MACHINE_CHOICE.md.
+    /// Identify the likely Spectrum model and hardware for each input file, with confidence and evidence.
+    /// Exit codes are 0 if every file was assessed and 2 on error.
     #[arg(long)]
     pub detect: bool,
 
@@ -145,82 +154,72 @@ pub struct Cli {
     #[arg(long, requires = "test_project", help_heading = "Testing")]
     pub update_snapshots: bool,
 
-    /// With --test-project: the T-states the tests measured per routine
-    /// beside each routine's `;@ cost` (whether it holds).
+    /// Report the T-states measured by the project tests and compare them with each routine’s declared cost.
     #[arg(long, requires = "test_project", help_heading = "Testing")]
     pub measure: bool,
 
-    /// With --measure: write the measured cost into the `;@` lines of the
-    /// routines whose cost is missing or does not hold.
+    /// With --measure, update missing or inaccurate ;@ cost annotations in the assembly source.
     #[arg(long, requires = "measure", help_heading = "Testing")]
     pub write_costs: bool,
 
-    /// Playtest a game without a window (docs/studio/S5.md): PATH is a
-    /// project folder (built in memory, nothing written into it) or a
-    /// tape or snapshot. Robot players play it --runs times per machine
-    /// for --minutes each; findings, replays and report.html/report.md
-    /// go to --out (default: the project's build/playtest). Exit code 0
-    /// no errors found, 1 errors found, 2 it could not run.
+    /// Play a project, tape or snapshot with automated players and write a report and replays.
+    ///
+    /// Runs each selected machine for the requested number of trials. Exit codes are
+    /// 0 for no error findings, 1 for error findings and 2 if the playtest could not run.
     #[arg(long, value_name = "PATH", help_heading = "Playtesting")]
     pub playtest: Option<PathBuf>,
 
-    /// Profile a recording (.fzr, Ferrite's session format, or .rzx)
-    /// headless and print what the performance view shows: the game loop
-    /// found, the summary, the worst updates and the routines. The same
-    /// recording gives the same numbers.
+    /// Profile a Ferrite session (.fzr) or an RZX recording and print the game loop, slowest updates and routine timings.
     #[arg(long, value_name = "FILE", help_heading = "Performance")]
     pub perf_replay: Option<PathBuf>,
 
-    /// Study a game you own (S7, docs/studio/S7.md), headless: a tape or
-    /// snapshot, played from --session (a .fzr replay of your play) or,
-    /// without one, by a robot player for --study-seconds. Writes the
-    /// labelled listing (it reassembles byte-identical), the reassembly
-    /// proof, the hot loops and the cheat finder's POKEs to --study-out
-    /// (default: the data folder's studies/NAME). Local analysis only:
-    /// you are responsible for owning what you study. Exit code 0 when
-    /// the listing reassembles byte-identical, 1 when not, 2 on errors.
-    #[arg(long, value_name = "TAPE", help_heading = "Studying")]
+    /// Analyse a tape or snapshot locally and write a labelled Z80 listing.
+    ///
+    /// Supply a recorded session with --session, or let an automated player start on
+    /// the 48K. The study reports hot loops, candidate POKEs and whether the listing
+    /// reassembles to the original bytes. Exit codes are 0 for a byte-for-byte match,
+    /// 1 for a mismatch and 2 if the study could not run.
+    #[arg(long, value_name = "FILE", help_heading = "Studying")]
     pub study: Option<PathBuf>,
 
-    /// With --study: the recorded session (.fzr).
+    /// Use a recorded Ferrite session (.fzr) as the input trace for --study.
     #[arg(long, value_name = "FILE", requires = "study", help_heading = "Studying")]
     pub session: Option<PathBuf>,
 
-    /// With --study: the study's folder.
+    /// Write study results here. By default each game has a folder under studies in Ferrite’s data directory.
     #[arg(long, value_name = "DIR", requires = "study", help_heading = "Studying")]
     pub study_out: Option<PathBuf>,
 
-    /// With --study and no --session: seconds the robot plays.
+    /// Seconds of automated play for --study when no session is supplied.
     #[arg(long, value_name = "S", default_value_t = 150.0, requires = "study", help_heading = "Studying")]
     pub study_seconds: f64,
 
-    /// With --study and no --session: the robot's policy (random,
-    /// joystick, explorer, kit) and seed.
+    /// Choose the automated study player (random, joystick, explorer or kit).
     #[arg(long, value_name = "POLICY", default_value = "joystick", requires = "study", help_heading = "Studying")]
     pub study_policy: String,
 
+    /// Set the random seed for reproducible automated study sessions.
     #[arg(long, value_name = "N", default_value_t = 1, requires = "study", help_heading = "Studying")]
     pub study_seed: u64,
 
-    /// With --perf-replay: write the report (report.md and PNG charts) to
-    /// this folder (a local file).
+    /// Write report.md and the available performance charts to this directory for --perf-replay.
     #[arg(long, value_name = "DIR", requires = "perf_replay", help_heading = "Performance")]
     pub perf_report: Option<PathBuf>,
 
-    /// With --playtest: runs per machine.
+    /// Playtest runs per machine (minimum 1).
     #[arg(long, value_name = "N", default_value_t = 20, requires = "playtest", help_heading = "Playtesting")]
     pub runs: usize,
 
-    /// With --playtest: minutes of play per run.
+    /// Emulated minutes per playtest run (minimum 0.05).
     #[arg(long, value_name = "M", default_value_t = 2.0, requires = "playtest", help_heading = "Playtesting")]
     pub minutes: f64,
 
-    /// With --playtest: the folder for the report and replays.
+    /// Write playtest results here. Defaults to build/playtest inside a project,
+    /// or <filename-stem>-playtest in the current directory for a tape or snapshot.
     #[arg(long, value_name = "DIR", requires = "playtest", help_heading = "Playtesting")]
     pub out: Option<PathBuf>,
 
-    /// With --playtest: machines, comma-separated (48k,128k; default: the
-    /// project's models, else 48k).
+    /// Select playtest machines by comma-separated --model IDs. Defaults to the project’s models or 48k for a media file.
     #[arg(long, value_name = "LIST", requires = "playtest", help_heading = "Playtesting")]
     pub machines: Option<String>,
 
@@ -234,14 +233,12 @@ pub struct Cli {
     #[arg(long, value_name = "N", default_value_t = 1, requires = "playtest", help_heading = "Playtesting")]
     pub seed: u64,
 
-    /// With --playtest: worker threads.
+    /// Number of playtest worker threads (1 to 64).
     #[arg(long, value_name = "N", default_value_t = 4, requires = "playtest", help_heading = "Playtesting")]
     pub threads: usize,
 
-    /// Serve the Debug Adapter Protocol on stdin/stdout (U7.6,
-    /// docs/studio/DAP.md): editors (VS Code, Neovim, Zed) launch a game
-    /// project, tape or snapshot through it and debug it at source level.
-    /// Exits on `disconnect` or when stdin closes.
+    /// Start a Debug Adapter Protocol server on standard input and output for an editor.
+    /// Debug a project, tape or snapshot at source level. The server exits on disconnect or end of input.
     #[arg(long)]
     pub dap: bool,
 
@@ -258,16 +255,15 @@ pub struct Cli {
     #[arg(long, value_name = "N", help_heading = "Testing")]
     pub frames: Option<u64>,
 
-    /// With --frames: write the emulator framebuffer to this PNG and the GPU
-    /// read-back of the final rendered image to <stem>-gpu.png.
+    /// With --frames, save the Spectrum framebuffer to PNG and the rendered view to <stem>-gpu.png.
     #[arg(long, value_name = "PNG", requires = "frames", help_heading = "Testing")]
     pub screenshot: Option<PathBuf>,
 
-    /// With --frames (or --script): render off-screen without a window.
+    /// Render off-screen. Supply --frames N or --script FILE.
     #[arg(long, help_heading = "Testing")]
     pub headless: bool,
 
-    /// Output size WIDTHxHEIGHT for --headless (default: the initial window size).
+    /// Set the off-screen image size in pixels. Defaults to the initial window size.
     #[arg(long, value_name = "WxH", value_parser = parse_size, help_heading = "Testing")]
     pub size: Option<(u32, u32)>,
 
@@ -280,10 +276,9 @@ pub struct Cli {
     #[arg(long, help_heading = "Testing")]
     pub test_pattern: bool,
 
-    /// With --headless: show a named test pattern instead of the Spectrum's
-    /// picture: bars, dither, gigascreen, cycle3, sprite, scroll, flash or
-    /// flat. The moving ones advance one step per emulated frame.
-    #[arg(long, value_name = "NAME", help_heading = "Testing")]
+    /// Select an off-screen display test pattern. Animated patterns advance once per emulated frame.
+    #[arg(long, value_name = "NAME", help_heading = "Testing",
+          value_parser = clap::builder::PossibleValuesParser::new(crate::video::patterns::NAMES.map(|(name, _)| name)))]
     pub pattern: Option<String>,
 
     /// Open the debugger, memory, assembler and sound windows (visual tests).
@@ -294,23 +289,21 @@ pub struct Cli {
     #[arg(long, hide = true, value_name = "WINDOW")]
     pub open_window: Vec<String>,
 
-    /// With --headless: run a UI script (clicks, keys, menus, waits,
-    /// screenshots, checks; see src/script.rs). The UI is shown; the run
-    /// ends with the script (or --frames) and exits 1 if a check failed.
-    #[arg(long, hide = true, value_name = "FILE")]
+    /// Run a UI script with --headless. The script can drive menus, press keys, take screenshots
+    /// and check results. The run ends with the script or the frame limit. A failed check exits with code 1.
+    #[arg(long, value_name = "FILE", help_heading = "Testing")]
     pub script: Option<PathBuf>,
 
-    /// Where a script's screenshots go (default: the current directory).
-    #[arg(long, hide = true, value_name = "DIR")]
+    /// Save screenshots taken by a UI script in this directory (default is the current directory).
+    #[arg(long, value_name = "DIR", help_heading = "Testing")]
     pub script_out: Option<PathBuf>,
 
-    /// Start in play or studio mode (tests; otherwise the saved mode).
-    #[arg(long, hide = true, value_name = "MODE", value_parser = ["play", "studio"])]
+    /// Start in play or studio mode. By default Ferrite uses the saved layout.
+    #[arg(long, value_name = "MODE", value_parser = ["play", "studio"])]
     pub ui_mode: Option<String>,
 
-    /// With --headless --test-ui: the UI scale (pixels per point), e.g. 1.2
-    /// for a 120 % desktop.
-    #[arg(long, hide = true, value_name = "F")]
+    /// Set the scale of the off-screen Studio UI in pixels per point (0.5 to 4.0).
+    #[arg(long, value_name = "FACTOR", help_heading = "Testing")]
     pub ui_scale: Option<f32>,
 
     /// Load a picture into the graphics studio at start: PATH (converter),
@@ -347,7 +340,7 @@ pub struct Cli {
     #[arg(long, hide = true)]
     pub play_glimmerwood: bool,
 
-    /// Show the menu bar and statistics overlay (exercises the egui renderer).
+    /// Include Studio menus and panels when rendering a test run.
     #[arg(long, help_heading = "Testing")]
     pub test_ui: bool,
 
@@ -512,6 +505,21 @@ mod tests {
         Cli::command().debug_assert();
     }
 
+    #[test]
+    fn published_help_describes_every_public_option() {
+        let mut command = Cli::command();
+        for arg in command.get_arguments().filter(|arg| !arg.is_hide_set()) {
+            assert!(arg.get_help().is_some(), "missing help for {}", arg.get_id());
+        }
+        let help = command.render_long_help().to_string();
+        for internal_path in ["docs/studio/", "crates/", "src/script.rs"] {
+            assert!(!help.contains(internal_path), "source-tree path in help: {internal_path}");
+        }
+        for (name, _) in crate::video::patterns::NAMES {
+            assert!(help.split(|c: char| !c.is_alphanumeric()).any(|word| word == name), "missing pattern: {name}");
+        }
+    }
+
     /// --tape-128k sets the tape mode for the session only: saving keeps
     /// the user's own setting.
     #[test]
@@ -523,7 +531,7 @@ mod tests {
         assert_eq!(cfg.tape.on_128k, Tape128::Usr0);
         assert_eq!(cfg.machine_options().tape_128_mode, zx::Tape128Mode::Usr0);
         assert_eq!(o.restore_for_save(&cfg).tape.on_128k, Tape128::Auto);
-        for (arg, want) in [("auto", Tape128::Auto), ("basic128", Tape128::Basic128)] {
+        for (arg, want) in [("auto", Tape128::Auto), ("basic128", Tape128::Basic128), ("basic48", Tape128::Basic48)] {
             let cli = Cli::try_parse_from(["ferrite", "--tape-128k", arg]).unwrap();
             assert_eq!(cli.tape_128k, Some(want));
         }
