@@ -14,4 +14,5 @@ llvm-static = ["inkwell/llvm22-1-force-static"]
 zx = { path = "../zx" }
 # The ROM's 5-byte floating point (re-exported as `zx_basic::romfp`).
 zx-romfp = { path = "../zx-romfp" }
-inkwell = { version = "0.11", features = ["llvm22-1"] }
+# Both JITs use initialize_native. Release SDKs contain only the host backend.
+inkwell = { version = "0.11", default-features = false, features = ["llvm22-1"] }

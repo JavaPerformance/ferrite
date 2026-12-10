@@ -12,7 +12,8 @@ llvm-static = ["inkwell/llvm22-1-force-static"]
 
 [dependencies]
 z80 = { path = "../z80" }
-inkwell = { version = "0.11", features = ["llvm22-1"] }
+# Both JITs use initialize_native. Release SDKs contain only the host backend.
+inkwell = { version = "0.11", default-features = false, features = ["llvm22-1"] }
 
 [dev-dependencies]
 zx = { path = "../zx" }
