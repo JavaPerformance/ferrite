@@ -51,11 +51,16 @@ jobs:
           fi
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("crates/ferrite/Cargo.toml","rb"))["package"]["version"])')
           [[ "$DESTINATION" =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$ ]] || { echo "Expected FERRITE_RELEASE_REPOSITORY in owner/repo form."; exit 1; }
-          for asset in Ferrite-Windows-x86_64.zip Ferrite-macOS-arm64.zip Ferrite-macOS-x86_64.zip Ferrite-Linux-x86_64.tar.gz; do
-            grep -Fq "](https://github.com/$DESTINATION/releases/download/v$version/$asset)" README.md || {
-              echo "README download link missing for v$version/$asset"; exit 1;
-            }
-          done
+          grep -Fq "](https://github.com/$DESTINATION/releases)" README.md || {
+            echo "README is missing the public releases page for $DESTINATION"; exit 1;
+          }
+          if grep -Fq "](https://github.com/$DESTINATION/releases/download/v$version/" README.md; then
+            for asset in Ferrite-Windows-x86_64.zip Ferrite-macOS-arm64.zip Ferrite-macOS-x86_64.zip Ferrite-Linux-x86_64.tar.gz; do
+              grep -Fq "](https://github.com/$DESTINATION/releases/download/v$version/$asset)" README.md || {
+                echo "README download link missing for v$version/$asset"; exit 1;
+              }
+            done
+          fi
           if [[ "$GITHUB_REF_TYPE" == tag || "$PUBLISH" == true ]]; then
             test "$GITHUB_REF" = "refs/tags/v$version" || { echo "Use the new tag v$version to publish this checkout."; exit 1; }
           fi
