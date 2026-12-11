@@ -1,10 +1,12 @@
 # Ferrite Studio
 
-**Download Ferrite Studio RC3**
+**Download Ferrite Studio RC3 preview**
 
-**[Linux x86-64 (tar.gz)](https://github.com/JavaPerformance/ferrite-releases/releases/download/rc3-preview/Ferrite-Linux-x86_64.tar.gz)** · **[Mac Apple silicon (ZIP)](https://github.com/JavaPerformance/ferrite-releases/releases/download/rc3-preview/Ferrite-macOS-arm64.zip)** · **[Mac Intel (ZIP)](https://github.com/JavaPerformance/ferrite-releases/releases/download/rc3-preview/Ferrite-macOS-x86_64.zip)**
+**[Windows x64 (ZIP)](https://github.com/JavaPerformance/ferrite-releases/releases/download/rc3-preview/Ferrite-Windows-x86_64.zip)** · **[Linux x86-64 (tar.gz)](https://github.com/JavaPerformance/ferrite-releases/releases/download/rc3-preview/Ferrite-Linux-x86_64.tar.gz)** · **[Mac Apple silicon (ZIP)](https://github.com/JavaPerformance/ferrite-releases/releases/download/rc3-preview/Ferrite-macOS-arm64.zip)** · **[Mac Intel (ZIP)](https://github.com/JavaPerformance/ferrite-releases/releases/download/rc3-preview/Ferrite-macOS-x86_64.zip)**
 
-Windows x64 is still building. [Checksums](https://github.com/JavaPerformance/ferrite-releases/releases/download/rc3-preview/SHA256SUMS) · [All releases](https://github.com/JavaPerformance/ferrite-releases/releases) · [System requirements](#system-requirements) · [Build from source](#build-from-source)
+On Windows, extract the entire ZIP and open `ferrite.exe`. Studio requires a Vulkan-capable graphics driver. The Windows package and compiler checks passed. The test runner could not load a Vulkan driver to verify rendering. [Windows test log](https://github.com/JavaPerformance/ferrite/actions/runs/48647258845/job/149632456324)
+
+[Checksums](https://github.com/JavaPerformance/ferrite-releases/releases/download/rc3-preview/SHA256SUMS) · [All releases](https://github.com/JavaPerformance/ferrite-releases/releases) · [System requirements](#system-requirements) · [Build from source](#build-from-source)
 
 Boot a ZX Spectrum, write a game in BASIC, C or Z80 assembly, and step through it in the debugger. **Ferrite BASIC is our independent Rust implementation of the Boriel ZX BASIC dialect.** José Manuel Rodríguez de la Rosa (“Boriel”) created the language and developed the upstream compiler with the Boriel BASIC contributors. Ferrite also includes a C compiler for the Z80 and a Game Kit for all three languages. Across 24 typed BASIC benchmarks on the emulated 48K, Ferrite BASIC’s generated code ran **3.67× as fast as Boriel zxbc** (geometric mean, zxbc 1.19.0 at `-O2`). [Ferrite timings](crates/zxc/bench/baseline.txt) · [Boriel timings](crates/zxc/bench/scoreboard.txt)
 
