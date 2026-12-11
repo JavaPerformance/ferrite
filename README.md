@@ -50,6 +50,10 @@ The same six guides are in **Help → Documentation**. Desktop packages include 
 
 ## Inside the Studio
 
+**A Mandelbrot viewer for the 48K.** In this session, Ferrite’s AI Designer wrote the viewer in C in under 90 seconds. It then built the tape and ran it on the emulated ZX Spectrum 48K. Press **1** for the full set, **2** for Seahorse Valley or **3** for Elephant Valley.
+
+[![The AI Designer’s test runs on the left, the colour Mandelbrot set on the 48K display in the centre, and the C source on the right](docs/screenshots/AI-Mandelbrot.png)](docs/screenshots/AI-Mandelbrot.png)
+
 **Code and play.** The rover takes a hit in the Ash Canal in Cinder Convoy. Its C game logic is open on the right and its assembly routines are in the project tree on the left. [Cinder Convoy](games/cinder-convoy/README.md)
 
 [![Ferrite’s project tree, Cinder Convoy running on the 48K, and its C source open side by side](docs/screenshots/cinder-convoy-studio.png)](docs/screenshots/cinder-convoy-studio.png)
